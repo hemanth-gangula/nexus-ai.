@@ -22,6 +22,7 @@ frontend/.next/
 frontend/out/
 frontend/coverage/
 frontend/.turbo/
+frontend/*.tsbuildinfo
 
 # Build artifacts
 dist/
