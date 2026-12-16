@@ -2,23 +2,24 @@
 
 Every result below is from an actual `npx playwright test` run against the real running app (backend on :8000, frontend on :3000) on this machine. Screenshots, videos, and traces for every test are saved under `frontend/test-results/` and an HTML report under `browser-test-artifacts/html-report/`.
 
-## 2026-12-16
+## 2026-12-16 (latest — Module 3 profiling view added)
 
 Command: `npx playwright test` (from `frontend/`)
 
 ```
-Running 8 tests using 1 worker
+Running 9 tests using 1 worker
 
 ok  register form shows client-side validation errors on empty submit
 ok  login form rejects an invalid email format
 ok  registering against a backend with no DATABASE_URL fails gracefully, not with a crash
 -   uploading a real CSV through the dropzone creates and lists a dataset        (SKIPPED - BLOCKED)
 -   uploading an unsupported file type reports failure without crashing         (SKIPPED - BLOCKED)
+-   viewing a dataset's quality profile shows the explainable score breakdown   (SKIPPED - BLOCKED)
 ok  landing page loads and shows the two auth entry points
 ok  nav links route to login and register
 ok  dashboard redirects to login when not authenticated
 
-6 passed, 2 skipped (37.2s)
+6 passed, 3 skipped (35.0s)
 ```
 
 ### What's actually verified

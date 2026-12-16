@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 
 import { DatasetUploadDropzone } from "@/components/dataset-upload-dropzone";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
@@ -65,17 +66,28 @@ export default function DatasetsPage() {
                   {dataset.row_count} rows · {dataset.column_count} columns
                 </div>
               </div>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs ${
-                  dataset.status === "ready"
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : dataset.status === "failed"
-                      ? "bg-red-500/20 text-red-300"
-                      : "bg-yellow-500/20 text-yellow-300"
-                }`}
-              >
-                {dataset.status}
-              </span>
+              <div className="flex items-center gap-3">
+                {dataset.status === "ready" && (
+                  <Link
+                    href={`/dashboard/datasets/${dataset.id}/profile`}
+                    data-testid="view-profile-link"
+                    className="text-xs underline text-foreground/70"
+                  >
+                    View profile
+                  </Link>
+                )}
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs ${
+                    dataset.status === "ready"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : dataset.status === "failed"
+                        ? "bg-red-500/20 text-red-300"
+                        : "bg-yellow-500/20 text-yellow-300"
+                  }`}
+                >
+                  {dataset.status}
+                </span>
+              </div>
             </li>
           ))}
         </ul>

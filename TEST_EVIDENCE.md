@@ -2,22 +2,34 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results.
 
-## 2026-12-16 (latest regression)
+## 2026-12-16 (latest regression — Module 3 added)
 
-### Backend — `pytest -v` (from `backend/`, using `.venv` Python 3.12.10)
+### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
 
 ```
-collected 20 items
-tests/test_auth.py .......                    [6 tests]
-tests/test_health.py ..                       [2 tests]
-tests/test_ingestion_api.py ....               [4 tests]
-tests/test_ingestion_parsing.py .......       [7 tests]
-tests/test_models.py .                        [1 test]
-
-20 passed, 12 warnings in 6.31s
+29 passed, 20 warnings in 7.73s
 ```
 
-Covers: health check, registration, login, JWT auth on `/auth/me`, tenant-isolation on membership, CSV/Excel parsing, encoding detection, schema inference, row validation (duplicates/empty rows never silently dropped), file upload end-to-end against an in-memory SQLite DB (isolated test DB per project rules), unsupported-file-type handling, cross-org access rejection (403), and dataset preview round-trip.
+29 tests across: health, auth (register/login/refresh/me, JWT, duplicate-email rejection), ingestion (CSV/Excel parsing, encoding detection, schema inference, row validation with no silent drops, upload/preview/history endpoints, tenant isolation), and profiling (column statistics, outlier detection via IQR, type-match-rate consistency checking, the explainable 3-component quality score, and the profiling endpoint wired to a real uploaded dataset). All against an in-memory SQLite DB where persistence is needed (isolated test DB, per project rules — not the application DB).
+
+### Frontend — `npm run type-check` then `npm run build` (from `frontend/`)
+
+Both exit 0. Build now includes the dynamic profiling route:
+
+```
+Route (app)                              Size     First Load JS
+┌ ○ /                                    172 B           109 kB
+├ ○ /_not-found                          979 B           106 kB
+├ ○ /dashboard                           1.96 kB         107 kB
+├ ○ /dashboard/datasets                  18.8 kB         165 kB
+├ ƒ /dashboard/datasets/[id]/profile     2.02 kB         136 kB
+├ ○ /login                               1.89 kB         163 kB
+└ ○ /register                            2.09 kB         163 kB
+```
+
+### Browser (Playwright/Chromium)
+
+`npx playwright test`: **6 passed, 3 skipped (explicitly marked BLOCKED)**, 0 failed. See `BROWSER_TEST_REPORT.md`.
 
 ### Frontend — `npm run type-check` then `npm run build` (from `frontend/`)
 

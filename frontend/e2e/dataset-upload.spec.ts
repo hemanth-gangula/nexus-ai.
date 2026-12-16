@@ -22,4 +22,10 @@ test.describe("dataset upload (requires a configured database)", () => {
     await fileInput.setInputFiles(path.join(__dirname, "fixtures", "unsupported.txt"));
     await expect(page.getByTestId("dataset-dropzone")).toBeVisible();
   });
+
+  test("viewing a dataset's quality profile shows the explainable score breakdown", async ({ page }) => {
+    await page.getByTestId("view-profile-link").first().click();
+    await expect(page.getByTestId("quality-score")).toBeVisible();
+    await expect(page.getByTestId("profile-column-row")).toHaveCount(2);
+  });
 });

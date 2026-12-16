@@ -2,7 +2,7 @@
 
 This file is the single source of truth for project status. It is updated after every meaningful change. If a session is interrupted, resume by reading this file + `TEST_EVIDENCE.md` + `BUG_FIX_LOG.md` + the actual codebase — never assume a module is done because it's listed in the original spec.
 
-Last updated: 2026-12-16
+Last updated: 2026-12-16 (Module 3 — Data Profiling added)
 
 ---
 
@@ -27,14 +27,19 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: multi-sheet Excel selection UI (backend supports `sheet_name` param, no UI picker yet), PostgreSQL/REST API source connectors, downloadable error reports (error data exists in `ImportRecord.error_report`, no export endpoint yet), duplicate-dataset detection across uploads.
 - Tests: 4 integration + 7 unit = 11 backend tests, all passing. Browser: upload flow is **blocked** (same DB blocker as above — explicitly `test.skip()`, not faked).
 
+### Module 3 — Data Profiling & Quality
+- Backend: column-level profiling (null %, cardinality, numeric stats incl. IQR-based outlier detection, type-match rate), dataset-level summary, and an **explainable** quality score — overall score is the average of three named, independently-inspectable sub-scores (completeness, uniqueness, consistency), each returned with a plain-English explanation of how it was calculated (per spec: "Make the quality score explainable"). Endpoint: `GET /profiling/datasets/{id}`.
+- Frontend: `/dashboard/datasets/[id]/profile` page showing the score breakdown and a per-column stats table, linked from the dataset list.
+- **Not done yet**: distribution histograms/visual charts (Module 4 territory), column-level drill-down UI, profiling history/trends over time.
+- Tests: 6 unit + 3 integration = 9 backend tests, all passing. Browser: same DB blocker as ingestion — explicitly `test.skip()`.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
 
 ## 3. Pending Modules (per spec order)
 
-- Module 2: ETL (beyond the validation already in ingestion)
-- Module 3: Data Profiling & Quality (dedicated scoring/explainability)
+- Module 2: ETL (transformation history / reversible transforms beyond the validation already in ingestion+profiling)
 - Module 4: Analytics & BI (KPIs, Plotly charts)
 - Module 5: Machine Learning (forecasting, anomaly detection, segmentation)
 - Module 6: Generative AI / NL Analytics (Groq)
