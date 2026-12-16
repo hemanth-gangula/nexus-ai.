@@ -1,0 +1,49 @@
+# Environment
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Python
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.venv/
+backend/venv/
+backend/*.egg-info/
+backend/.pytest_cache/
+backend/.mypy_cache/
+backend/.ruff_cache/
+backend/htmlcov/
+backend/.coverage
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/coverage/
+frontend/.turbo/
+
+# Build artifacts
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+pip_install_log.txt
+npm_install_log.txt
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Docker
+infrastructure/docker/**/*.env
+
+# Uploaded/generated data (never commit real customer data)
+backend/app/uploads/
+backend/app/generated_reports/

@@ -1,0 +1,60 @@
+from functools import lru_cache
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: str = Field(default="development", alias="APP_ENV")
+    app_debug: bool = Field(default=True, alias="APP_DEBUG")
+    app_secret_key: str = Field(default="", alias="APP_SECRET_KEY")
+    api_v1_prefix: str = Field(default="/api/v1", alias="API_V1_PREFIX")
+    cors_allowed_origins: str = Field(default="http://localhost:3000", alias="CORS_ALLOWED_ORIGINS")
+
+    database_url: str = Field(default="", alias="DATABASE_URL")
+    database_url_sync: str = Field(default="", alias="DATABASE_URL_SYNC")
+    db_pool_size: int = Field(default=10, alias="DB_POOL_SIZE")
+    db_pool_max_overflow: int = Field(default=20, alias="DB_POOL_MAX_OVERFLOW")
+
+    jwt_secret_key: str = Field(default="", alias="JWT_SECRET_KEY")
+    jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
+    jwt_access_token_expire_minutes: int = Field(default=30, alias="JWT_ACCESS_TOKEN_EXPIRE_MINUTES")
+    jwt_refresh_token_expire_days: int = Field(default=7, alias="JWT_REFRESH_TOKEN_EXPIRE_DAYS")
+
+    groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
+    groq_model: str = Field(default="llama-3.3-70b-versatile", alias="GROQ_MODEL")
+    groq_api_base: str = Field(default="https://api.groq.com/openai/v1", alias="GROQ_API_BASE")
+
+    embedding_provider: str = Field(default="", alias="EMBEDDING_PROVIDER")
+    embedding_model: str = Field(default="", alias="EMBEDDING_MODEL")
+    embedding_dimensions: int = Field(default=384, alias="EMBEDDING_DIMENSIONS")
+
+    rag_chunk_size: int = Field(default=800, alias="RAG_CHUNK_SIZE")
+    rag_chunk_overlap: int = Field(default=120, alias="RAG_CHUNK_OVERLAP")
+    rag_top_k: int = Field(default=8, alias="RAG_TOP_K")
+
+    n8n_base_url: str = Field(default="http://localhost:5678", alias="N8N_BASE_URL")
+    n8n_webhook_secret: str = Field(default="", alias="N8N_WEBHOOK_SECRET")
+
+    max_upload_size_mb: int = Field(default=100, alias="MAX_UPLOAD_SIZE_MB")
+    upload_storage_path: str = Field(default="./backend/app/uploads", alias="UPLOAD_STORAGE_PATH")
+
+    rate_limit_per_minute: int = Field(default=60, alias="RATE_LIMIT_PER_MINUTE")
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_allowed_origins.split(",") if o.strip()]
+
+    @property
+    def database_configured(self) -> bool:
+        return bool(self.database_url)
+
+    @property
+    def groq_configured(self) -> bool:
+        return bool(self.groq_api_key)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
