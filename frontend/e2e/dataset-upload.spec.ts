@@ -1,0 +1,25 @@
+import path from "path";
+
+import { expect, test } from "@playwright/test";
+
+// BLOCKED: every test in this file requires reaching an authenticated
+// /dashboard page, which requires a successful register/login, which
+// requires a configured Neon DATABASE_URL (see MASTER_PROGRESS.md). These
+// are intentionally skipped rather than faked or deleted - re-enable once
+// DATABASE_URL is set in backend/.env and migrations have been applied.
+test.describe("dataset upload (requires a configured database)", () => {
+  test.skip(true, "BLOCKED: no Neon DATABASE_URL configured - /dashboard is unreachable without auth");
+
+  test("uploading a real CSV through the dropzone creates and lists a dataset", async ({ page }) => {
+    const fileInput = page.getByTestId("dataset-file-input");
+    await fileInput.setInputFiles(path.join(__dirname, "fixtures", "sample-sales.csv"));
+    await expect(page.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("dataset-row")).toHaveCount(1);
+  });
+
+  test("uploading an unsupported file type reports failure without crashing the page", async ({ page }) => {
+    const fileInput = page.getByTestId("dataset-file-input");
+    await fileInput.setInputFiles(path.join(__dirname, "fixtures", "unsupported.txt"));
+    await expect(page.getByTestId("dataset-dropzone")).toBeVisible();
+  });
+});

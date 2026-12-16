@@ -1,0 +1,85 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { DatasetUploadDropzone } from "@/components/dataset-upload-dropzone";
+import { apiClient, extractErrorMessage } from "@/lib/api-client";
+import { useAuthStore } from "@/lib/auth-store";
+import type { DatasetOut, ImportResultOut } from "@/types/dataset";
+
+export default function DatasetsPage() {
+  const organizationId = useAuthStore((s) => s.activeOrganizationId);
+  const queryClient = useQueryClient();
+
+  const datasetsQuery = useQuery({
+    queryKey: ["datasets", organizationId],
+    queryFn: async () => {
+      const { data } = await apiClient.get<DatasetOut[]>("/ingestion/datasets", {
+        params: { organization_id: organizationId },
+      });
+      return data;
+    },
+    enabled: !!organizationId,
+  });
+
+  function handleUploaded(_result: ImportResultOut) {
+    queryClient.invalidateQueries({ queryKey: ["datasets", organizationId] });
+  }
+
+  if (!organizationId) {
+    return <p className="text-sm text-foreground/60">No active organization selected.</p>;
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="mb-1 text-2xl font-semibold">Datasets</h1>
+        <p className="text-sm text-foreground/60">Upload a CSV or Excel file to get started.</p>
+      </div>
+
+      <DatasetUploadDropzone organizationId={organizationId} onUploaded={handleUploaded} />
+
+      <div>
+        <h2 className="mb-2 text-sm font-medium text-foreground/70">Imported datasets</h2>
+        {datasetsQuery.isLoading && <p className="text-sm text-foreground/60">Loading…</p>}
+        {datasetsQuery.isError && (
+          <p role="alert" className="text-sm text-red-400">
+            {extractErrorMessage(datasetsQuery.error)}
+          </p>
+        )}
+        {datasetsQuery.data && datasetsQuery.data.length === 0 && (
+          <p className="text-sm text-foreground/60" data-testid="datasets-empty-state">
+            No datasets yet. Upload a file above.
+          </p>
+        )}
+        <ul className="flex flex-col gap-2" data-testid="dataset-list">
+          {datasetsQuery.data?.map((dataset) => (
+            <li
+              key={dataset.id}
+              data-testid="dataset-row"
+              className="flex items-center justify-between rounded-md border border-white/10 px-4 py-3 text-sm"
+            >
+              <div>
+                <div className="font-medium">{dataset.name}</div>
+                <div className="text-xs text-foreground/50">
+                  {dataset.row_count} rows · {dataset.column_count} columns
+                </div>
+              </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs ${
+                  dataset.status === "ready"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : dataset.status === "failed"
+                      ? "bg-red-500/20 text-red-300"
+                      : "bg-yellow-500/20 text-yellow-300"
+                }`}
+              >
+                {dataset.status}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}

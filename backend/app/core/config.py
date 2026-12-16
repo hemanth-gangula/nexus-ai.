@@ -1,5 +1,8 @@
+import secrets
+import warnings
 from functools import lru_cache
-from pydantic import Field
+
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,6 +56,22 @@ class Settings(BaseSettings):
     @property
     def groq_configured(self) -> bool:
         return bool(self.groq_api_key)
+
+    @model_validator(mode="after")
+    def _ensure_jwt_secret(self) -> "Settings":
+        # Never sign tokens with an empty key. If JWT_SECRET_KEY wasn't set in
+        # .env, generate an ephemeral per-process secret so auth still works
+        # in dev, with a clear warning rather than silent insecurity. Tokens
+        # issued before a restart will not validate after one - expected for
+        # an ephemeral key, and resolved by setting a real JWT_SECRET_KEY.
+        if not self.jwt_secret_key:
+            object.__setattr__(self, "jwt_secret_key", secrets.token_urlsafe(64))
+            warnings.warn(
+                "JWT_SECRET_KEY is not set - using an ephemeral per-process secret. "
+                "Set JWT_SECRET_KEY in .env for any persistent or production use.",
+                stacklevel=2,
+            )
+        return self
 
 
 @lru_cache

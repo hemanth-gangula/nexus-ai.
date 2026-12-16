@@ -1,0 +1,111 @@
+import uuid
+
+import pandas as pd
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ingestion.file_storage import save_upload
+from app.ingestion.parsers import FileParseError, UnsupportedFileTypeError, parse_uploaded_file
+from app.ingestion.schema_inference import infer_schema
+from app.ingestion.validation import validate_dataframe
+from app.models.dataset import Dataset, DatasetColumn, DatasetSourceType, DatasetStatus, ImportRecord
+from app.repositories.dataset_repository import DatasetRepository
+
+
+def _source_type_for_filename(filename: str) -> DatasetSourceType:
+    lower = filename.lower()
+    return DatasetSourceType.CSV if lower.endswith(".csv") else DatasetSourceType.EXCEL
+
+
+class IngestionService:
+    def __init__(self, session: AsyncSession):
+        self.session = session
+        self.datasets = DatasetRepository(session)
+
+    async def import_file(
+        self,
+        organization_id: uuid.UUID,
+        uploaded_by_user_id: uuid.UUID,
+        filename: str,
+        raw_bytes: bytes,
+        dataset_name: str | None = None,
+        sheet_name: str | None = None,
+    ) -> tuple[Dataset | None, ImportRecord]:
+        try:
+            df: pd.DataFrame = parse_uploaded_file(filename, raw_bytes, sheet_name=sheet_name)
+        except (UnsupportedFileTypeError, FileParseError) as exc:
+            record = ImportRecord(
+                dataset_id=None,
+                organization_id=organization_id,
+                uploaded_by_user_id=uploaded_by_user_id,
+                filename=filename,
+                status="failed",
+                total_rows=0,
+                valid_rows=0,
+                error_count=1,
+                error_report=[{"row_index": -1, "column": None, "message": str(exc)}],
+                message=str(exc),
+            )
+            self.datasets.add_import_record(record)
+            await self.session.commit()
+            return None, record
+
+        validation = validate_dataframe(df)
+        schema = infer_schema(df)
+
+        dataset = Dataset(
+            organization_id=organization_id,
+            created_by_user_id=uploaded_by_user_id,
+            name=dataset_name or filename,
+            source_type=_source_type_for_filename(filename),
+            original_filename=filename,
+            storage_path="",  # filled in after we know the dataset id
+            status=DatasetStatus.READY if validation.valid_rows > 0 else DatasetStatus.FAILED,
+            row_count=validation.valid_rows,
+            column_count=len(schema),
+        )
+        self.datasets.add(dataset)
+        await self.session.flush()  # assign dataset.id before writing to disk/columns
+
+        dataset.storage_path = save_upload(organization_id, dataset.id, filename, raw_bytes)
+        for col in schema:
+            self.session.add(
+                DatasetColumn(
+                    dataset_id=dataset.id,
+                    name=col["name"],
+                    position=col["position"],
+                    inferred_type=col["inferred_type"],
+                    null_count=col["null_count"],
+                    unique_count=col["unique_count"],
+                    sample_values=col["sample_values"],
+                )
+            )
+
+        record = ImportRecord(
+            dataset_id=dataset.id,
+            organization_id=organization_id,
+            uploaded_by_user_id=uploaded_by_user_id,
+            filename=filename,
+            status=validation.status,
+            total_rows=validation.total_rows,
+            valid_rows=validation.valid_rows,
+            error_count=validation.error_count,
+            error_report=validation.to_report(),
+            message=f"{validation.valid_rows}/{validation.total_rows} rows imported successfully",
+        )
+        self.datasets.add_import_record(record)
+
+        await self.session.commit()
+        await self.session.refresh(dataset, attribute_names=["columns"])
+        return dataset, record
+
+    async def preview(self, dataset: Dataset, limit: int = 50) -> dict:
+        df = pd.read_csv(dataset.storage_path) if dataset.source_type.value == "csv" else pd.read_excel(
+            dataset.storage_path
+        )
+        preview_df = df.head(limit).fillna("")
+        return {
+            "columns": [str(c) for c in preview_df.columns],
+            "rows": preview_df.to_dict(orient="records"),
+            "total_rows": len(df),
+            "previewed_rows": len(preview_df),
+        }

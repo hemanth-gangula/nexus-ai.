@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 
 from app.core.database import Base
+from app.models import dataset  # noqa: F401 - registers Dataset tables on Base.metadata
 from app.models.membership import Membership, OrgRole
 from app.models.organization import Organization
 from app.models.user import User

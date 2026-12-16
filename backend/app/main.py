@@ -1,8 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
+from app.core.exceptions import DatabaseNotConfiguredError
 
 settings = get_settings()
 
@@ -21,5 +23,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(DatabaseNotConfiguredError)
+async def database_not_configured_handler(request: Request, exc: DatabaseNotConfiguredError):
+    # Surface a clean, honest 503 instead of a raw 500 stack trace when a
+    # DB-backed endpoint is hit before DATABASE_URL has been configured.
+    return JSONResponse(
+        status_code=503,
+        content={"detail": str(exc), "blocked_reason": "database_not_configured"},
+    )
+
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)

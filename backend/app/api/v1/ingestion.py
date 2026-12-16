@@ -1,0 +1,116 @@
+import uuid
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import get_current_user
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.models.membership import OrgRole
+from app.models.user import User
+from app.repositories.dataset_repository import DatasetRepository
+from app.schemas.ingestion import DatasetOut, DatasetPreviewOut, ImportRecordOut, ImportResultOut
+from app.services.ingestion_service import IngestionService
+
+router = APIRouter(prefix="/ingestion", tags=["ingestion"])
+settings = get_settings()
+
+
+def _require_membership(current_user: User, organization_id: uuid.UUID):
+    membership = next(
+        (m for m in current_user.memberships if m.organization_id == organization_id), None
+    )
+    if membership is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
+        )
+    return membership
+
+
+@router.post("/upload", response_model=ImportResultOut, status_code=status.HTTP_201_CREATED)
+async def upload_dataset(
+    organization_id: uuid.UUID = Form(...),
+    dataset_name: str | None = Form(None),
+    sheet_name: str | None = Form(None),
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    _require_membership(current_user, organization_id)
+
+    raw_bytes = await file.read()
+    max_bytes = settings.max_upload_size_mb * 1024 * 1024
+    if len(raw_bytes) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds the {settings.max_upload_size_mb}MB upload limit",
+        )
+
+    service = IngestionService(session)
+    dataset, record = await service.import_file(
+        organization_id=organization_id,
+        uploaded_by_user_id=current_user.id,
+        filename=file.filename or "upload",
+        raw_bytes=raw_bytes,
+        dataset_name=dataset_name,
+        sheet_name=sheet_name,
+    )
+
+    return ImportResultOut(
+        dataset=DatasetOut.model_validate(dataset) if dataset else None,
+        import_record=ImportRecordOut.model_validate(record),
+        error_report=record.error_report,
+    )
+
+
+@router.get("/datasets", response_model=list[DatasetOut])
+async def list_datasets(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    _require_membership(current_user, organization_id)
+    datasets = await DatasetRepository(session).list_for_org(organization_id)
+    return [DatasetOut.model_validate(d) for d in datasets]
+
+
+@router.get("/datasets/{dataset_id}", response_model=DatasetOut)
+async def get_dataset(
+    dataset_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    _require_membership(current_user, organization_id)
+    dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
+    if dataset is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+    return DatasetOut.model_validate(dataset)
+
+
+@router.get("/datasets/{dataset_id}/preview", response_model=DatasetPreviewOut)
+async def preview_dataset(
+    dataset_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    _require_membership(current_user, organization_id)
+    dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
+    if dataset is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+
+    service = IngestionService(session)
+    preview = await service.preview(dataset)
+    return DatasetPreviewOut(**preview)
+
+
+@router.get("/history", response_model=list[ImportRecordOut])
+async def import_history(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    _require_membership(current_user, organization_id)
+    records = await DatasetRepository(session).list_import_history_for_org(organization_id)
+    return [ImportRecordOut.model_validate(r) for r in records]

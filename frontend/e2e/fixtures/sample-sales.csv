@@ -1,0 +1,6 @@
+region,product,revenue,units,order_date
+East,Widget A,1200.50,10,2026-10-01
+West,Widget B,980.00,8,2026-10-03
+East,Widget A,1500.75,12,2026-11-01
+North,Widget C,750.25,5,2026-11-05
+West,Widget B,1100.00,9,2026-11-10
