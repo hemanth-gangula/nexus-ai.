@@ -28,4 +28,13 @@ test.describe("dataset upload (requires a configured database)", () => {
     await expect(page.getByTestId("quality-score")).toBeVisible();
     await expect(page.getByTestId("profile-column-row")).toHaveCount(2);
   });
+
+  test("computing a KPI on the analytics page renders a real chart from dataset values", async ({ page }) => {
+    await page.getByTestId("view-analytics-link").first().click();
+    await page.getByTestId("metric-column-select").selectOption("revenue");
+    await page.getByTestId("groupby-column-select").selectOption("region");
+    await page.getByTestId("compute-kpi-button").click();
+    await expect(page.getByTestId("kpi-result")).toBeVisible();
+    await expect(page.getByTestId("analytics-chart")).toBeVisible();
+  });
 });

@@ -23,8 +23,13 @@ Interactive docs are always available at `/api/docs` once the backend is running
 ### Profiling (`/api/v1/profiling`)
 - `GET /profiling/datasets/{id}?organization_id=` — re-reads the dataset's stored file and returns row/column counts, duplicate-row count, per-column statistics (nulls, cardinality, numeric min/max/mean/median/std-dev, IQR-based outlier count, type-match rate), and an explainable quality score: `{overall_score, components: {completeness, uniqueness, consistency}}`, each component carrying a human-readable explanation of how it was computed.
 
+### Analytics (`/api/v1/analytics`)
+- `GET /analytics/datasets/{id}/summary?organization_id=` — descriptive statistics (mean/std/quartiles/skew) per numeric column, plus a full correlation matrix.
+- `POST /analytics/datasets/{id}/kpi?organization_id=` — body `{metric_column, groupby_column?, date_column?}`. Returns total/mean, an optional sum-by-group breakdown, and (if `date_column` given) a month-over-month comparison with growth rate and trend. If both `groupby_column` and `date_column` are given, also returns `top_contributors_to_change` — which groups drove the change, ranked by delta (correlation only, never presented as causation). 422 on an invalid/non-numeric column.
+- `POST /analytics/datasets/{id}/chart?organization_id=` — body `{chart_type, x?, y?, color?, nbins?}`. `chart_type` is one of `bar|line|pie|histogram|scatter|box|heatmap|correlation_heatmap`. Returns a JSON-safe Plotly figure (`{data, layout}`) built from the dataset's real values. 400 on an unsupported chart type, 422 on a missing/invalid column for the chosen type.
+
 All non-health endpoints return `403` if the caller isn't a member of the given `organization_id`, and `503 {"blocked_reason": "database_not_configured"}` if `DATABASE_URL` isn't set — never a raw, unexplained `500`.
 
 ## Planned endpoint groups (not yet implemented)
 
-`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/etl/*`, `/api/v1/analytics/*`, `/api/v1/ml/*`, `/api/v1/ai/*`, `/api/v1/agents/*`, `/api/v1/rag/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.
+`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/etl/*`, `/api/v1/ml/*`, `/api/v1/ai/*`, `/api/v1/agents/*`, `/api/v1/rag/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.

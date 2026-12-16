@@ -2,7 +2,7 @@
 
 This file is the single source of truth for project status. It is updated after every meaningful change. If a session is interrupted, resume by reading this file + `TEST_EVIDENCE.md` + `BUG_FIX_LOG.md` + the actual codebase — never assume a module is done because it's listed in the original spec.
 
-Last updated: 2026-12-16 (Module 3 — Data Profiling added)
+Last updated: 2026-12-16 (Module 4 — Analytics & BI added)
 
 ---
 
@@ -33,6 +33,12 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: distribution histograms/visual charts (Module 4 territory), column-level drill-down UI, profiling history/trends over time.
 - Tests: 6 unit + 3 integration = 9 backend tests, all passing. Browser: same DB blocker as ingestion — explicitly `test.skip()`.
 
+### Module 4 — Analytics & BI
+- Backend: descriptive statistics (mean/std/quartiles/skew per numeric column), correlation matrix, KPI computation (total/mean/group breakdown), period-over-period comparison (month-over-month, growth rate, trend direction) when a date column is given, and a "top contributors to the change" breakdown by group — directly supporting the spec's example scenario (identifying which products/regions drove a revenue change). Explicitly presented as correlation, not causation (see code comment + frontend copy). Plotly chart builder (`app/analytics/charts.py`) supporting bar/line/pie/histogram/scatter/box/heatmap/correlation-heatmap, built from the real uploaded dataset and returned as JSON-safe Plotly figures. Endpoints: `GET /analytics/datasets/{id}/summary`, `POST /analytics/datasets/{id}/kpi`, `POST /analytics/datasets/{id}/chart`.
+- Frontend: `/dashboard/datasets/[id]/analytics` — column selectors (metric/groupby/date) populated from the dataset's real inferred schema, KPI stat cards, contributor breakdown list, and a live Plotly bar chart (via `react-plotly.js`, dynamically imported client-only since Plotly needs `window`).
+- **Not done yet**: time-series/trend chart presets beyond the generic builder, exploratory-analysis UI (histograms/box plots aren't wired into any page yet, though the backend supports them), saved/named analyses.
+- Tests: 15 unit (descriptive stats, correlation, KPI math, period-over-period, contributor ranking, all 8 chart-type code paths) + 5 integration = 20 backend tests, all passing. Browser: same DB blocker — explicitly `test.skip()`.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
@@ -40,7 +46,6 @@ None actively mid-implementation at time of writing.
 ## 3. Pending Modules (per spec order)
 
 - Module 2: ETL (transformation history / reversible transforms beyond the validation already in ingestion+profiling)
-- Module 4: Analytics & BI (KPIs, Plotly charts)
 - Module 5: Machine Learning (forecasting, anomaly detection, segmentation)
 - Module 6: Generative AI / NL Analytics (Groq)
 - Module 7: LangGraph Multi-Agent System
@@ -73,6 +78,6 @@ None actively mid-implementation at time of writing.
 ## 6. Next Implementation Tasks
 
 1. **Resolve the Neon credentials blocker** — this unblocks the most downstream work by far.
-2. Module 2/3: ETL transformation history + a dedicated, explainable data-quality score.
-3. Module 4: first real Plotly-backed analytics endpoints + chart components, computed from actually-uploaded datasets.
+2. Module 2: ETL transformation history (apply/preview/undo column renames, filters, aggregations) on top of the existing ingestion+profiling foundation.
+3. Module 5: Machine Learning — forecasting (the spec's example scenario needs this next) and anomaly detection, using the same real-dataset pattern as analytics.
 4. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).

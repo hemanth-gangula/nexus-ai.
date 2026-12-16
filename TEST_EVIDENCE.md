@@ -2,15 +2,23 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results.
 
-## 2026-12-16 (latest regression — Module 3 added)
+## 2026-12-16 (latest regression — Module 4 added)
 
 ### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
+
+```
+49 passed, 35 warnings in 22.96s
+```
+
+49 tests across: health, auth, ingestion, profiling (see prior entries below), and now analytics — 15 unit tests (descriptive stats on real numeric columns only, correlation detection, KPI totals/mean/breakdown, period-over-period growth-rate math verified against hand-computed expected values, contributor ranking correctly identifies the biggest decliner, all 8 Plotly chart-type code paths produce real `data`/`layout` JSON from actual dataframe values) + 5 integration tests (full upload→summary, upload→KPI-with-contributors, upload→chart round trips against SQLite, plus 422/400 rejection of invalid columns and unsupported chart types).
+
+### Previous regression (Module 3 — kept for history)
 
 ```
 29 passed, 20 warnings in 7.73s
 ```
 
-29 tests across: health, auth (register/login/refresh/me, JWT, duplicate-email rejection), ingestion (CSV/Excel parsing, encoding detection, schema inference, row validation with no silent drops, upload/preview/history endpoints, tenant isolation), and profiling (column statistics, outlier detection via IQR, type-match-rate consistency checking, the explainable 3-component quality score, and the profiling endpoint wired to a real uploaded dataset). All against an in-memory SQLite DB where persistence is needed (isolated test DB, per project rules — not the application DB).
+Covered health, auth, ingestion, and profiling (column statistics, outlier detection via IQR, type-match-rate consistency checking, the explainable 3-component quality score).
 
 ### Frontend — `npm run type-check` then `npm run build` (from `frontend/`)
 
@@ -29,7 +37,7 @@ Route (app)                              Size     First Load JS
 
 ### Browser (Playwright/Chromium)
 
-`npx playwright test`: **6 passed, 3 skipped (explicitly marked BLOCKED)**, 0 failed. See `BROWSER_TEST_REPORT.md`.
+`npx playwright test`: **6 passed, 4 skipped (explicitly marked BLOCKED)**, 0 failed. See `BROWSER_TEST_REPORT.md`.
 
 ### Frontend — `npm run type-check` then `npm run build` (from `frontend/`)
 

@@ -68,13 +68,22 @@ export default function DatasetsPage() {
               </div>
               <div className="flex items-center gap-3">
                 {dataset.status === "ready" && (
-                  <Link
-                    href={`/dashboard/datasets/${dataset.id}/profile`}
-                    data-testid="view-profile-link"
-                    className="text-xs underline text-foreground/70"
-                  >
-                    View profile
-                  </Link>
+                  <>
+                    <Link
+                      href={`/dashboard/datasets/${dataset.id}/profile`}
+                      data-testid="view-profile-link"
+                      className="text-xs underline text-foreground/70"
+                    >
+                      View profile
+                    </Link>
+                    <Link
+                      href={`/dashboard/datasets/${dataset.id}/analytics`}
+                      data-testid="view-analytics-link"
+                      className="text-xs underline text-foreground/70"
+                    >
+                      Analytics
+                    </Link>
+                  </>
                 )}
                 <span
                   className={`rounded-full px-2 py-0.5 text-xs ${
