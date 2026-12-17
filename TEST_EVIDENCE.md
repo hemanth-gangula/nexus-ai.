@@ -2,15 +2,23 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results.
 
-## 2026-12-16 (latest regression — Module 4 added)
+## 2026-12-17 (latest regression — Module 5 added)
 
 ### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
+
+```
+69 passed, 50 warnings in 22.51s
+```
+
+69 tests. The 20 new ones cover ML: forecast backtest math verified against hand-computed expectations, refusal on <4 historical periods, trend direction correctness; anomaly detection correctly flags a planted extreme outlier (after fixing a real LOF neighbor-count bug — see `BUG_FIX_LOG.md`), rejects invalid columns, skips rows with missing values; segmentation correctly separates two obviously-distinct groups with a high silhouette score, rejects insufficient data; plus 5 integration tests for all three `/ml` endpoints against SQLite, including tenant-isolation (403).
+
+### Previous regression (Module 4 — kept for history)
 
 ```
 49 passed, 35 warnings in 22.96s
 ```
 
-49 tests across: health, auth, ingestion, profiling (see prior entries below), and now analytics — 15 unit tests (descriptive stats on real numeric columns only, correlation detection, KPI totals/mean/breakdown, period-over-period growth-rate math verified against hand-computed expected values, contributor ranking correctly identifies the biggest decliner, all 8 Plotly chart-type code paths produce real `data`/`layout` JSON from actual dataframe values) + 5 integration tests (full upload→summary, upload→KPI-with-contributors, upload→chart round trips against SQLite, plus 422/400 rejection of invalid columns and unsupported chart types).
+Covered health, auth, ingestion, profiling, and analytics (descriptive stats, correlation, KPI math, period-over-period, contributor ranking, all 8 Plotly chart types).
 
 ### Previous regression (Module 3 — kept for history)
 
@@ -37,7 +45,7 @@ Route (app)                              Size     First Load JS
 
 ### Browser (Playwright/Chromium)
 
-`npx playwright test`: **6 passed, 4 skipped (explicitly marked BLOCKED)**, 0 failed. See `BROWSER_TEST_REPORT.md`.
+`npx playwright test`: **6 passed, 5 skipped (explicitly marked BLOCKED)**, 0 failed. See `BROWSER_TEST_REPORT.md`.
 
 ### Frontend — `npm run type-check` then `npm run build` (from `frontend/`)
 

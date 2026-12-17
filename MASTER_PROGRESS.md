@@ -2,7 +2,7 @@
 
 This file is the single source of truth for project status. It is updated after every meaningful change. If a session is interrupted, resume by reading this file + `TEST_EVIDENCE.md` + `BUG_FIX_LOG.md` + the actual codebase — never assume a module is done because it's listed in the original spec.
 
-Last updated: 2026-12-16 (Module 4 — Analytics & BI added)
+Last updated: 2026-12-17 (Module 5 — Machine Learning added)
 
 ---
 
@@ -39,6 +39,13 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: time-series/trend chart presets beyond the generic builder, exploratory-analysis UI (histograms/box plots aren't wired into any page yet, though the backend supports them), saved/named analyses.
 - Tests: 15 unit (descriptive stats, correlation, KPI math, period-over-period, contributor ranking, all 8 chart-type code paths) + 5 integration = 20 backend tests, all passing. Browser: same DB blocker — explicitly `test.skip()`.
 
+### Module 5 — Machine Learning
+- Backend: time-series forecasting (linear-trend model, with an honest backtest-on-held-out-period evaluation computed *before* the future is ever predicted — real train/eval separation, not just a vibe check; refuses to forecast with fewer than 4 historical periods rather than producing a misleading prediction), multivariate anomaly detection (Local Outlier Factor — see below for why not IsolationForest), and customer/row segmentation (KMeans on standardized features, with a silhouette score and a plain-English explanation of what it means). Three endpoints under `/ml`.
+- **Environment issue found and resolved**: this machine's Windows Application Control policy blocks a compiled DLL inside `sklearn.ensemble` (confirmed: `sklearn.linear_model`, `sklearn.cluster`, `sklearn.neighbors`, `sklearn.covariance`, `sklearn.svm` all import fine — only ensemble/gradient-boosting is blocked). Anomaly detection was switched from `IsolationForest` to `LocalOutlierFactor`, a different but equally legitimate algorithm, documented as such rather than hidden. Full detail in `BUG_FIX_LOG.md` #5–6 (including a real LOF neighbor-count bug found and fixed along the way).
+- Frontend: `/dashboard/datasets/[id]/ml` with three sections (forecast with an observed-vs-forecast line chart, anomaly detection with a multi-column picker, segmentation with cluster-profile cards), all wired to the real backend.
+- **Not done yet**: model persistence/versioning/registry, prediction history, model comparison (spec section 9, items 8–10) — current implementation computes on demand rather than storing trained models; churn prediction and generic classification/regression are not implemented (no labeled training data available in any sample dataset yet to justify them).
+- Tests: 18 unit + 5 integration = 23 backend tests, all passing. Browser: same DB blocker — explicitly `test.skip()`.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
@@ -46,7 +53,7 @@ None actively mid-implementation at time of writing.
 ## 3. Pending Modules (per spec order)
 
 - Module 2: ETL (transformation history / reversible transforms beyond the validation already in ingestion+profiling)
-- Module 5: Machine Learning (forecasting, anomaly detection, segmentation)
+- Module 5 (remainder): model registry/versioning, prediction history, model comparison
 - Module 6: Generative AI / NL Analytics (Groq)
 - Module 7: LangGraph Multi-Agent System
 - Module 8: Enterprise RAG
@@ -79,5 +86,6 @@ None actively mid-implementation at time of writing.
 
 1. **Resolve the Neon credentials blocker** — this unblocks the most downstream work by far.
 2. Module 2: ETL transformation history (apply/preview/undo column renames, filters, aggregations) on top of the existing ingestion+profiling foundation.
-3. Module 5: Machine Learning — forecasting (the spec's example scenario needs this next) and anomaly detection, using the same real-dataset pattern as analytics.
-4. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).
+3. Module 6: Generative AI / NL analytics (Groq) — can be built and unit-tested now (prompt construction, NL-to-SQL safety validation are pure logic); live LLM calls blocked pending `GROQ_API_KEY`.
+4. Module 8: RAG — embedding/chunking/retrieval logic can be fully implemented and tested now using a local `sentence-transformers` model (no external API key needed); only the pgvector storage layer is blocked pending Neon.
+5. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).

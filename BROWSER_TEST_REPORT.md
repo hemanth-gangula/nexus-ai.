@@ -2,12 +2,12 @@
 
 Every result below is from an actual `npx playwright test` run against the real running app (backend on :8000, frontend on :3000) on this machine. Screenshots, videos, and traces for every test are saved under `frontend/test-results/` and an HTML report under `browser-test-artifacts/html-report/`.
 
-## 2026-12-16 (latest — Module 4 analytics view added)
+## 2026-12-17 (latest — Module 5 ML view added)
 
 Command: `npx playwright test` (from `frontend/`)
 
 ```
-Running 10 tests using 1 worker
+Running 11 tests using 1 worker
 
 ok  register form shows client-side validation errors on empty submit
 ok  login form rejects an invalid email format
@@ -16,11 +16,12 @@ ok  registering against a backend with no DATABASE_URL fails gracefully, not wit
 -   uploading an unsupported file type reports failure without crashing         (SKIPPED - BLOCKED)
 -   viewing a dataset's quality profile shows the explainable score breakdown   (SKIPPED - BLOCKED)
 -   computing a KPI on the analytics page renders a real chart from dataset values (SKIPPED - BLOCKED)
+-   running a forecast on the ML page renders observed vs. forecast points      (SKIPPED - BLOCKED)
 ok  landing page loads and shows the two auth entry points
 ok  nav links route to login and register
 ok  dashboard redirects to login when not authenticated
 
-6 passed, 4 skipped (1.2m)
+6 passed, 5 skipped (35.4s)
 ```
 
 ### What's actually verified

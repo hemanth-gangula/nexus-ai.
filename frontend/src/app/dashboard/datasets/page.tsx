@@ -83,6 +83,13 @@ export default function DatasetsPage() {
                     >
                       Analytics
                     </Link>
+                    <Link
+                      href={`/dashboard/datasets/${dataset.id}/ml`}
+                      data-testid="view-ml-link"
+                      className="text-xs underline text-foreground/70"
+                    >
+                      ML
+                    </Link>
                   </>
                 )}
                 <span

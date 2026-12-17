@@ -37,4 +37,12 @@ test.describe("dataset upload (requires a configured database)", () => {
     await expect(page.getByTestId("kpi-result")).toBeVisible();
     await expect(page.getByTestId("analytics-chart")).toBeVisible();
   });
+
+  test("running a forecast on the ML page renders observed vs. forecast points", async ({ page }) => {
+    await page.getByTestId("view-ml-link").first().click();
+    await page.getByTestId("forecast-date-column").selectOption("order_date");
+    await page.getByTestId("forecast-metric-column").selectOption("revenue");
+    await page.getByTestId("run-forecast-button").click();
+    await expect(page.getByTestId("forecast-result")).toBeVisible();
+  });
 });

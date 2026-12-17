@@ -36,6 +36,22 @@ Real bugs found during implementation/testing, with root cause and the actual fi
 
 **Fix**: changed the test to use a genuinely unparseable input (an empty file, which pandas correctly raises `EmptyDataError` on) rather than loosening the assertion.
 
+### 5. `sklearn.ensemble` blocked by a local Windows Application Control policy
+
+**Found by**: `pytest` - `ImportError: DLL load failed while importing _gradient_boosting: An Application Control policy has blocked this file` when importing `IsolationForest` for the anomaly-detection module.
+
+**Root cause**: this machine has a Windows Application Control policy (WDAC/Smart App Control or similar) that blocks a specific compiled DLL inside `sklearn.ensemble._hist_gradient_boosting`. This is an OS/security-policy restriction on this machine, not a code defect, and not something `pip install` can fix by itself - confirmed by testing that `sklearn.linear_model`, `sklearn.cluster`, `sklearn.neighbors`, `sklearn.covariance`, and `sklearn.svm` all import fine; only the ensemble/gradient-boosting extension is blocked.
+
+**Fix**: switched the anomaly-detection module from `IsolationForest` to `LocalOutlierFactor` (`sklearn.neighbors`) - a different, equally legitimate unsupervised multivariate anomaly-detection algorithm that doesn't touch the blocked module. Functionally this module now uses density-based rather than tree-based anomaly detection; documented as such in the API response's `method` field, not hidden.
+
+### 6. `LocalOutlierFactor` with `n_neighbors` too close to sample size mis-ranked the true outlier
+
+**Found by**: `pytest` - `test_detect_anomalies_finds_the_obvious_outlier` flagged a normal boundary point instead of the planted extreme outlier.
+
+**Root cause**: with `n_neighbors` set to nearly the full sample size, a single extreme outlier's distance gets averaged into almost every point's local-density estimate, which can make a point at the edge of an otherwise-tight cluster/manifold (which legitimately has one-sided, lower-density neighbors) score as more anomalous than the real outlier. This is a known LOF sensitivity, not a one-off fluke of this dataset.
+
+**Fix**: cap `n_neighbors` at roughly half the sample size (floor 5, ceiling 20) so the density estimate stays genuinely local regardless of how extreme a single outlier is.
+
 ## Known non-bugs (verified, not fixed, because they're correct behavior)
 
 - Backend returns `503` with `blocked_reason: "database_not_configured"` for any DB-backed endpoint when `DATABASE_URL` is unset, instead of a raw `500`. This is intentional (see `app/core/database.py`), confirmed by both `pytest` and the Playwright suite.
