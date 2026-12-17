@@ -4,7 +4,7 @@ This file is the single source of truth for project status. It is updated after 
 
 **Also always check `git status` and `git log` before trusting this file.** Module 2 (ETL) was fully implemented and tested in a prior session but left uncommitted and undocumented until a verification pass caught it — this file can lag the real code on disk if a session ends mid-module. When resuming, diff what's actually on disk/in tests against what's listed here before assuming either is authoritative.
 
-Last updated: 2026-12-17 (Module 8 — Enterprise RAG added)
+Last updated: 2026-12-17 (Module 7 — LangGraph Multi-Agent System added)
 
 ---
 
@@ -72,6 +72,17 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - Tests: 31 unit tests (6 text extraction, 5 chunking, 8 retrieval math, 6 context-assembly/prompt-injection, 6 using the **real** embedding+reranker models — genuine semantic similarity and reranking verified, not asserted against a mock) + 6 integration tests (upload→chunk→embed round trip, unsupported-type handled as a failed-status document not a 500, search correctly retrieves the semantically relevant document over an unrelated one with accurate citations, empty-corpus search returns empty results not an error, list/delete, tenant isolation). All passing.
 - Found and fixed a real bug while adding this module: Playwright's backend startup timeout (30s) became too short once RAG's `sentence-transformers`/`torch` import weight was added to the backend's import chain — see `BUG_FIX_LOG.md` #8.
 
+### Module 7 — LangGraph Multi-Agent System
+- Backend: a real `langgraph.graph.StateGraph` (not a hand-rolled if/else chain) with a Supervisor node and six specialist nodes (Data Engineer, SQL Analyst, Business Analyst, Forecasting, RAG Research, Automation) plus a Reporting node that synthesizes the final answer. Genuine **dynamic conditional routing**: the Supervisor asks the injected LLM client for a JSON plan (a subset and order of specialist agents to run — not a fixed pipeline), and `app/agents/nodes.py::route_next` is used as the `path_func` for `add_conditional_edges` after the supervisor and after every specialist node, so the graph topology actually branches based on the plan at runtime, verified by test (agents **not** in the plan never appear in the execution log — their result key is simply absent, not run-and-discarded).
+- Each specialist node wraps an already-built, already-tested service rather than re-implementing anything: Data Engineer → `app.profiling.profiler`, SQL Analyst → `app.services.ai_service.AiService` (same validated NL-to-SQL pipeline as Module 6), Business Analyst → `app.analytics.kpi` (with default-column inference for free-text questions that don't name a specific metric), Forecasting → `app.ml.forecasting` (correctly and gracefully declines when there's insufficient history, same as the standalone module), RAG Research → `app.services.rag_service.RagService.search` (same hybrid+reranked retrieval as Module 8). Automation is an **honest stub** — Module 9 (n8n) doesn't exist yet, so it reports `status: "not_available"` rather than faking a workflow trigger, while still modeling the `requires_human_approval` flag the spec calls for on sensitive actions.
+- Execution tracing: every node appends a timed, statused entry (`ok`/`error`/`skipped` + a human-readable detail + duration in ms) to `execution_log`, returned to the API caller — this is what powers the "Multi-Agent Activity" frontend page, not a cosmetic log.
+- Error handling: nodes catch their own service-layer exceptions (e.g. `InsufficientDataError`, `InvalidMetricColumnError`) and record a graceful "skipped"/"error" entry rather than crashing the whole graph; the graph still reaches Reporting with whatever partial results exist.
+- Blocked/graceful-degradation: mirrors Module 6 exactly — if no `GROQ_API_KEY` is configured, the Supervisor immediately reports `blocked: true` and the graph short-circuits to Reporting with no sub-agent calls at all (never a partial, confusing run).
+- **Found and fixed a second Windows Application Control policy block** (after Module 5's `sklearn.ensemble` one): `langgraph`'s import chain pulls in `ormsgpack` for its (here, unused) checkpoint serialization, and `ormsgpack>=1.12` is blocked on this machine. Bisected to `ormsgpack==1.11.0` — new enough for `langgraph-checkpoint`'s required API, old enough to import — and verified with a standalone `StateGraph` smoke test before trusting it for the real graph. See `BUG_FIX_LOG.md` #9.
+- Frontend: `/dashboard/agents` — a question box with an optional dataset selector, a live execution trace (agent/status/duration), and the final synthesized answer.
+- **Not done yet**: Visualization agent (chart *recommendation*, as distinct from the chart *building* Module 4 already does) is not implemented as a separate agent; retries on transient node failure (errors are caught and logged, not automatically retried); true human-in-the-loop approval UI for the Automation node (the flag exists in the stub's output, but there's no automation yet to actually gate).
+- Tests: 6 (supervisor plan parsing) + 3 (default-column inference) + 6 (full graph execution via a fake client — blocked case, single-agent plan, multi-agent ordered plan, empty plan, no-dataset-selected graceful handling, automation stub) + 4 (API integration, including one exercising the full pipeline end-to-end through FastAPI's dependency-override mechanism) = 19 backend tests, all passing. Browser: same blockers as Module 6 (DB, then independently Groq) — explicitly `test.skip()`.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
@@ -79,8 +90,7 @@ None actively mid-implementation at time of writing.
 ## 3. Pending Modules (per spec order)
 
 - Module 5 (remainder): model registry/versioning, prediction history, model comparison
-- Module 7: LangGraph Multi-Agent System
-- Module 8 (remainder): join RAG retrieval with Groq-backed answer synthesis; retrieval evaluation metrics
+- Module 8 (remainder): join RAG retrieval with Groq-backed answer synthesis in a dedicated endpoint (the agent graph's RAG Research node already does this internally, but there's no standalone "ask my documents and get an LLM answer" endpoint outside the agent system); retrieval evaluation metrics
 - Module 9: n8n Automation
 - Module 10: Reporting & Exports
 - Module 11: Alerts & Monitoring
@@ -110,7 +120,7 @@ None actively mid-implementation at time of writing.
 ## 6. Next Implementation Tasks
 
 1. **Resolve the Neon credentials blocker** — this unblocks the most downstream work by far.
-2. Module 7: LangGraph multi-agent system, which can wire together Modules 4/5/6/8 (analytics, ML, NL-to-SQL, RAG) into a supervised multi-agent workflow — the most architecturally significant remaining piece, and buildable now (agent routing/orchestration logic is testable with a fake LLM, same pattern as Module 6).
-3. Module 6: Generative AI / NL analytics (Groq) — can be built and unit-tested now (prompt construction, NL-to-SQL safety validation are pure logic); live LLM calls blocked pending `GROQ_API_KEY`.
-4. Module 8: RAG — embedding/chunking/retrieval logic can be fully implemented and tested now using a local `sentence-transformers` model (no external API key needed); only the pgvector storage layer is blocked pending Neon.
+2. Module 9: n8n automation — webhook endpoints and workflow templates/docs can be built now; live execution verification is blocked until an n8n instance exists.
+3. Module 10: Reporting & Exports (PDF/Excel/CSV/JSON), drawing on the agent system's fact/prediction/assumption/recommendation separation already established in Module 7's Reporting node.
+4. Module 12 (remainder): organization/user management UI, audit logging, rate-limiting wiring (`slowapi` is installed, unused).
 5. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).

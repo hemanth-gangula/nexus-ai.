@@ -68,6 +68,14 @@ Real bugs found during implementation/testing, with root cause and the actual fi
 
 **Fix**: raised the backend `webServer` timeout in `playwright.config.ts` to 120 seconds, with a comment explaining why. (The embedding/reranker *models themselves* still load lazily via `lru_cache` on first use, not at import time - this is specifically the Python-level `import torch` cost, not model loading.)
 
+### 9. `langgraph` import entirely blocked by the same Windows Application Control policy, via `ormsgpack`
+
+**Found by**: `pytest` collecting `test_agents_graph.py` - `ImportError: DLL load failed while importing ormsgpack: An Application Control policy has blocked this file`, surfacing through `langgraph.graph` → `langgraph.errors` → `langgraph.checkpoint.base` → `langgraph.checkpoint.serde.jsonplus` → `ormsgpack`. This blocked `from langgraph.graph import StateGraph` unconditionally, even though this project never configures a checkpointer (the only thing `ormsgpack` is used for inside langgraph).
+
+**Root cause**: the same class of issue as `BUG_FIX_LOG.md` #5 (`sklearn.ensemble`) - this machine's Application Control policy blocks specific compiled DLLs by (presumably) signature/hash, and `ormsgpack`'s newer builds (>=1.12, confirmed by testing 1.12.0 and the then-latest 1.13.1) are on that list.
+
+**Fix**: bisected `ormsgpack` versions to find one that both (a) imports successfully on this machine and (b) has the `OPT_PASSTHROUGH_ENUM` attribute `langgraph-checkpoint==2.1.2` requires at import time (ruling out 1.5.0 and 1.8.0, which import fine but lack that attribute). `1.10.0` and `1.11.0` both satisfy both constraints; pinned to `1.11.0` in `requirements.txt` with a comment. Verified with an actual minimal `StateGraph` compile-and-`ainvoke` smoke test before relying on it for the real agent graph.
+
 ### Process note: ETL module was implemented but left uncommitted/undocumented for a time
 
 A verification pass (triggered before continuing further work) found that Module 2 (ETL) had been fully implemented and tested in a prior session, but the commit and the `MASTER_PROGRESS.md`/`TEST_EVIDENCE.md` updates were never made - the docs still listed it as "pending" while 19 passing tests and working endpoints existed on disk, uncommitted. This was caught and corrected (commit + doc updates) rather than left as a silent gap. Lesson applied: `MASTER_PROGRESS.md` now explicitly tells future sessions to check `git status`/`git log` against the actual code, not just trust the doc's own claims.

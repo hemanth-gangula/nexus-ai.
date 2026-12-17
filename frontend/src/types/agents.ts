@@ -1,0 +1,20 @@
+export interface ExecutionLogEntryOut {
+  agent: string;
+  status: "ok" | "error" | "skipped";
+  duration_ms: number;
+  detail: string;
+}
+
+export interface AgentAskResponseOut {
+  blocked: boolean;
+  blocked_reason: string | null;
+  plan: string[];
+  execution_log: ExecutionLogEntryOut[];
+  data_engineer_result: Record<string, unknown> | null;
+  sql_analyst_result: Record<string, unknown> | null;
+  business_analyst_result: Record<string, unknown> | null;
+  forecasting_result: Record<string, unknown> | null;
+  rag_research_result: Record<string, unknown> | null;
+  automation_result: Record<string, unknown> | null;
+  final_answer: string | null;
+}

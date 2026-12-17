@@ -70,4 +70,11 @@ test.describe("dataset upload (requires a configured database)", () => {
     await page.getByTestId("document-search-button").click();
     await expect(page.getByTestId("search-results")).toBeVisible();
   });
+
+  test("asking the multi-agent team a question shows the not-configured notice (no GROQ_API_KEY in this env)", async ({ page }) => {
+    await page.goto("/dashboard/agents");
+    await page.getByTestId("agent-question-input").fill("Why did revenue decrease this month?");
+    await page.getByTestId("agent-ask-button").click();
+    await expect(page.getByTestId("agent-blocked-notice")).toBeVisible();
+  });
 });

@@ -47,8 +47,11 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `DELETE /rag/documents/{id}?organization_id=` — 204 on success, 404 if not found.
 - `POST /rag/search?organization_id=` — body `{query, document_ids?, top_k?, use_reranker?}`. Hybrid search (semantic + keyword) across all (or selected) documents' chunks, optionally reranked by a real cross-encoder model, returning ranked excerpts with `semantic_score`/`keyword_score`/`combined_score`/`rerank_score` and a `citations` list (document name + page + chunk index per result). Returns an empty `results` list (not an error) when no documents exist yet.
 
+### Agents (`/api/v1/agents`)
+- `POST /agents/ask?organization_id=` — body `{question, dataset_id?}`. Runs the full LangGraph multi-agent pipeline: a Supervisor (LLM-driven) decides which specialist agents to invoke and in what order, each runs against the real analytics/ML/NL-to-SQL/RAG modules already built, and a Reporting agent synthesizes a final answer with facts/predictions/assumptions/recommendations clearly separated. Returns `blocked`/`blocked_reason` (same pattern as `/ai/ask` — true if no `GROQ_API_KEY`), `plan` (the agents actually chosen), `execution_log` (per-agent status/duration/detail, for the "Multi-Agent Activity" UI), each specialist's raw result (only present for agents actually in the plan), and `final_answer`. `dataset_id` is optional — the Data Engineer/SQL Analyst/Business Analyst/Forecasting agents degrade gracefully with a clear note when no dataset is selected; RAG Research and Automation don't need one.
+
 All non-health endpoints return `403` if the caller isn't a member of the given `organization_id`, and `503 {"blocked_reason": "database_not_configured"}` if `DATABASE_URL` isn't set — never a raw, unexplained `500`.
 
 ## Planned endpoint groups (not yet implemented)
 
-`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/agents/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.
+`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.

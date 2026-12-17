@@ -38,6 +38,11 @@ chardet==5.2.0
 langgraph==0.2.60
 langchain-core==0.3.28
 groq==0.13.1
+# ormsgpack pinned below langgraph-checkpoint's own resolved version: this
+# machine's Windows Application Control policy blocks the compiled DLL in
+# ormsgpack>=1.12; 1.11.0 is the newest version that both imports and has
+# the OPT_PASSTHROUGH_ENUM attribute langgraph-checkpoint 2.1.2 needs.
+ormsgpack==1.11.0
 
 # ---------- NL-to-SQL safety ----------
 sqlglot==25.34.0

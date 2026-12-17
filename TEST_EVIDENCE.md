@@ -2,23 +2,23 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
-## 2026-12-17 — Module 8 (Enterprise RAG) added
+## 2026-12-17 — Module 7 (LangGraph Multi-Agent System) added
 
 ### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
 
 ```
-160 passed, 95 warnings in 40.64s
+179 passed, 107 warnings in 42.56s
 ```
 
-160 tests total. The 37 new ones cover RAG — and unlike Module 6's Groq dependency, these use **real local models**, not fakes, after confirming this machine has working network access to HuggingFace Hub (verified by actually downloading and running both models before writing any RAG code):
-- **6 text extraction** — real TXT/CSV/DOCX parsing (DOCX test builds an actual `.docx` file in-memory with `python-docx` and reads it back), unsupported extensions, empty text, and corrupt-file handling.
-- **5 chunking** — short pages become one chunk, long pages split with correct contiguous indices, page numbers preserved across multi-page documents, empty pages produce no chunks, invalid overlap/chunk_size config is rejected.
-- **8 retrieval math** — cosine similarity (identical/orthogonal/zero-vector edge cases), keyword overlap scoring, semantic ranking, and hybrid search verified to actually shift ranking toward the keyword-match or semantic-match document depending on the `alpha` weight.
-- **6 context assembly / prompt-injection defense** — confirms a malicious instruction embedded in a chunk's text stays textually inside the `<excerpt>` delimiters (never escapes into the surrounding prompt), the system prompt explicitly instructs the model to treat delimited content as data not commands, and citation metadata round-trips correctly.
-- **6 using the real embedding + reranker models** — genuine semantic similarity (two paraphrased sentences score higher than an unrelated one), genuine cross-encoder reranking (a relevant passage outscores an irrelevant one), dimensionality and empty-input edge cases.
-- **6 integration tests** — upload→chunk→embed round trip against SQLite, an unsupported file type is marked `status: failed` with an error message rather than a 500, search correctly retrieves the semantically relevant document over an unrelated one (revenue question → revenue doc, not the employee handbook) with accurate citations and `reranked: true`, an empty document corpus returns empty results rather than erroring, list/delete, and tenant isolation (403).
+179 tests total. The 19 new ones cover the agent system — a real `langgraph.StateGraph`, not a mock of one:
+- **6 supervisor plan parsing** — clean JSON array, JSON embedded in surrounding prose, unknown agent names dropped, keyword fallback on unparseable output, empty-plan-is-respected (not treated as a parse failure), no-client-configured returns empty.
+- **3 default-column inference** (for free-text questions that don't name a specific metric/groupby/date column).
+- **6 full graph execution via a deterministic fake chat client** — confirms genuine dynamic routing: a single-agent plan runs *only* that agent (others' result keys are absent from final state, not run-and-discarded); a multi-agent plan runs them in the supervisor's exact order; an empty plan skips straight to reporting; no-dataset-selected is handled gracefully by every data-dependent node; the automation node is confirmed to report `not_available` rather than faking success; the no-client-configured case short-circuits to a blocked result with zero sub-agent calls.
+- **4 API integration tests**, including one exercising the complete pipeline end-to-end through FastAPI's dependency-override mechanism (question → supervisor plan → two ordered specialist agents → reporting synthesis → real KPI numbers verified against hand-computed expectations) and one confirming tenant isolation (403).
 
-Found and fixed a real bug while adding this module: Playwright's backend-startup timeout (30s) became too short once RAG's `sentence-transformers`/`torch` import was added to the backend's import chain — raised to 120s. See `BUG_FIX_LOG.md` #8.
+A real test bug was found and fixed during this pass: a test asserted a never-run agent's result key would be `None`, when in fact LangGraph simply omits keys that no node ever returned — fixed to assert key absence instead, which is what actually happens and is the architecturally correct behavior (distinguishing "didn't run" from "ran and returned nothing").
+
+A second Windows Application Control DLL block was found (after Module 5's `sklearn.ensemble` one) and fixed by bisecting to a working `ormsgpack` version — see `BUG_FIX_LOG.md` #9.
 
 ### Frontend — `npm run type-check` then `npm run build` (from `frontend/`)
 
@@ -29,6 +29,7 @@ Route (app)                              Size     First Load JS
 ┌ ○ /                                    172 B           109 kB
 ├ ○ /_not-found                          979 B           106 kB
 ├ ○ /dashboard                           1.96 kB         107 kB
+├ ○ /dashboard/agents                    3.89 kB         147 kB
 ├ ○ /dashboard/datasets                  2.52 kB         165 kB
 ├ ƒ /dashboard/datasets/[id]/ai          6.46 kB         142 kB
 ├ ƒ /dashboard/datasets/[id]/analytics   1.81 kB         148 kB
@@ -42,20 +43,21 @@ Route (app)                              Size     First Load JS
 
 ### Browser (Playwright/Chromium) — see `BROWSER_TEST_REPORT.md` for full detail
 
-`npx playwright test`: **6 passed, 8 skipped (explicitly marked BLOCKED)**, 0 failed.
+`npx playwright test`: **6 passed, 9 skipped (explicitly marked BLOCKED)**, 0 failed.
 
 ### Not yet run / blocked
 
 - Alembic `upgrade head` against a real database — blocked, no `DATABASE_URL_SYNC` configured (no Neon credentials provided). Migrations `0001_initial_schema.py`, `0002_etl_transformation_history.py`, and `0003_rag_documents.py` were hand-written (not autogenerated, since autogenerate requires a live DB connection) and have **not** been executed against any database yet.
-- Any **live** Groq API call — blocked, no `GROQ_API_KEY` provided. (RAG itself has no such blocker — its embedding/reranking models are local and already genuinely verified above.)
+- Any **live** Groq API call — blocked, no `GROQ_API_KEY` provided. This blocks the agent system's actual LLM-driven planning/synthesis quality (the orchestration logic itself is thoroughly tested via a fake client, per above) and RAG has no such blocker (its embedding/reranking models are local and already genuinely verified).
 - Native pgvector ANN similarity search — not yet implemented; embeddings are stored as JSON and compared via Python cosine similarity, which is correct but not the performance-optimized path. Documented upgrade in `DATABASE_SCHEMA.md`.
 - `docker compose up` — blocked, Docker not installed on this machine.
-- Full register→dashboard→upload→transform→ask-AI→documents browser E2E — blocked on the missing `DATABASE_URL` (see `BROWSER_TEST_REPORT.md`).
+- Full register→dashboard→upload→transform→ask-AI→documents→agents browser E2E — blocked on the missing `DATABASE_URL` (see `BROWSER_TEST_REPORT.md`).
 
 ## History (prior regressions, kept for reference)
 
 | Date | Backend tests | Modules covered |
 |---|---|---|
+| 2026-12-17 | 160 passed | + Enterprise RAG (real local embedding + reranker models, hybrid search, prompt-injection-resistant context assembly) |
 | 2026-12-17 | 123 passed | + Generative AI & NL-to-SQL (sqlglot-validated, DuckDB-executed, fake-client-tested) |
 | 2026-12-17 | 88 passed | + ETL (7 transformation operations, preview/apply/history) |
 | 2026-12-17 | 69 passed | + Machine Learning (forecasting, LOF anomaly detection, KMeans segmentation) |

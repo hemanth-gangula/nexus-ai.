@@ -38,3 +38,12 @@
 - `/dashboard/documents` page: drag-and-drop upload, document list, search with cited excerpts.
 - Found and fixed a real bug: Playwright's 30s backend-startup timeout became too short once RAG's `sentence_transformers`/`torch` import weight landed in the backend's import chain — raised to 120s.
 - Backend test count: 123 → 160, all passing. 37 new tests, 6 of which exercise the real local embedding/reranker models end-to-end (not fakes) — a stronger verification bar than Module 6's Groq dependency, since local models have no credential blocker.
+
+## 2026-12-17 — Module 7: LangGraph Multi-Agent System
+
+- Built a real `langgraph.StateGraph` with genuine dynamic conditional routing (not a fixed pipeline): a Supervisor node asks the LLM for a per-question plan, and the graph's execution path actually branches on it at runtime (verified: agents not in the plan never run).
+- Six specialist nodes (Data Engineer, SQL Analyst, Business Analyst, Forecasting, RAG Research, Automation) each wrap an already-built, already-tested module (profiling, NL-to-SQL, KPIs, forecasting, RAG search) rather than reimplementing logic. Automation is an honest "not yet available" stub, not a fake success, since Module 9 doesn't exist.
+- A Reporting node synthesizes the final answer with facts/predictions/assumptions/recommendations explicitly separated, per spec.
+- Found and fixed a second Windows Application Control DLL block (after Module 5's `sklearn.ensemble`): `langgraph` pulls in `ormsgpack` for unused checkpoint serialization, and versions ≥1.12 are blocked on this machine. Bisected to `1.11.0` and verified with a standalone smoke test before trusting it.
+- `/dashboard/agents` page: question box, optional dataset selector, live execution trace, final synthesized answer.
+- Backend test count: 160 → 179, all passing.
