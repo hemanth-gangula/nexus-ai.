@@ -2,7 +2,9 @@
 
 This file is the single source of truth for project status. It is updated after every meaningful change. If a session is interrupted, resume by reading this file + `TEST_EVIDENCE.md` + `BUG_FIX_LOG.md` + the actual codebase — never assume a module is done because it's listed in the original spec.
 
-Last updated: 2026-12-17 (Module 5 — Machine Learning added)
+**Also always check `git status` and `git log` before trusting this file.** Module 2 (ETL) was fully implemented and tested in a prior session but left uncommitted and undocumented until a verification pass caught it — this file can lag the real code on disk if a session ends mid-module. When resuming, diff what's actually on disk/in tests against what's listed here before assuming either is authoritative.
+
+Last updated: 2026-12-17 (Module 2 — ETL added, committed, and documented)
 
 ---
 
@@ -46,13 +48,20 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: model persistence/versioning/registry, prediction history, model comparison (spec section 9, items 8–10) — current implementation computes on demand rather than storing trained models; churn prediction and generic classification/regression are not implemented (no labeled training data available in any sample dataset yet to justify them).
 - Tests: 18 unit + 5 integration = 23 backend tests, all passing. Browser: same DB blocker — explicitly `test.skip()`.
 
+### Module 2 — ETL
+- Backend: 7 transformation operations (rename columns, filter rows, convert type, fill missing, drop duplicates, aggregate/group-by, standardize text), each a pure function sharing one code path between preview and apply so they can never drift apart. `POST /etl/datasets/{id}/preview` is fully non-destructive (in-memory only, never touches disk or the DB). `POST /etl/datasets/{id}/apply` never mutates the source dataset — it writes the result as a brand-new `Dataset` row + file, linked via `parent_dataset_id`, so the original upload is always preserved and reversible by simply using the earlier dataset. `GET /etl/datasets/{id}/history` returns the full audit trail (steps + summaries + row counts before/after).
+- **Correction**: this module was fully implemented and tested in a prior working session but was left uncommitted and undocumented (caught by a verification pass before continuing further work — see `git log`). It is now committed and reflected here accurately.
+- A real latent bug was found and fixed while adding its tests: `DatasetRepository.list_for_org` never eager-loaded `.columns`, causing a `MissingGreenlet` crash the first time anything actually listed more than one dataset while serializing columns. Full detail in `BUG_FIX_LOG.md` #7.
+- Frontend: `/dashboard/datasets/[id]/etl` — a step builder (add/remove/configure steps), live non-destructive preview, apply (creates a new versioned dataset), and transformation history, all wired to the real API.
+- **Not done yet**: join operations between two datasets, UI for picking filter operator/value and aggregate group-by columns (currently column pickers only, not full parameter forms), an "undo" UI (reversibility currently means "go use the earlier dataset," not a one-click undo button).
+- Tests: 15 unit + 4 integration = 19 backend tests, all passing. Browser: same DB blocker — explicitly `test.skip()`.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
 
 ## 3. Pending Modules (per spec order)
 
-- Module 2: ETL (transformation history / reversible transforms beyond the validation already in ingestion+profiling)
 - Module 5 (remainder): model registry/versioning, prediction history, model comparison
 - Module 6: Generative AI / NL Analytics (Groq)
 - Module 7: LangGraph Multi-Agent System

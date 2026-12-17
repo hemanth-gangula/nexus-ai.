@@ -30,6 +30,7 @@ class DatasetRepository:
         stmt = (
             select(Dataset)
             .where(Dataset.organization_id == organization_id)
+            .options(selectinload(Dataset.columns))
             .order_by(Dataset.created_at.desc())
         )
         result = await self.session.execute(stmt)

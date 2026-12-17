@@ -52,6 +52,18 @@ Real bugs found during implementation/testing, with root cause and the actual fi
 
 **Fix**: cap `n_neighbors` at roughly half the sample size (floor 5, ceiling 20) so the density estimate stays genuinely local regardless of how extreme a single outlier is.
 
+### 7. `DatasetRepository.list_for_org` crashed on serialization once more than one dataset existed
+
+**Found by**: `pytest` - `test_etl_api.py::test_preview_does_not_persist_anything` (which lists datasets after an ETL preview) failed with `MissingGreenlet: greenlet_spawn has not been called; can't call await_only() here`.
+
+**Root cause**: `list_for_org`'s query never eager-loaded the `columns` relationship (unlike `get_by_id_for_org`, which does). `DatasetOut.model_validate()` accesses `.columns` while serializing, triggering an implicit async lazy-load outside of an awaited context - this is a real, previously-undetected bug in the `GET /ingestion/datasets` endpoint, just never exercised by a test that actually listed datasets and serialized their columns until the ETL tests did.
+
+**Fix**: added `.options(selectinload(Dataset.columns))` to `list_for_org`, matching `get_by_id_for_org`.
+
+### Process note: ETL module was implemented but left uncommitted/undocumented for a time
+
+A verification pass (triggered before continuing further work) found that Module 2 (ETL) had been fully implemented and tested in a prior session, but the commit and the `MASTER_PROGRESS.md`/`TEST_EVIDENCE.md` updates were never made - the docs still listed it as "pending" while 19 passing tests and working endpoints existed on disk, uncommitted. This was caught and corrected (commit + doc updates) rather than left as a silent gap. Lesson applied: `MASTER_PROGRESS.md` now explicitly tells future sessions to check `git status`/`git log` against the actual code, not just trust the doc's own claims.
+
 ## Known non-bugs (verified, not fixed, because they're correct behavior)
 
 - Backend returns `503` with `blocked_reason: "database_not_configured"` for any DB-backed endpoint when `DATABASE_URL` is unset, instead of a raw `500`. This is intentional (see `app/core/database.py`), confirmed by both `pytest` and the Playwright suite.

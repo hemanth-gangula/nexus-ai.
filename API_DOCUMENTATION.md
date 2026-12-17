@@ -20,6 +20,11 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `GET /ingestion/datasets/{id}/preview?organization_id=` — first 50 rows, re-read from the stored file.
 - `GET /ingestion/history?organization_id=` — full import audit trail, including failed attempts.
 
+### ETL (`/api/v1/etl`)
+- `POST /etl/datasets/{id}/preview?organization_id=` — body `{steps: [{type, params}], preview_rows}`. Applies the step sequence to an in-memory copy of the dataset and returns a row preview + before/after row counts + per-step summaries. **Never persists anything** — safe to call repeatedly while composing a pipeline. `type` is one of `rename_columns|filter_rows|convert_type|fill_missing|drop_duplicate_rows|aggregate|standardize_text`. 422 on an invalid column/step.
+- `POST /etl/datasets/{id}/apply?organization_id=` — same body shape, minus `preview_rows`, plus optional `new_dataset_name`. Applies the steps and writes the result as a **brand-new dataset** (linked via `parent_dataset_id`) — the source dataset is never modified, so applying is always reversible by using the earlier dataset. Returns the new dataset + a `transformation_history_id`.
+- `GET /etl/datasets/{id}/history?organization_id=` — full audit trail of every `apply` run against this dataset (steps, summaries, row counts before/after).
+
 ### Profiling (`/api/v1/profiling`)
 - `GET /profiling/datasets/{id}?organization_id=` — re-reads the dataset's stored file and returns row/column counts, duplicate-row count, per-column statistics (nulls, cardinality, numeric min/max/mean/median/std-dev, IQR-based outlier count, type-match rate), and an explainable quality score: `{overall_score, components: {completeness, uniqueness, consistency}}`, each component carrying a human-readable explanation of how it was computed.
 
@@ -37,4 +42,4 @@ All non-health endpoints return `403` if the caller isn't a member of the given 
 
 ## Planned endpoint groups (not yet implemented)
 
-`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/etl/*`, `/api/v1/ai/*`, `/api/v1/agents/*`, `/api/v1/rag/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.
+`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/ai/*`, `/api/v1/agents/*`, `/api/v1/rag/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.

@@ -39,6 +39,9 @@ class Dataset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     row_count: Mapped[int] = mapped_column(Integer, default=0)
     column_count: Mapped[int] = mapped_column(Integer, default=0)
+    parent_dataset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("datasets.id"), nullable=True, index=True
+    )
 
     columns: Mapped[list["DatasetColumn"]] = relationship(
         back_populates="dataset", cascade="all, delete-orphan", order_by="DatasetColumn.position"
@@ -86,3 +89,25 @@ class ImportRecord(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     message: Mapped[str] = mapped_column(Text, default="")
 
     dataset: Mapped["Dataset | None"] = relationship(back_populates="import_records")
+
+
+class TransformationHistory(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Records one applied ETL step. Transformations are never applied
+    in place - `source_dataset_id` is the input, `result_dataset_id` is a
+    brand-new Dataset row with its own file on disk, so the original is
+    always preserved and the lineage is fully reconstructable."""
+
+    __tablename__ = "transformation_history"
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False, index=True
+    )
+    source_dataset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("datasets.id"), nullable=False, index=True
+    )
+    result_dataset_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("datasets.id"), nullable=False)
+    applied_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    steps: Mapped[list] = mapped_column(JSON, default=list)
+    step_summaries: Mapped[list] = mapped_column(JSON, default=list)
+    row_count_before: Mapped[int] = mapped_column(Integer, default=0)
+    row_count_after: Mapped[int] = mapped_column(Integer, default=0)

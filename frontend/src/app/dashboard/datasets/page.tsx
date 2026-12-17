@@ -77,6 +77,13 @@ export default function DatasetsPage() {
                       View profile
                     </Link>
                     <Link
+                      href={`/dashboard/datasets/${dataset.id}/etl`}
+                      data-testid="view-etl-link"
+                      className="text-xs underline text-foreground/70"
+                    >
+                      Clean / Transform
+                    </Link>
+                    <Link
                       href={`/dashboard/datasets/${dataset.id}/analytics`}
                       data-testid="view-analytics-link"
                       className="text-xs underline text-foreground/70"

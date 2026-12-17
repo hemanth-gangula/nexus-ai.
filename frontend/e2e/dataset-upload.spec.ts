@@ -45,4 +45,11 @@ test.describe("dataset upload (requires a configured database)", () => {
     await page.getByTestId("run-forecast-button").click();
     await expect(page.getByTestId("forecast-result")).toBeVisible();
   });
+
+  test("previewing an ETL transformation shows a non-destructive row-count change", async ({ page }) => {
+    await page.getByTestId("view-etl-link").first().click();
+    await page.getByTestId("add-step-drop_duplicate_rows").click();
+    await page.getByTestId("preview-button").click();
+    await expect(page.getByTestId("preview-result")).toBeVisible();
+  });
 });
