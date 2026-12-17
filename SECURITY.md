@@ -1,20 +1,30 @@
 # Security Model
 
-Status: foundational controls only — this document will grow as auth, NL-to-SQL, and RAG modules are implemented. Do not treat anything not listed here as already enforced.
+Status: auth and NL-to-SQL controls are implemented and tested; RAG, audit logging, and rate-limiting wiring are not yet. Do not treat anything not listed as "Implemented" below as already enforced.
 
 ## Implemented
 
 - `.env` is gitignored; `.env.example` contains no real secrets.
 - Database session factory (`app/core/database.py`) raises loudly if `DATABASE_URL` is unset rather than silently falling back to SQLite/JSON for application data.
-- Tenant isolation design: all tenant-scoped data must be reached through a user's `Membership` row (`user_id` + `organization_id`), never a client-supplied `organization_id` alone. Enforced at the repository layer once write — not yet implemented.
+- Tenant isolation: every dataset/ETL/analytics/ML/AI endpoint checks the caller's `Membership` row (`user_id` + `organization_id`) before touching any data — a client-supplied `organization_id` alone is never trusted. Verified by tests: cross-org access returns 403 in every module (`test_*_api.py` files all include a membership-rejection test).
+- Password hashing via `passlib` + `bcrypt` (pinned to `4.0.1` — see `BUG_FIX_LOG.md` #2 for why).
+- JWT access + refresh tokens via `python-jose`; `JWT_SECRET_KEY` auto-generates an ephemeral per-process secret with a logged warning if unset, rather than ever signing with an empty key.
+- Role-based access control model (Owner/Admin/Analyst/Viewer) via `Membership.role` — `require_role()` dependency factory exists; not yet wired to any endpoint that needs role-gating beyond plain membership (nothing currently distinguishes Analyst from Viewer, for example).
+- **NL-to-SQL, fully implemented and tested** (`app/ai/sql_validator.py`, `app/ai/query_engine.py`):
+  - Read-only by construction: `sqlglot` parses the model's output and only `SELECT`/`WITH...SELECT` is accepted; every mutation/admin statement type is explicitly rejected (INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, ATTACH, PRAGMA, COPY, MERGE, GRANT, and generic `Command` nodes).
+  - Multi-statement batches (e.g. `SELECT ...; DROP TABLE ...;`) are rejected outright.
+  - Table allowlist: only a single view named `dataset` may be referenced (CTEs excepted); rejected even via JOIN.
+  - Optional column allowlist against the dataset's actual inferred schema.
+  - Row-limit enforcement: a `LIMIT` is injected if missing, and capped at `MAX_ROW_LIMIT` (5000) if the model supplied an excessive one.
+  - Query timeout: execution runs in a thread with a hard wall-clock cutoff; the DuckDB connection is interrupted if exceeded.
+  - **Tenant isolation by construction, not just by check**: validated SQL is executed via an ephemeral in-memory DuckDB connection holding *only* the one already-authorized dataset's dataframe — there is no application database connection available to that SQL at all, so even a validator bug couldn't leak another tenant's data or other application tables.
+  - Never executes arbitrary model-generated code — only ever hands validated SQL *text* to DuckDB's SQL engine, never `exec()`/`eval()` of anything.
+  - 35 tests covering exactly these guarantees (`test_ai_sql_validator.py`, `test_ai_query_engine.py`, `test_ai_service.py`, `test_ai_api.py`).
 
 ## Planned (tracked in MASTER_PROGRESS.md)
 
-- Password hashing via `passlib[bcrypt]`.
-- JWT access + refresh tokens via `python-jose`.
-- Role-based access control (Owner/Admin/Analyst/Viewer).
-- NL-to-SQL: read-only, SELECT-only, table/column allowlist, tenant filter injection, query timeout and row-limit enforcement, AST validation before execution — no raw LLM SQL ever reaches the database unchecked.
-- Rate limiting via `slowapi`.
-- RAG prompt-injection defense: uploaded document content is always treated as untrusted data in the prompt, never as system instructions.
+- Rate limiting via `slowapi` (installed, not wired to any endpoint yet).
+- RAG prompt-injection defense: uploaded document content is always treated as untrusted data in the prompt, never as system instructions (RAG module not yet built).
 - Audit logging for sensitive actions.
-- No secrets or tokens written to logs.
+- Password reset flow, refresh-token rotation on use.
+- No secrets or tokens written to logs — true today by inspection, not yet covered by an automated test.

@@ -52,4 +52,11 @@ test.describe("dataset upload (requires a configured database)", () => {
     await page.getByTestId("preview-button").click();
     await expect(page.getByTestId("preview-result")).toBeVisible();
   });
+
+  test("asking the AI assistant a question shows the not-configured notice (no GROQ_API_KEY in this env)", async ({ page }) => {
+    await page.getByTestId("view-ai-link").first().click();
+    await page.getByTestId("ai-question-input").fill("Which region has the most revenue?");
+    await page.getByTestId("ai-ask-button").click();
+    await expect(page.getByTestId("ai-blocked-notice")).toBeVisible();
+  });
 });

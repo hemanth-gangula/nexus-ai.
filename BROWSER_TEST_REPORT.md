@@ -2,12 +2,12 @@
 
 Every result below is from an actual `npx playwright test` run against the real running app (backend on :8000, frontend on :3000) on this machine. Screenshots, videos, and traces for every test are saved under `frontend/test-results/` and an HTML report under `browser-test-artifacts/html-report/`.
 
-## 2026-12-17 (latest — Module 2 ETL view added)
+## 2026-12-17 (latest — Module 6 AI view added)
 
 Command: `npx playwright test` (from `frontend/`)
 
 ```
-Running 12 tests using 1 worker
+Running 13 tests using 1 worker
 
 ok  register form shows client-side validation errors on empty submit
 ok  login form rejects an invalid email format
@@ -18,11 +18,12 @@ ok  registering against a backend with no DATABASE_URL fails gracefully, not wit
 -   computing a KPI on the analytics page renders a real chart from dataset values (SKIPPED - BLOCKED)
 -   running a forecast on the ML page renders observed vs. forecast points      (SKIPPED - BLOCKED)
 -   previewing an ETL transformation shows a non-destructive row-count change   (SKIPPED - BLOCKED)
+-   asking the AI assistant a question shows the not-configured notice         (SKIPPED - BLOCKED)
 ok  landing page loads and shows the two auth entry points
 ok  nav links route to login and register
 ok  dashboard redirects to login when not authenticated
 
-6 passed, 6 skipped (42.9s)
+6 passed, 7 skipped (1.1m)
 ```
 
 ### What's actually verified
@@ -34,9 +35,10 @@ ok  dashboard redirects to login when not authenticated
 
 ### What's BLOCKED, and why
 
-- `dataset-upload.spec.ts` (6 tests: upload success, unsupported file type, profiling, analytics/KPI, ML/forecast, ETL preview) - explicitly `test.skip()` with a stated reason, not deleted or faked. Every one of these flows lives behind `/dashboard`, which requires a successful login, which requires a working database. Until a real Neon `DATABASE_URL` is set in `backend/.env` and migrations are applied, there is no way to reach these pages in a browser, so there is nothing a browser test can honestly verify here beyond "the page redirects away," which is already covered by the navigation-guard test.
+- `dataset-upload.spec.ts` (7 tests: upload success, unsupported file type, profiling, analytics/KPI, ML/forecast, ETL preview, AI assistant) - explicitly `test.skip()` with a stated reason, not deleted or faked. Every one of these flows lives behind `/dashboard`, which requires a successful login, which requires a working database. Until a real Neon `DATABASE_URL` is set in `backend/.env` and migrations are applied, there is no way to reach these pages in a browser, so there is nothing a browser test can honestly verify here beyond "the page redirects away," which is already covered by the navigation-guard test.
 - Full register→dashboard→logout→login round trip - not run end-to-end for the same reason. The ingestion API itself is already integration-tested against SQLite in `backend/tests/test_ingestion_api.py` (20/20 passing), so the *logic* is verified; what's blocked is specifically the *browser-driven, real-database* path.
-- Any AI assistant, LangGraph agent, RAG, or report-generation workflow - not implemented yet (see `MASTER_PROGRESS.md`), so there is nothing to browser-test.
+- The AI assistant test is doubly blocked: even once a `DATABASE_URL` is set, it would still only be able to verify the "not configured" notice, since `GROQ_API_KEY` is a second, independent blocker. The safety-critical SQL validation and service orchestration logic are already thoroughly tested at the backend level with a fake client (see `TEST_EVIDENCE.md`) - what remains unverified end-to-end is specifically the real model's output quality.
+- Any LangGraph agent, RAG, or report-generation workflow - not implemented yet (see `MASTER_PROGRESS.md`), so there is nothing to browser-test.
 
 ### Console / network errors observed
 

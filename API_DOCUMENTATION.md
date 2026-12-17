@@ -38,8 +38,11 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `POST /ml/datasets/{id}/anomalies?organization_id=` — body `{columns, contamination}`. Multivariate anomaly detection via Local Outlier Factor (density-based). 422 on <10 complete rows.
 - `POST /ml/datasets/{id}/segments?organization_id=` — body `{columns, n_clusters}`. KMeans segmentation on standardized features, with a silhouette score and plain-English explanation of what it means.
 
+### AI (`/api/v1/ai`)
+- `POST /ai/datasets/{id}/ask?organization_id=` — body `{question}`. Translates the question into read-only SQL via Groq, validates it (see `SECURITY.md`), executes it via an in-memory DuckDB view of **only this one dataset** (never the application database), and asks Groq for a plain-English explanation grounded in the actual result rows. Response fields: `blocked` (true + `blocked_reason: "groq_not_configured"` if no `GROQ_API_KEY` is set — always 200, never a crash), `sql_rejected` (+ `rejection_reason`) if the model's SQL failed safety validation, `execution_failed` (+ `execution_error`) if the (validated, safe) SQL still failed at runtime (e.g. referenced a column that passed validation but doesn't exist), or on success: `generated_sql`, `validated_sql`, `columns`, `rows`, `row_count`, `explanation`.
+
 All non-health endpoints return `403` if the caller isn't a member of the given `organization_id`, and `503 {"blocked_reason": "database_not_configured"}` if `DATABASE_URL` isn't set — never a raw, unexplained `500`.
 
 ## Planned endpoint groups (not yet implemented)
 
-`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/ai/*`, `/api/v1/agents/*`, `/api/v1/rag/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.
+`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/agents/*`, `/api/v1/rag/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.

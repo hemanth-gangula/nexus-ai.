@@ -97,6 +97,13 @@ export default function DatasetsPage() {
                     >
                       ML
                     </Link>
+                    <Link
+                      href={`/dashboard/datasets/${dataset.id}/ai`}
+                      data-testid="view-ai-link"
+                      className="text-xs underline text-foreground/70"
+                    >
+                      Ask AI
+                    </Link>
                   </>
                 )}
                 <span

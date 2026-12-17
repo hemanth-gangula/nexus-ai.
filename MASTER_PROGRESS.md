@@ -4,7 +4,7 @@ This file is the single source of truth for project status. It is updated after 
 
 **Also always check `git status` and `git log` before trusting this file.** Module 2 (ETL) was fully implemented and tested in a prior session but left uncommitted and undocumented until a verification pass caught it — this file can lag the real code on disk if a session ends mid-module. When resuming, diff what's actually on disk/in tests against what's listed here before assuming either is authoritative.
 
-Last updated: 2026-12-17 (Module 2 — ETL added, committed, and documented)
+Last updated: 2026-12-17 (Module 6 — Generative AI & NL-to-SQL added)
 
 ---
 
@@ -56,6 +56,13 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: join operations between two datasets, UI for picking filter operator/value and aggregate group-by columns (currently column pickers only, not full parameter forms), an "undo" UI (reversibility currently means "go use the earlier dataset," not a one-click undo button).
 - Tests: 15 unit + 4 integration = 19 backend tests, all passing. Browser: same DB blocker — explicitly `test.skip()`.
 
+### Module 6 — Generative AI & Natural-Language-to-SQL
+- **Architecture decision**: NL-to-SQL queries a single dataset's data (loaded into an ephemeral in-memory DuckDB view), not the raw Postgres tenant database — confirmed with the user before building. This is safer by construction (physically cannot leak cross-tenant data, since DuckDB only ever sees the one already-membership-checked dataset's dataframe) and matches how data actually lives in this app (uploaded files, not shared relational business tables).
+- Backend: `app/ai/sql_validator.py` parses model-generated SQL with `sqlglot` (a real parser, not fragile regex) and rejects anything that isn't a single plain `SELECT`/`WITH...SELECT` — explicitly blocks `INSERT/UPDATE/DELETE/DROP/ALTER/ATTACH/PRAGMA/COPY/MERGE/GRANT` and multi-statement batches, enforces a table allowlist (only the `dataset` view, CTEs excepted) and an optional column allowlist, and caps/injects a `LIMIT`. `app/ai/query_engine.py` executes only already-validated SQL via DuckDB against the dataframe, with a thread-based timeout. The chat client is injected (`app/ai/groq_client.py` defines a minimal `ChatClient` protocol), so `app/services/ai_service.py`'s full NL→SQL→validate→execute→explain orchestration is unit-tested with a deterministic fake client — zero real network calls or API keys needed to verify the logic. `POST /ai/datasets/{id}/ask` returns `blocked: true` cleanly when `GROQ_API_KEY` isn't set, mirroring the DB-not-configured pattern.
+- Frontend: `/dashboard/datasets/[id]/ai` — a question box, a clear "not configured" notice when blocked, a clear "rejected for safety" notice when the model's SQL fails validation, and (when working) the explanation plus the executed query and result table.
+- **Not done yet**: live verification against the real Groq API (blocked, no key provided — the safety-critical validator/engine and the service orchestration logic are fully tested; only the actual LLM call itself is unverified), conversation history/follow-up questions, SQL explanation-of-existing-query (as opposed to NL question → new query), suggested-analyses feature.
+- Tests: 20 (SQL validator) + 5 (query engine) + 6 (AI service with fake client) + 4 (API, including one using FastAPI's dependency-override mechanism to inject a fake client end-to-end) = 35 backend tests, all passing. Browser: same DB blocker as other modules, **plus** a documented second-layer blocker (Groq key) that would apply even once DB is unblocked — explicitly `test.skip()`.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
@@ -79,7 +86,7 @@ None actively mid-implementation at time of writing.
 | Blocker | Impact | Resolution needed |
 |---|---|---|
 | **Neon PostgreSQL `DATABASE_URL` not configured** | This is now the critical-path blocker. Every module past basic auth/ingestion logic needs real persistence to be meaningfully verified — browser E2E of any authenticated flow is blocked, Alembic migrations have never been run against a real DB, and further modules (profiling, analytics, ML) will all need real stored datasets to operate on. | User to provide a Neon connection string (or confirm proceeding further without one is acceptable for now) |
-| Groq API key not provided | Blocks Module 6 (NL analytics) and any LangGraph agent that calls an LLM | User to provide when ready |
+| Groq API key not provided | Blocks live verification of Module 6 (NL analytics is fully built/tested via a fake client; only the real LLM call is unverified) and will block any LangGraph agent that calls an LLM | User to provide when ready |
 | Docker not installed | Cannot run/verify `docker-compose.yml` locally | Install Docker Desktop, or defer to deployment phase |
 | Embedding provider not chosen | Blocks Module 8 (RAG) | Will default to local `sentence-transformers` (already in requirements.txt) unless told otherwise |
 | n8n instance not set up | Blocks Module 9 verification | Defer to Module 9 |
