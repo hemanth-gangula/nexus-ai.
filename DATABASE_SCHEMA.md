@@ -1,6 +1,6 @@
 # Database Schema
 
-Status: 7 of ~20 planned entities implemented, reflecting `backend/app/models/`. Migrations `0001_initial_schema.py` and `0002_etl_transformation_history.py` were **hand-written** from these models (autogenerate needs a live DB this environment doesn't have) and have **not been run against any real database yet** — review them once Neon is connected before trusting them blindly.
+Status: 9 of ~20 planned entities implemented, reflecting `backend/app/models/`. Migrations `0001_initial_schema.py`, `0002_etl_transformation_history.py`, and `0003_rag_documents.py` were **hand-written** from these models (autogenerate needs a live DB this environment doesn't have) and have **not been run against any real database yet** — review them once Neon is connected before trusting them blindly.
 
 ## Implemented
 
@@ -25,6 +25,14 @@ Status: 7 of ~20 planned entities implemented, reflecting `backend/app/models/`.
 ### transformation_history
 `id` UUID PK, `organization_id` FK, `source_dataset_id` FK → datasets, `result_dataset_id` FK → datasets, `applied_by_user_id` FK, `steps` (JSON — the exact step sequence applied), `step_summaries` (JSON — human-readable description of each step's effect), `row_count_before`, `row_count_after`, timestamps. One row per `apply` call; `preview` writes nothing here by design.
 
+### rag_documents
+`id` UUID PK, `organization_id` FK, `uploaded_by_user_id` FK, `filename`, `storage_path`, `status` enum (processing/ready/failed), `chunk_count`, `error_message`, timestamps.
+
+### document_chunks
+`id` UUID PK, `document_id` FK → rag_documents, `organization_id` FK, `chunk_index`, `page_number` (nullable), `text`, `embedding` (JSON — a 384-float list from the local `all-MiniLM-L6-v2` model).
+
+**Upgrade path to native pgvector** (not yet done — tracked here deliberately): once Neon is connected, add a `vector(384)` column (via `pgvector.sqlalchemy.Vector`) alongside or in place of the JSON column, backfill it from the existing JSON embeddings, enable the `pgvector` Postgres extension, and switch `app/rag/retrieval.py`'s Python-side cosine similarity to a SQL `ORDER BY embedding <=> query_embedding LIMIT k` query with an IVFFlat/HNSW index. The JSON-based approach is correct today (verified by real embedding-model tests, see `TEST_EVIDENCE.md`) but doesn't scale past a small number of chunks per organization without this change.
+
 ## Planned (not yet modeled)
 
-profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions, documents, document_chunks (pgvector embedding column), workflows, workflow_executions, reports, notifications, audit_logs, ai_evaluations.
+profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions, workflows, workflow_executions, reports, notifications, audit_logs, ai_evaluations.

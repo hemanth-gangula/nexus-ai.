@@ -23,7 +23,10 @@ export default defineConfig({
       cwd: "../backend",
       url: "http://localhost:8000/api/v1/health",
       reuseExistingServer: true,
-      timeout: 30_000,
+      // The RAG module imports sentence-transformers/torch at startup,
+      // which is considerably slower to import (cold) than the rest of
+      // the app - 30s was enough before Module 8, not after.
+      timeout: 120_000,
     },
     {
       command: "npm run dev",

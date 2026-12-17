@@ -29,3 +29,12 @@
 - Module 6 (Generative AI & NL-to-SQL): a from-scratch design decision (confirmed with the user) to run NL-to-SQL against a single dataset via an ephemeral in-memory DuckDB view, never the raw application database — safer by construction, not just by policy. Built and thoroughly tested a real SQL-safety validator (`sqlglot`-based AST parsing, not regex) and execution engine, plus a fully dependency-injected AI service so the entire NL→SQL→validate→execute→explain pipeline is unit- and integration-tested with a deterministic fake chat client, with zero API key required to verify the logic.
 - Each module shipped with a real frontend page wired to the live API, a Playwright browser test (passing where reachable, explicitly `test.skip()`'d with a stated reason where blocked by the missing database), and updated docs (`MASTER_PROGRESS.md`, `TEST_EVIDENCE.md`, `BROWSER_TEST_REPORT.md`, `API_DOCUMENTATION.md`, `SECURITY.md`, `DATABASE_SCHEMA.md`, `BUG_FIX_LOG.md`) after every module.
 - Backend test count: 3 → 123, all passing, across 6 modules (Auth, Ingestion, Profiling, Analytics, ML, ETL, AI).
+
+## 2026-12-17 — Module 8: Enterprise RAG
+
+- Before building anything, verified this machine has real network access to HuggingFace Hub by actually downloading and running both an embedding model and a cross-encoder reranker model.
+- Built real (not mocked) text extraction (PDF/DOCX/TXT/CSV), chunking with page-number provenance, local embeddings, hybrid semantic+keyword search, cross-encoder reranking, and prompt-injection-resistant context assembly (`<excerpt>`-delimited, user-role-only, explicit distrust instructions in the system prompt).
+- Embeddings stored as JSON (not native pgvector) with a documented upgrade path, since there's no live Postgres in this environment — correctness now, a clear path to ANN-index performance once Neon is connected.
+- `/dashboard/documents` page: drag-and-drop upload, document list, search with cited excerpts.
+- Found and fixed a real bug: Playwright's 30s backend-startup timeout became too short once RAG's `sentence_transformers`/`torch` import weight landed in the backend's import chain — raised to 120s.
+- Backend test count: 123 → 160, all passing. 37 new tests, 6 of which exercise the real local embedding/reranker models end-to-end (not fakes) — a stronger verification bar than Module 6's Groq dependency, since local models have no credential blocker.

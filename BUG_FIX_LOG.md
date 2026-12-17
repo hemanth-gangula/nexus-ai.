@@ -60,6 +60,14 @@ Real bugs found during implementation/testing, with root cause and the actual fi
 
 **Fix**: added `.options(selectinload(Dataset.columns))` to `list_for_org`, matching `get_by_id_for_org`.
 
+### 8. Playwright's backend `webServer` startup timeout became too short after adding RAG
+
+**Found by**: `npx playwright test` - `Error: Timed out waiting 30000ms from config.webServer` immediately after the RAG module was added, with no other code changes to the backend startup path.
+
+**Root cause**: `app/api/v1/rag.py` → `app/services/rag_service.py` → `app/rag/embeddings.py` imports `sentence_transformers` (and transitively `torch`) at module level, so simply importing `app.main` (which registers the RAG router) now pays that import cost on every backend process start - the 30-second budget that was fine for every prior module isn't anymore.
+
+**Fix**: raised the backend `webServer` timeout in `playwright.config.ts` to 120 seconds, with a comment explaining why. (The embedding/reranker *models themselves* still load lazily via `lru_cache` on first use, not at import time - this is specifically the Python-level `import torch` cost, not model loading.)
+
 ### Process note: ETL module was implemented but left uncommitted/undocumented for a time
 
 A verification pass (triggered before continuing further work) found that Module 2 (ETL) had been fully implemented and tested in a prior session, but the commit and the `MASTER_PROGRESS.md`/`TEST_EVIDENCE.md` updates were never made - the docs still listed it as "pending" while 19 passing tests and working endpoints existed on disk, uncommitted. This was caught and corrected (commit + doc updates) rather than left as a silent gap. Lesson applied: `MASTER_PROGRESS.md` now explicitly tells future sessions to check `git status`/`git log` against the actual code, not just trust the doc's own claims.

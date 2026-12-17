@@ -2,19 +2,23 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
-## 2026-12-17 — Module 6 (Generative AI & NL-to-SQL) added
+## 2026-12-17 — Module 8 (Enterprise RAG) added
 
 ### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
 
 ```
-123 passed, 78 warnings in 30.30s
+160 passed, 95 warnings in 40.64s
 ```
 
-123 tests total. The 35 new ones cover the AI module:
-- **20 for the SQL safety validator** — accepts plain SELECTs, injects/caps row limits, rejects every mutation/admin statement tested (DELETE, DROP, UPDATE, INSERT, ALTER, ATTACH, multi-statement batches via semicolon, PRAGMA, COPY), rejects queries against any table other than the authorized dataset view (including via JOIN), allows CTEs, enforces an optional column allowlist, rejects empty/unparseable input.
-- **5 for the DuckDB query engine** — real aggregate queries against the dataframe, confirms no table other than the registered one is queryable in the ephemeral connection, a typed error on a runtime SQL error (e.g. a nonexistent column), row-limit enforcement.
-- **6 for the AI service orchestration** using a deterministic fake chat client (no network, no API key) — blocked-when-unconfigured, full happy path (generate SQL → validate → execute → explain), unsafe SQL from the model is rejected *without ever executing it*, a cross-table query from the model is rejected, markdown-fenced SQL is stripped before validation, the model's own "insufficient data" response is handled gracefully.
-- **4 integration tests** against the real HTTP endpoint, including one using FastAPI's dependency-override mechanism to inject the fake client end-to-end (verifying the full request→response path, not just the service class) and one confirming tenant isolation (403).
+160 tests total. The 37 new ones cover RAG — and unlike Module 6's Groq dependency, these use **real local models**, not fakes, after confirming this machine has working network access to HuggingFace Hub (verified by actually downloading and running both models before writing any RAG code):
+- **6 text extraction** — real TXT/CSV/DOCX parsing (DOCX test builds an actual `.docx` file in-memory with `python-docx` and reads it back), unsupported extensions, empty text, and corrupt-file handling.
+- **5 chunking** — short pages become one chunk, long pages split with correct contiguous indices, page numbers preserved across multi-page documents, empty pages produce no chunks, invalid overlap/chunk_size config is rejected.
+- **8 retrieval math** — cosine similarity (identical/orthogonal/zero-vector edge cases), keyword overlap scoring, semantic ranking, and hybrid search verified to actually shift ranking toward the keyword-match or semantic-match document depending on the `alpha` weight.
+- **6 context assembly / prompt-injection defense** — confirms a malicious instruction embedded in a chunk's text stays textually inside the `<excerpt>` delimiters (never escapes into the surrounding prompt), the system prompt explicitly instructs the model to treat delimited content as data not commands, and citation metadata round-trips correctly.
+- **6 using the real embedding + reranker models** — genuine semantic similarity (two paraphrased sentences score higher than an unrelated one), genuine cross-encoder reranking (a relevant passage outscores an irrelevant one), dimensionality and empty-input edge cases.
+- **6 integration tests** — upload→chunk→embed round trip against SQLite, an unsupported file type is marked `status: failed` with an error message rather than a 500, search correctly retrieves the semantically relevant document over an unrelated one (revenue question → revenue doc, not the employee handbook) with accurate citations and `reranked: true`, an empty document corpus returns empty results rather than erroring, list/delete, and tenant isolation (403).
+
+Found and fixed a real bug while adding this module: Playwright's backend-startup timeout (30s) became too short once RAG's `sentence-transformers`/`torch` import was added to the backend's import chain — raised to 120s. See `BUG_FIX_LOG.md` #8.
 
 ### Frontend — `npm run type-check` then `npm run build` (from `frontend/`)
 
@@ -25,31 +29,34 @@ Route (app)                              Size     First Load JS
 ┌ ○ /                                    172 B           109 kB
 ├ ○ /_not-found                          979 B           106 kB
 ├ ○ /dashboard                           1.96 kB         107 kB
-├ ○ /dashboard/datasets                  18.9 kB         165 kB
+├ ○ /dashboard/datasets                  2.52 kB         165 kB
 ├ ƒ /dashboard/datasets/[id]/ai          6.46 kB         142 kB
 ├ ƒ /dashboard/datasets/[id]/analytics   1.81 kB         148 kB
 ├ ƒ /dashboard/datasets/[id]/etl         4.2 kB          147 kB
 ├ ƒ /dashboard/datasets/[id]/ml          2.21 kB         149 kB
 ├ ƒ /dashboard/datasets/[id]/profile     2.02 kB         136 kB
+├ ○ /dashboard/documents                 4.07 kB         163 kB
 ├ ○ /login                               1.89 kB         163 kB
 └ ○ /register                            2.09 kB         163 kB
 ```
 
 ### Browser (Playwright/Chromium) — see `BROWSER_TEST_REPORT.md` for full detail
 
-`npx playwright test`: **6 passed, 7 skipped (explicitly marked BLOCKED)**, 0 failed.
+`npx playwright test`: **6 passed, 8 skipped (explicitly marked BLOCKED)**, 0 failed.
 
 ### Not yet run / blocked
 
-- Alembic `upgrade head` against a real database — blocked, no `DATABASE_URL_SYNC` configured (no Neon credentials provided). Migrations `0001_initial_schema.py` and `0002_etl_transformation_history.py` were hand-written (not autogenerated, since autogenerate requires a live DB connection) and have **not** been executed against any database yet.
-- Any **live** Groq API call — blocked, no `GROQ_API_KEY` provided. The NL-to-SQL safety validator, the DuckDB execution engine, and the full service orchestration logic are all genuinely tested via a deterministic fake client (see above); what's specifically unverified is the real model's actual SQL-generation quality and explanation quality against a live API.
+- Alembic `upgrade head` against a real database — blocked, no `DATABASE_URL_SYNC` configured (no Neon credentials provided). Migrations `0001_initial_schema.py`, `0002_etl_transformation_history.py`, and `0003_rag_documents.py` were hand-written (not autogenerated, since autogenerate requires a live DB connection) and have **not** been executed against any database yet.
+- Any **live** Groq API call — blocked, no `GROQ_API_KEY` provided. (RAG itself has no such blocker — its embedding/reranking models are local and already genuinely verified above.)
+- Native pgvector ANN similarity search — not yet implemented; embeddings are stored as JSON and compared via Python cosine similarity, which is correct but not the performance-optimized path. Documented upgrade in `DATABASE_SCHEMA.md`.
 - `docker compose up` — blocked, Docker not installed on this machine.
-- Full register→dashboard→upload→transform→ask-AI browser E2E — blocked on the missing `DATABASE_URL` (see `BROWSER_TEST_REPORT.md`). Note the AI page specifically would show its own "not configured" state even once the DB blocker is lifted, since it has a second, independent blocker (the Groq key).
+- Full register→dashboard→upload→transform→ask-AI→documents browser E2E — blocked on the missing `DATABASE_URL` (see `BROWSER_TEST_REPORT.md`).
 
 ## History (prior regressions, kept for reference)
 
 | Date | Backend tests | Modules covered |
 |---|---|---|
+| 2026-12-17 | 123 passed | + Generative AI & NL-to-SQL (sqlglot-validated, DuckDB-executed, fake-client-tested) |
 | 2026-12-17 | 88 passed | + ETL (7 transformation operations, preview/apply/history) |
 | 2026-12-17 | 69 passed | + Machine Learning (forecasting, LOF anomaly detection, KMeans segmentation) |
 | 2026-12-16 | 49 passed | + Analytics & BI (descriptive stats, correlation, KPI math, period-over-period, 8 Plotly chart types) |

@@ -59,4 +59,15 @@ test.describe("dataset upload (requires a configured database)", () => {
     await page.getByTestId("ai-ask-button").click();
     await expect(page.getByTestId("ai-blocked-notice")).toBeVisible();
   });
+
+  test("uploading a document and searching returns a grounded excerpt with a citation", async ({ page }) => {
+    await page.goto("/dashboard/documents");
+    const fileInput = page.getByTestId("document-file-input");
+    await fileInput.setInputFiles(path.join(__dirname, "fixtures", "sample-report.txt"));
+    await expect(page.getByTestId("document-row")).toHaveCount(1, { timeout: 15_000 });
+
+    await page.getByTestId("document-search-input").fill("How much revenue did the company make?");
+    await page.getByTestId("document-search-button").click();
+    await expect(page.getByTestId("search-results")).toBeVisible();
+  });
 });

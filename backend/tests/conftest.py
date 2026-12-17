@@ -7,7 +7,7 @@ from app.core.database import Base, get_db
 from app.main import app
 
 # Imported so every model registers on Base.metadata before create_all runs.
-from app.models import dataset, membership, organization, user  # noqa: F401
+from app.models import dataset, document, membership, organization, user  # noqa: F401
 
 
 @pytest.fixture()

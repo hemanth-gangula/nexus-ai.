@@ -4,7 +4,7 @@ This file is the single source of truth for project status. It is updated after 
 
 **Also always check `git status` and `git log` before trusting this file.** Module 2 (ETL) was fully implemented and tested in a prior session but left uncommitted and undocumented until a verification pass caught it — this file can lag the real code on disk if a session ends mid-module. When resuming, diff what's actually on disk/in tests against what's listed here before assuming either is authoritative.
 
-Last updated: 2026-12-17 (Module 6 — Generative AI & NL-to-SQL added)
+Last updated: 2026-12-17 (Module 8 — Enterprise RAG added)
 
 ---
 
@@ -63,6 +63,15 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: live verification against the real Groq API (blocked, no key provided — the safety-critical validator/engine and the service orchestration logic are fully tested; only the actual LLM call itself is unverified), conversation history/follow-up questions, SQL explanation-of-existing-query (as opposed to NL question → new query), suggested-analyses feature.
 - Tests: 20 (SQL validator) + 5 (query engine) + 6 (AI service with fake client) + 4 (API, including one using FastAPI's dependency-override mechanism to inject a fake client end-to-end) = 35 backend tests, all passing. Browser: same DB blocker as other modules, **plus** a documented second-layer blocker (Groq key) that would apply even once DB is unblocked — explicitly `test.skip()`.
 
+### Module 8 — Enterprise RAG
+- **Verified before building**: confirmed this machine has working network access to HuggingFace Hub by actually downloading and running both a sentence-transformer embedding model and a cross-encoder reranker model before writing any RAG code — this module uses **real local models**, not mocks, and is genuinely end-to-end tested (not just logic-tested like Module 6's Groq dependency).
+- Backend: text extraction for PDF/DOCX/TXT/CSV (`app/rag/text_extraction.py`), character-window chunking with page-number provenance (`app/rag/chunking.py`), embeddings via a local `sentence-transformers` model — `all-MiniLM-L6-v2`, 384-dim, no API key (`app/rag/embeddings.py`), hybrid search combining cosine similarity + keyword overlap (`app/rag/retrieval.py`), real cross-encoder reranking via `cross-encoder/ms-marco-MiniLM-L-6-v2` (`app/rag/reranker.py`), and prompt-injection-resistant context assembly that structurally wraps retrieved content in `<excerpt>` tags inside the user message (never the system role) with an explicit instruction to treat embedded "instructions" as data to report, not commands to obey (`app/rag/context_assembly.py`). Endpoints: upload/list/delete documents, and `POST /rag/search` returning ranked, cited excerpts.
+- **Embeddings are stored as JSON, not native pgvector** — this environment has no live Postgres to target a `vector` column against, and JSON works identically on the SQLite test DB and on Neon. Cosine similarity is computed in Python. Documented upgrade path to native pgvector ANN search once Neon is connected (see `DATABASE_SCHEMA.md`) — correctness today, performance headroom later.
+- Frontend: `/dashboard/documents` — drag-and-drop upload, document list, and a search box showing grounded excerpts with their source document/page.
+- **Not done yet**: wiring RAG retrieval into an actual Groq-backed "ask a question grounded in my documents" answer (currently `/rag/search` returns ranked excerpts only; combining that with Groq's explanation step is natural follow-on work once both modules are joined, likely in Module 7's RAG Research Agent), retrieval evaluation metrics (precision/recall against a labeled eval set), multi-document cross-referencing in one answer.
+- Tests: 31 unit tests (6 text extraction, 5 chunking, 8 retrieval math, 6 context-assembly/prompt-injection, 6 using the **real** embedding+reranker models — genuine semantic similarity and reranking verified, not asserted against a mock) + 6 integration tests (upload→chunk→embed round trip, unsupported-type handled as a failed-status document not a 500, search correctly retrieves the semantically relevant document over an unrelated one with accurate citations, empty-corpus search returns empty results not an error, list/delete, tenant isolation). All passing.
+- Found and fixed a real bug while adding this module: Playwright's backend startup timeout (30s) became too short once RAG's `sentence-transformers`/`torch` import weight was added to the backend's import chain — see `BUG_FIX_LOG.md` #8.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
@@ -70,9 +79,8 @@ None actively mid-implementation at time of writing.
 ## 3. Pending Modules (per spec order)
 
 - Module 5 (remainder): model registry/versioning, prediction history, model comparison
-- Module 6: Generative AI / NL Analytics (Groq)
 - Module 7: LangGraph Multi-Agent System
-- Module 8: Enterprise RAG
+- Module 8 (remainder): join RAG retrieval with Groq-backed answer synthesis; retrieval evaluation metrics
 - Module 9: n8n Automation
 - Module 10: Reporting & Exports
 - Module 11: Alerts & Monitoring
@@ -88,7 +96,6 @@ None actively mid-implementation at time of writing.
 | **Neon PostgreSQL `DATABASE_URL` not configured** | This is now the critical-path blocker. Every module past basic auth/ingestion logic needs real persistence to be meaningfully verified — browser E2E of any authenticated flow is blocked, Alembic migrations have never been run against a real DB, and further modules (profiling, analytics, ML) will all need real stored datasets to operate on. | User to provide a Neon connection string (or confirm proceeding further without one is acceptable for now) |
 | Groq API key not provided | Blocks live verification of Module 6 (NL analytics is fully built/tested via a fake client; only the real LLM call is unverified) and will block any LangGraph agent that calls an LLM | User to provide when ready |
 | Docker not installed | Cannot run/verify `docker-compose.yml` locally | Install Docker Desktop, or defer to deployment phase |
-| Embedding provider not chosen | Blocks Module 8 (RAG) | Will default to local `sentence-transformers` (already in requirements.txt) unless told otherwise |
 | n8n instance not set up | Blocks Module 9 verification | Defer to Module 9 |
 
 ## 5. Important Decisions
@@ -97,11 +104,13 @@ None actively mid-implementation at time of writing.
 - `bcrypt` pinned to `4.0.1` (not latest) due to a real incompatibility with `passlib==1.7.4` — see `BUG_FIX_LOG.md` #2.
 - Initial Alembic migration was hand-written from the SQLAlchemy models rather than autogenerated, because autogenerate requires a live DB connection this environment doesn't have. It has not been executed against any database yet and should be reviewed once Neon is connected, before trusting it blindly.
 - Browser E2E tests that cannot run due to the missing database are explicitly `test.skip()` with a stated reason — never deleted, never weakened to "pass" artificially.
+- RAG embeddings are stored as JSON (not native pgvector) because there is no live Postgres in this environment to target a `vector` column against; cosine similarity is computed in Python. This is correct today and has a documented, low-effort upgrade path once Neon is connected (see `DATABASE_SCHEMA.md`) — not a shortcut that needs unwinding, just a deferred performance optimization.
+- RAG uses real local models (`sentence-transformers` for embeddings, a cross-encoder for reranking) rather than mocks, after confirming this machine has working HuggingFace Hub network access. This is a meaningfully stronger verification bar than Module 6's Groq dependency (which is tested via a fake client, since Groq has no local/offline equivalent).
 
 ## 6. Next Implementation Tasks
 
 1. **Resolve the Neon credentials blocker** — this unblocks the most downstream work by far.
-2. Module 2: ETL transformation history (apply/preview/undo column renames, filters, aggregations) on top of the existing ingestion+profiling foundation.
+2. Module 7: LangGraph multi-agent system, which can wire together Modules 4/5/6/8 (analytics, ML, NL-to-SQL, RAG) into a supervised multi-agent workflow — the most architecturally significant remaining piece, and buildable now (agent routing/orchestration logic is testable with a fake LLM, same pattern as Module 6).
 3. Module 6: Generative AI / NL analytics (Groq) — can be built and unit-tested now (prompt construction, NL-to-SQL safety validation are pure logic); live LLM calls blocked pending `GROQ_API_KEY`.
 4. Module 8: RAG — embedding/chunking/retrieval logic can be fully implemented and tested now using a local `sentence-transformers` model (no external API key needed); only the pgvector storage layer is blocked pending Neon.
 5. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).
