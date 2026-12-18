@@ -104,6 +104,13 @@ export default function DatasetsPage() {
                     >
                       Ask AI
                     </Link>
+                    <Link
+                      href={`/dashboard/datasets/${dataset.id}/reports`}
+                      data-testid="view-reports-link"
+                      className="text-xs underline text-foreground/70"
+                    >
+                      Reports
+                    </Link>
                   </>
                 )}
                 <span
