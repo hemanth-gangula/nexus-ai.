@@ -4,7 +4,7 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 
 ## Implemented
 
-- `.env` is gitignored; `.env.example` contains no real secrets.
+- `.env` is gitignored; `.env.example` contains no real secrets. **2026-12-18**: `backend/.env` now holds a real Neon PostgreSQL connection string (provided by the user) plus freshly-generated `APP_SECRET_KEY`/`JWT_SECRET_KEY` values — confirmed via `git status` before every commit that `.env` is never staged, and the credential itself has not been printed in any commit message, doc, or chat output beyond this one sentence noting that it exists.
 - Database session factory (`app/core/database.py`) raises loudly if `DATABASE_URL` is unset rather than silently falling back to SQLite/JSON for application data.
 - Tenant isolation: every dataset/ETL/analytics/ML/AI endpoint checks the caller's `Membership` row (`user_id` + `organization_id`) before touching any data — a client-supplied `organization_id` alone is never trusted. Verified by tests: cross-org access returns 403 in every module (`test_*_api.py` files all include a membership-rejection test).
 - Password hashing via `passlib` + `bcrypt` (pinned to `4.0.1` — see `BUG_FIX_LOG.md` #2 for why).

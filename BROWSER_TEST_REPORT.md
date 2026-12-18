@@ -2,7 +2,60 @@
 
 Every result below is from an actual `npx playwright test` run against the real running app (backend on :8000, frontend on :3000) on this machine. Screenshots, videos, and traces for every test are saved under `frontend/test-results/` and an HTML report under `browser-test-artifacts/html-report/`.
 
-## 2026-12-18 (latest — Module 9 automation view added)
+## 2026-12-18 (latest — live Neon database connected, all flows unblocked)
+
+Command: `npx playwright test` (from `frontend/`), full suite, no filtering, cold backend+frontend startup.
+
+```
+Running 18 tests using 1 worker
+
+ok   1 register form shows client-side validation errors on empty submit (4.2s)
+ok   2 login form rejects an invalid email format (2.0s)
+ok   3 full register -> dashboard -> logout -> login round trip against the real Neon database (12.8s)
+ok   4 registering with an already-used email shows a clear error, not a crash (7.1s)
+ok   5 uploading a real CSV through the dropzone creates and lists a dataset (5.4s)
+ok   6 uploading an unsupported file type reports failure without crashing the page (120ms)
+ok   7 viewing a dataset's quality profile shows the explainable score breakdown (4.2s)
+ok   8 computing a KPI on the analytics page renders a real chart from dataset values (6.7s)
+ok   9 running a forecast on the ML page renders observed vs. forecast points (5.2s)
+ok  10 previewing an ETL transformation shows a non-destructive row-count change (5.0s)
+ok  11 asking the AI assistant a question shows the not-configured notice (no GROQ_API_KEY) (3.5s)
+ok  12 generating a PDF report lists it for download (5.0s)
+ok  13 uploading a document and searching returns a grounded excerpt with a citation (13.4s)
+ok  14 asking the multi-agent team a question shows the not-configured notice (no GROQ_API_KEY) (8.1s)
+ok  15 requesting a workflow trigger without approval is recorded as pending (10.0s)
+ok  16 landing page loads and shows the two auth entry points (1.7s)
+ok  17 nav links route to login and register (3.3s)
+ok  18 dashboard redirects to login when not authenticated (1.1s)
+
+18 passed (2.4m)
+```
+
+### What changed since the previous report
+
+The user provided a real Neon PostgreSQL connection string, which was configured in `backend/.env` (gitignored, never committed) and migrated (`alembic upgrade head`, 12 tables). Every test previously marked `SKIPPED - BLOCKED` below is now genuinely exercised against the **live** database — not re-enabled by weakening an assertion, but because the actual blocker (no database to authenticate/persist against) is gone. `auth-forms.spec.ts` was rewritten to replace the old "registering with no DATABASE_URL fails gracefully" test (whose premise no longer holds) with real positive-path tests: the full register→dashboard→logout→login round trip, and a duplicate-email rejection. `dataset-upload.spec.ts` was un-skipped and restructured into two serial describe blocks (dataset-driven workflows sharing one uploaded dataset; document/agent/automation workflows each with their own fresh account) so tests that genuinely depend on prior state (e.g. profiling a dataset that must already exist) run in the correct order without faking shared setup.
+
+Two real bugs were found and fixed while reaching this state — see `BUG_FIX_LOG.md` #10 (SQLAlchemy enum serialization mismatch against real Postgres) and #11 (lazy-loaded ML models occasionally timing out the first real document upload; fixed via eager startup warm-up). An apparent third issue (a "View profile" click not navigating) turned out to be an artifact of an overly-narrow `--grep --repeat-each` investigation that skipped a test the profile test depended on — not a real bug — confirmed by this full run passing that test reliably at 4.2s.
+
+### What's still honestly BLOCKED, and why
+
+- The AI assistant and multi-agent tests (#11, #14) correctly show a "not configured" notice, not a failure — `GROQ_API_KEY` is still unset in this environment. The safety-critical SQL validation, service orchestration, and agent-graph routing logic are already thoroughly tested at the backend level with a fake client (see `TEST_EVIDENCE.md`); what remains unverified end-to-end is specifically the real LLM's output quality.
+- The automation trigger test (#15) only exercises the "request without approval" path, which never calls n8n (that's the point of the approval gate) — there is no live n8n instance to test the approved-trigger path against.
+- Report generation is now tested (#12), but only for the PDF format from the UI; Excel/CSV/JSON generation is backend-tested but not yet separately browser-tested (same renderer/content-builder code path, so this is a coverage gap, not a known-different behavior).
+
+### Console / network errors observed
+
+None, across all 18 tests. No unhandled exceptions, no failed asset loads, no CORS errors.
+
+### Artifacts
+
+- HTML report: `browser-test-artifacts/html-report/index.html`
+- Raw JSON results: `browser-test-artifacts/results.json`
+- Per-test screenshots/videos/traces: `frontend/test-results/`
+
+---
+
+## 2026-12-18 (superseded — Module 9 automation view added, pre-Neon)
 
 Command: `npx playwright test` (from `frontend/`)
 

@@ -2,6 +2,58 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
+## 2026-12-18 — Neon PostgreSQL connected and live-verified; Module 10 (Reporting & Exports) added
+
+**This is the most significant regression in the project's history**: the user provided a real Neon PostgreSQL connection string. `backend/.env` was configured (gitignored — never committed, contents never printed in chat beyond this doc's aggregate pass/fail counts), `alembic upgrade head` applied all 5 migrations cleanly (12 tables created), and — critically — connecting a **real** Postgres instance for the first time surfaced a genuine, previously-invisible bug: SQLAlchemy was persisting enum columns' `.name` instead of `.value`, which only breaks against a database with a real native enum type (SQLite's test-time auto-generated CHECK constraint had masked it across 197+ prior test runs). Found, fixed (`values_callable=enum_values` on all 7 enum columns), and the schema was reset and reapplied. Full detail: `BUG_FIX_LOG.md` #10.
+
+### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
+
+```
+214 passed, 147 warnings in 33.49s
+```
+
+214 tests total (197 from the prior regression + 17 new from Module 10's reporting renderers/content-builder/API). Ran against the SQLite test database as before — the enum fix is verified to not regress SQLite behavior (`values_callable` only changes what's written for the *value*, not the comparison logic).
+
+### Frontend — `npm run build` (from `frontend/`)
+
+Exit 0.
+
+```
+Route (app)                              Size     First Load JS
+┌ ○ /                                    172 B           109 kB
+├ ○ /_not-found                          979 B           106 kB
+├ ○ /dashboard                           1.96 kB         107 kB
+├ ○ /dashboard/agents                    3.89 kB         147 kB
+├ ○ /dashboard/automation                3.85 kB         147 kB
+├ ○ /dashboard/datasets                  2.54 kB         165 kB
+├ ƒ /dashboard/datasets/[id]/ai          6.46 kB         142 kB
+├ ƒ /dashboard/datasets/[id]/analytics   1.81 kB         148 kB
+├ ƒ /dashboard/datasets/[id]/etl         4.2 kB          147 kB
+├ ƒ /dashboard/datasets/[id]/ml          2.21 kB         149 kB
+├ ƒ /dashboard/datasets/[id]/profile     2.02 kB         136 kB
+├ ƒ /dashboard/datasets/[id]/reports     4.15 kB         147 kB
+├ ○ /dashboard/documents                 4.07 kB         163 kB
+├ ○ /login                               1.89 kB         163 kB
+└ ○ /register                            2.09 kB         163 kB
+```
+
+### Browser (Playwright/Chromium) — against the live Neon database, full detail in `BROWSER_TEST_REPORT.md`
+
+`npx playwright test` (full suite, cold backend/frontend startup, no `--grep` filtering): **18 passed, 0 skipped, 0 failed** (2.4m).
+
+This is the first run in the project's history where every authenticated, database-backed flow was genuinely exercised end-to-end rather than `test.skip()`-marked as blocked: register→dashboard→logout→login round trip, duplicate-email handling, CSV upload, quality profile view, KPI/chart computation, forecasting, ETL preview, PDF report generation, document upload + grounded search, and the automation approval-gating path. The two flows gated on missing credentials (AI assistant, multi-agent team — both need `GROQ_API_KEY`) correctly show a "not configured" notice rather than failing or faking a response.
+
+Two real issues were found and fixed while reaching this green state:
+- A lazy-loaded embedding/reranker model occasionally made the *first* real document upload in a run exceed its UI-side timeout (`BUG_FIX_LOG.md` #11) — fixed via eager startup warm-up, not a timeout increase.
+- An earlier investigation into an apparent "View profile" navigation failure turned out to be a flaw in the investigation method itself (`--grep`-isolating a single test from a serial describe block skipped the dataset-creating test it depended on), not a real app bug — confirmed by the full, un-grepped run above passing that exact test reliably.
+
+### Not yet run / blocked
+
+- Any **live** Groq API call — blocked, no `GROQ_API_KEY` provided. The graceful "not configured" path is both unit- and browser-tested.
+- Any **live** n8n execution — blocked, no n8n instance available. The NEXUS AI-side integration (trigger gating, signature verification, execution history) is fully tested and the approval-gating path is browser-verified; the workflow templates' actual execution inside n8n is not.
+- Native pgvector ANN similarity search — Neon does support the `pgvector` extension now, but this has not been migrated to; embeddings remain JSON + Python-computed cosine similarity (correct, just not yet performance-optimized).
+- `docker compose up` — blocked, Docker not installed on this machine.
+
 ## 2026-12-18 — Module 9 (n8n Automation) added
 
 ### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
@@ -60,6 +112,8 @@ Validated as syntactically correct JSON (`ConvertFrom-Json` round-trip on all 3 
 
 | Date | Backend tests | Modules covered |
 |---|---|---|
+| 2026-12-18 | 214 passed | + Reporting & Exports (Module 10); Neon PostgreSQL connected, enum-serialization bug fixed, 18/18 Playwright tests passing live |
+| 2026-12-18 | 197 passed | + n8n Automation (trigger gating, HMAC webhook verification, execution history) |
 | 2026-12-17 | 179 passed | + LangGraph Multi-Agent System (dynamic conditional routing, verified via a fake client) |
 | 2026-12-17 | 160 passed | + Enterprise RAG (real local embedding + reranker models, hybrid search, prompt-injection-resistant context assembly) |
 | 2026-12-17 | 123 passed | + Generative AI & NL-to-SQL (sqlglot-validated, DuckDB-executed, fake-client-tested) |
