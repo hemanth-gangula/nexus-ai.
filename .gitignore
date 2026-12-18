@@ -48,6 +48,7 @@ infrastructure/docker/**/*.env
 # Uploaded/generated data (never commit real customer data)
 backend/app/uploads/
 backend/app/generated_reports/
+backend/backend/
 
 # Playwright (regenerated per run - see BROWSER_TEST_REPORT.md for the latest summary)
 frontend/test-results/

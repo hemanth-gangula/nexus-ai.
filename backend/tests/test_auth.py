@@ -97,10 +97,15 @@ async def test_me_requires_a_valid_bearer_token(async_client):
 
 
 @pytest.mark.asyncio
-async def test_health_endpoint_reports_database_not_configured_without_override(async_client):
+async def test_health_endpoint_reports_database_not_configured_without_override(async_client, monkeypatch):
     # The /health endpoint doesn't use get_db, so the dependency override in
-    # async_client doesn't affect it - it should still honestly report that
-    # no real DATABASE_URL is configured in this test process's settings.
+    # async_client doesn't affect it. backend/.env now holds a real Neon
+    # connection string for local development, so this test explicitly
+    # forces the unconfigured case rather than relying on the ambient
+    # environment to lack one.
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "database_url", "")
     response = await async_client.get("/api/v1/health")
     assert response.status_code == 200
     assert response.json()["database_configured"] is False

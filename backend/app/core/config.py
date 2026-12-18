@@ -41,7 +41,11 @@ class Settings(BaseSettings):
     n8n_webhook_secret: str = Field(default="", alias="N8N_WEBHOOK_SECRET")
 
     max_upload_size_mb: int = Field(default=100, alias="MAX_UPLOAD_SIZE_MB")
-    upload_storage_path: str = Field(default="./backend/app/uploads", alias="UPLOAD_STORAGE_PATH")
+    # Relative to backend/ - every real invocation (uvicorn, pytest, Playwright's
+    # webServer) runs with that as cwd. A "./backend/..." default here silently
+    # created a nested backend/backend/app/uploads/ the first time this ran for
+    # real against a live upload (see BUG_FIX_LOG.md).
+    upload_storage_path: str = Field(default="./app/uploads", alias="UPLOAD_STORAGE_PATH")
 
     rate_limit_per_minute: int = Field(default=60, alias="RATE_LIMIT_PER_MINUTE")
 

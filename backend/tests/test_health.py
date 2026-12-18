@@ -8,7 +8,12 @@ def test_health_check_returns_ok(client):
 
 
 def test_health_reports_database_not_configured_when_no_url(client, monkeypatch):
-    # No DATABASE_URL is set in this test environment, so the health check
-    # must honestly report that — never fabricate a "connected" status.
+    # Explicitly simulate an unconfigured DATABASE_URL rather than relying on
+    # the ambient dev environment lacking one - backend/.env now holds a
+    # real Neon connection string for local development, so this test must
+    # force the unconfigured case itself to stay meaningful.
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "database_url", "")
     response = client.get("/api/v1/health")
     assert response.json()["database_configured"] is False
