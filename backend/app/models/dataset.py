@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
-from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin, enum_values
 
 
 class DatasetSourceType(str, enum.Enum):
@@ -31,11 +31,13 @@ class Dataset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    source_type: Mapped[DatasetSourceType] = mapped_column(SAEnum(DatasetSourceType), nullable=False)
+    source_type: Mapped[DatasetSourceType] = mapped_column(
+        SAEnum(DatasetSourceType, values_callable=enum_values), nullable=False
+    )
     original_filename: Mapped[str] = mapped_column(String(512), nullable=False)
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     status: Mapped[DatasetStatus] = mapped_column(
-        SAEnum(DatasetStatus), nullable=False, default=DatasetStatus.PROCESSING
+        SAEnum(DatasetStatus, values_callable=enum_values), nullable=False, default=DatasetStatus.PROCESSING
     )
     row_count: Mapped[int] = mapped_column(Integer, default=0)
     column_count: Mapped[int] = mapped_column(Integer, default=0)

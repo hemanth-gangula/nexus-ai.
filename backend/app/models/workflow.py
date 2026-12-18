@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin, enum_values
 
 
 class WorkflowDirection(str, enum.Enum):
@@ -35,8 +35,12 @@ class WorkflowExecution(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
     workflow_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    direction: Mapped[WorkflowDirection] = mapped_column(SAEnum(WorkflowDirection), nullable=False)
-    status: Mapped[WorkflowStatus] = mapped_column(SAEnum(WorkflowStatus), nullable=False)
+    direction: Mapped[WorkflowDirection] = mapped_column(
+        SAEnum(WorkflowDirection, values_callable=enum_values), nullable=False
+    )
+    status: Mapped[WorkflowStatus] = mapped_column(
+        SAEnum(WorkflowStatus, values_callable=enum_values), nullable=False
+    )
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     response: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error_message: Mapped[str] = mapped_column(Text, default="")

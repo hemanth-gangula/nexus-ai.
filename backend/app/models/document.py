@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
-from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin, enum_values
 
 
 class DocumentStatus(str, enum.Enum):
@@ -29,7 +29,7 @@ class RagDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     filename: Mapped[str] = mapped_column(String(512), nullable=False)
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     status: Mapped[DocumentStatus] = mapped_column(
-        SAEnum(DocumentStatus), nullable=False, default=DocumentStatus.PROCESSING
+        SAEnum(DocumentStatus, values_callable=enum_values), nullable=False, default=DocumentStatus.PROCESSING
     )
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     error_message: Mapped[str] = mapped_column(Text, default="")
