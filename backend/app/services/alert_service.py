@@ -1,0 +1,78 @@
+import uuid
+
+import pandas as pd
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.alerts.evaluator import evaluate_anomaly_rule, evaluate_threshold_rule
+from app.models.alert import AlertEvent, AlertEventStatus, AlertMetricType, AlertRule
+from app.repositories.alert_repository import AlertEventRepository, AlertRuleRepository
+
+
+class AlertService:
+    def __init__(self, session: AsyncSession):
+        self.session = session
+        self.rules = AlertRuleRepository(session)
+        self.events = AlertEventRepository(session)
+
+    async def create_rule(
+        self,
+        organization_id: uuid.UUID,
+        user_id: uuid.UUID,
+        dataset_id: uuid.UUID,
+        rule_data: dict,
+    ) -> AlertRule:
+        rule = AlertRule(
+            organization_id=organization_id,
+            dataset_id=dataset_id,
+            created_by_user_id=user_id,
+            **rule_data,
+        )
+        self.rules.add(rule)
+        await self.session.commit()
+        return rule
+
+    async def update_rule(self, rule: AlertRule, updates: dict) -> AlertRule:
+        for field, value in updates.items():
+            if value is not None:
+                setattr(rule, field, value)
+        await self.session.commit()
+        return rule
+
+    async def delete_rule(self, rule: AlertRule) -> None:
+        await self.rules.delete(rule)
+        await self.session.commit()
+
+    async def evaluate_rule(
+        self, rule: AlertRule, df: pd.DataFrame
+    ) -> tuple[bool, str, float | None, AlertEvent | None]:
+        """Evaluates against the dataset's current data - never a cached
+        value. Raises AlertEvaluationError (propagated from app.alerts.
+        evaluator) if the rule's configured column(s) no longer exist, so a
+        broken rule is never silently reported as "fine"."""
+        if rule.metric_type == AlertMetricType.THRESHOLD:
+            result = evaluate_threshold_rule(
+                df, rule.metric_column, rule.aggregation.value, rule.condition.value, rule.threshold_value
+            )
+        else:
+            result = evaluate_anomaly_rule(df, rule.anomaly_columns)
+
+        if not result["triggered"]:
+            return False, result["message"], result["observed_value"], None
+
+        event = AlertEvent(
+            alert_rule_id=rule.id,
+            organization_id=rule.organization_id,
+            observed_value=result["observed_value"],
+            message=result["message"],
+            severity=rule.severity,
+            status=AlertEventStatus.TRIGGERED,
+            details=result["details"],
+        )
+        self.events.add(event)
+        await self.session.commit()
+        return True, result["message"], result["observed_value"], event
+
+    async def set_event_status(self, event: AlertEvent, new_status: AlertEventStatus) -> AlertEvent:
+        event.status = new_status
+        await self.session.commit()
+        return event

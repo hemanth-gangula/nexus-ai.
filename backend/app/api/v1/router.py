@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1.agents import router as agents_router
 from app.api.v1.ai import router as ai_router
+from app.api.v1.alerts import router as alerts_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.automation import router as automation_router
 from app.api.v1.auth import router as auth_router
@@ -26,6 +27,7 @@ api_router.include_router(rag_router)
 api_router.include_router(agents_router)
 api_router.include_router(automation_router)
 api_router.include_router(reports_router)
+api_router.include_router(alerts_router)
 
 # Additional routers (auth, organizations, datasets, ingestion, etl, profiling,
 # analytics, ml, ai, agents, rag, automation, reporting, notifications, audit)

@@ -96,6 +96,21 @@ test.describe("dataset-driven workflows against the real database", () => {
     await expect(page.getByTestId("download-report-button").first()).toBeVisible();
     await page.goBack();
   });
+
+  test("creating and evaluating a threshold alert rule records a triggered event", async () => {
+    await page.getByTestId("view-alerts-link").first().click();
+    await page.getByTestId("alert-name-input").fill("Revenue over 1000");
+    await page.getByTestId("alert-metric-column-select").selectOption("revenue");
+    await page.getByTestId("alert-condition-select").selectOption("gt");
+    await page.getByTestId("alert-threshold-value-input").fill("1000");
+    await page.getByTestId("create-alert-rule-button").click();
+    await expect(page.getByTestId("alert-rule-row")).toHaveCount(1);
+
+    await page.getByTestId("evaluate-alert-rule-button").click();
+    await expect(page.getByTestId("alert-event-row").first()).toBeVisible();
+    await expect(page.getByTestId("alert-event-row").first()).toContainText("breaches");
+    await page.goBack();
+  });
 });
 
 test.describe("document and agent workflows against the real database", () => {

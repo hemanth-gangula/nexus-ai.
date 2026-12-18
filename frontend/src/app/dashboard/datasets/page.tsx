@@ -111,6 +111,13 @@ export default function DatasetsPage() {
                     >
                       Reports
                     </Link>
+                    <Link
+                      href={`/dashboard/datasets/${dataset.id}/alerts`}
+                      data-testid="view-alerts-link"
+                      className="text-xs underline text-foreground/70"
+                    >
+                      Alerts
+                    </Link>
                   </>
                 )}
                 <span
