@@ -2,6 +2,40 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
+## 2026-12-18 — Module 11 (Alerts & Monitoring) added
+
+### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
+
+```
+238 passed, 182 warnings in 37.85s
+```
+
+238 tests total (214 from the prior regression + 24 new: 16 unit in `test_alert_evaluator.py`, 8 integration in `test_alerts_api.py`).
+
+### Migration — `alembic upgrade head` (against the live Neon database)
+
+```
+INFO  [alembic.runtime.migration] Running upgrade 0005_reports -> 0006_alerts, add alert_rules and alert_events tables (Module 11 - Alerts & Monitoring)
+```
+
+Applied cleanly; `alert_rules` and `alert_events` tables now exist on Neon alongside the 12 tables from prior migrations.
+
+### Frontend — `npm run build` (from `frontend/`)
+
+Exit 0. New route added:
+
+```
+├ ƒ /dashboard/datasets/[id]/alerts      5.17 kB         148 kB
+```
+
+### Browser (Playwright/Chromium) — against the live Neon database
+
+`npx playwright test` (full suite): **19 passed, 0 skipped, 0 failed** (2.6m) — 18 from the prior regression plus one new test: creating a threshold alert rule and evaluating it records a triggered event (8.6s).
+
+### Not yet run / blocked
+
+Same as the prior regression (no `GROQ_API_KEY`, no live n8n instance, Docker not installed, pgvector not yet migrated to) — Module 11 adds nothing new to this list; it deliberately does not attempt outbound notification dispatch (see `MASTER_PROGRESS.md`), so there is no new blocker introduced by this module.
+
 ## 2026-12-18 — Neon PostgreSQL connected and live-verified; Module 10 (Reporting & Exports) added
 
 **This is the most significant regression in the project's history**: the user provided a real Neon PostgreSQL connection string. `backend/.env` was configured (gitignored — never committed, contents never printed in chat beyond this doc's aggregate pass/fail counts), `alembic upgrade head` applied all 5 migrations cleanly (12 tables created), and — critically — connecting a **real** Postgres instance for the first time surfaced a genuine, previously-invisible bug: SQLAlchemy was persisting enum columns' `.name` instead of `.value`, which only breaks against a database with a real native enum type (SQLite's test-time auto-generated CHECK constraint had masked it across 197+ prior test runs). Found, fixed (`values_callable=enum_values` on all 7 enum columns), and the schema was reset and reapplied. Full detail: `BUG_FIX_LOG.md` #10.
@@ -112,6 +146,7 @@ Validated as syntactically correct JSON (`ConvertFrom-Json` round-trip on all 3 
 
 | Date | Backend tests | Modules covered |
 |---|---|---|
+| 2026-12-18 | 238 passed | + Alerts & Monitoring (Module 11) - threshold and anomaly rules reusing Module 4/5's existing logic |
 | 2026-12-18 | 214 passed | + Reporting & Exports (Module 10); Neon PostgreSQL connected, enum-serialization bug fixed, 18/18 Playwright tests passing live |
 | 2026-12-18 | 197 passed | + n8n Automation (trigger gating, HMAC webhook verification, execution history) |
 | 2026-12-17 | 179 passed | + LangGraph Multi-Agent System (dynamic conditional routing, verified via a fake client) |

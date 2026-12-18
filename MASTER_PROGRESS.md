@@ -4,7 +4,7 @@ This file is the single source of truth for project status. It is updated after 
 
 **Also always check `git status` and `git log` before trusting this file.** Module 2 (ETL) was fully implemented and tested in a prior session but left uncommitted and undocumented until a verification pass caught it — this file can lag the real code on disk if a session ends mid-module. When resuming, diff what's actually on disk/in tests against what's listed here before assuming either is authoritative.
 
-Last updated: 2026-12-18 (Neon PostgreSQL connected and live-verified; Module 10 — Reporting & Exports added; critical enum-serialization bug found and fixed against real Postgres)
+Last updated: 2026-12-18 (Module 11 — Alerts & Monitoring added; Neon PostgreSQL connected and live-verified; Module 10 — Reporting & Exports added; critical enum-serialization bug found and fixed against real Postgres)
 
 **Major update this pass**: the user provided a real Neon PostgreSQL connection string. `backend/.env` now has a real `DATABASE_URL` (gitignored, never committed — see `SECURITY.md`). All 5 Alembic migrations applied cleanly (`alembic upgrade head`, 12 tables created). This resolved the single biggest blocker in this file's history — every module below that was previously marked "Browser: blocked, `test.skip()`" has now been un-skipped and **genuinely verified end-to-end against the live Neon database** via Playwright, not just unit/integration-tested against SQLite. Full suite: **18/18 Playwright tests passing, 214/214 backend pytest tests passing** (see `TEST_EVIDENCE.md` / `BROWSER_TEST_REPORT.md`). Connecting a real Postgres instance for the first time also surfaced a real, previously-invisible bug (SQLAlchemy enum serialization mismatch — `BUG_FIX_LOG.md` #10) and a real latency bug (lazy-loaded ML models — `BUG_FIX_LOG.md` #11), both found and fixed, not hidden.
 
@@ -101,6 +101,13 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: scheduled/recurring report generation (ties into Module 11's alerting infrastructure once that exists), report templates/customization beyond the one standard layout, emailing a generated report (would be a "sending external business actions" item requiring explicit approval per the original spec, not attempted).
 - Tests: backend unit tests for each renderer's round-trip correctness plus the content builder, and API integration tests for generate/list/download/tenant-isolation — see `TEST_EVIDENCE.md` for exact counts. Browser-verified against the live Neon database: generating a PDF report lists it for download (see `e2e/dataset-upload.spec.ts`).
 
+### Module 11 — Alerts & Monitoring
+- **Deliberately invents no new statistical method**: threshold rules reuse `app.analytics.kpi.compute_kpi` (same sum/mean aggregation as Analytics & BI), and anomaly rules reuse `app.ml.anomaly_detection.detect_anomalies` (the same Local Outlier Factor detector as Machine Learning) - `app/alerts/evaluator.py` is a thin wrapper that compares the result against a configured condition/threshold, nothing more.
+- Backend: `AlertRule` (threshold or anomaly shape, enforced by a Pydantic `model_validator` so a rule can't be created half-configured) and `AlertEvent` (one row per triggered instance - never written for a rule that stayed within bounds) models. `POST /alerts/datasets/{id}/rules` create, `GET /alerts/rules` list (optionally filtered by dataset), `PATCH`/`DELETE /alerts/rules/{id}` manage, `POST /alerts/rules/{id}/evaluate` re-reads the dataset's **current** data (never a cached value) and persists an `AlertEvent` only if the condition is actually breached, `GET /alerts/events` history, `PATCH /alerts/events/{id}` acknowledge/resolve. Tenant-isolated throughout.
+- Frontend: `/dashboard/datasets/[id]/alerts` - rule creation form (type picker switches between threshold fields and an anomaly multi-column picker, mirroring Module 5's ML page), rule list with an "Evaluate now" button and pause/resume/delete, and a triggered-events list with acknowledge/resolve actions.
+- **Not done yet**: outbound notification dispatch (e.g. to Slack/email via n8n) when a rule triggers - deliberately out of scope for this pass, since per the original spec's constraint on "sending emails or triggering external business actions," any outbound dispatch needs the same explicit-approval gate Module 9 already built for automation triggers; wiring an alert's trigger to that existing `/automation/trigger` endpoint (with `approved` surfaced to the user, not auto-approved) is the natural next step, not a gap in what's claimed working today. Scheduled/recurring evaluation (e.g. via one of Module 9's n8n workflow templates calling `/alerts/rules/{id}/evaluate` on a cron) is also not wired up - evaluation today is only ever user-initiated.
+- Tests: 16 unit (`test_alert_evaluator.py` - every condition operator, both aggregations, anomaly trigger/no-trigger, invalid-column and insufficient-data errors for both rule types) + 8 integration (`test_alerts_api.py` - create/list/update/delete rules, evaluate both triggered and not-triggered, acknowledge an event, mismatched-shape rejection, tenant isolation, 404 on a nonexistent rule) = 24 backend tests, all passing. Browser-verified against the live Neon database: creating a threshold rule and evaluating it records a triggered event (see `e2e/dataset-upload.spec.ts`).
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
@@ -110,7 +117,7 @@ None actively mid-implementation at time of writing.
 - Module 5 (remainder): model registry/versioning, prediction history, model comparison
 - Module 8 (remainder): join RAG retrieval with Groq-backed answer synthesis in a dedicated endpoint (the agent graph's RAG Research node already does this internally, but there's no standalone "ask my documents and get an LLM answer" endpoint outside the agent system); retrieval evaluation metrics
 - Module 9 (remainder): live n8n verification once an instance exists; inbound-webhook dispatch to real internal actions
-- Module 11: Alerts & Monitoring
+- Module 11 (remainder): outbound notification dispatch on trigger (via Module 9's automation endpoint, approval-gated); scheduled/recurring evaluation
 - Module 12 (remainder): org/user management, RBAC UI, audit logs, rate limiting wiring
 - Module 13: AI Evaluation & Observability
 - Module 14: remaining ~20 of 25 frontend pages
@@ -140,9 +147,9 @@ None actively mid-implementation at time of writing.
 
 ## 6. Next Implementation Tasks
 
-1. Module 11: Alerts & Monitoring, building on Module 9's `WorkflowExecution` audit trail and Module 5/9's existing anomaly/threshold-detection logic.
-2. Module 12 (remainder): organization/user management UI, audit logging, rate-limiting wiring (`slowapi` is installed, unused).
-3. Module 13: AI Evaluation & Observability.
-4. Module 14 (remainder): ~15 more frontend pages.
-5. Module 15: Deployment & DevOps (configs exist, nothing deployed — Docker not installed locally, and no deployment will happen without explicit approval per the original spec's constraints).
-6. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).
+1. Module 12 (remainder): organization/user management UI, audit logging, rate-limiting wiring (`slowapi` is installed, unused).
+2. Module 13: AI Evaluation & Observability.
+3. Module 14 (remainder): ~14 more frontend pages.
+4. Module 15: Deployment & DevOps (configs exist, nothing deployed — Docker not installed locally, and no deployment will happen without explicit approval per the original spec's constraints).
+5. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).
+6. Optional follow-on for Module 11: wire alert triggers to the existing (approval-gated) `/automation/trigger` endpoint for real outbound notification, and a scheduled-evaluation n8n workflow template.

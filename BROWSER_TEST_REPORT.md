@@ -2,7 +2,17 @@
 
 Every result below is from an actual `npx playwright test` run against the real running app (backend on :8000, frontend on :3000) on this machine. Screenshots, videos, and traces for every test are saved under `frontend/test-results/` and an HTML report under `browser-test-artifacts/html-report/`.
 
-## 2026-12-18 (latest — live Neon database connected, all flows unblocked)
+## 2026-12-18 (latest — Module 11 Alerts & Monitoring added)
+
+Command: `npx playwright test` (from `frontend/`) — **19 passed, 0 skipped, 0 failed** (2.6m). All 18 tests from the prior report still pass, plus one new test:
+
+```
+ok  13 dataset-driven workflows against the real database › creating and evaluating a threshold alert rule records a triggered event (8.6s)
+```
+
+Creates a threshold rule (`revenue gt 1000`, which the shared sample dataset's revenue sum of ~11,201.50 reliably breaches), clicks "Evaluate now," and confirms a triggered event row appears with the expected "breaches" message. No new blockers introduced - Module 11 deliberately doesn't implement outbound notification dispatch (see `MASTER_PROGRESS.md`), so there's nothing further to browser-test for this module yet.
+
+## 2026-12-18 (superseded — live Neon database connected, all flows unblocked)
 
 Command: `npx playwright test` (from `frontend/`), full suite, no filtering, cold backend+frontend startup.
 
