@@ -16,6 +16,12 @@ export default defineConfig({
     screenshot: "on",
     video: "retain-on-failure",
   },
+  // Default assertion timeout raised from Playwright's 5s default: most
+  // assertions here wait on a real round trip to a cloud Neon database
+  // (sometimes cold-starting), not a mocked/local one. Found via a real
+  // failure - a KPI computation was still mid-flight ("Computing…",
+  // disabled) when the 5s default elapsed, not actually broken.
+  expect: { timeout: 10_000 },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {

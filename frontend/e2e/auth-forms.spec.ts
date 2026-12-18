@@ -16,24 +16,41 @@ test("login form rejects an invalid email format", async ({ page }) => {
   await expect(page.getByRole("alert").first()).toBeVisible();
 });
 
-test("registering against a backend with no DATABASE_URL fails gracefully, not with a crash", async ({ page }) => {
-  // This environment has no Neon credentials configured (documented blocker,
-  // see MASTER_PROGRESS.md). The backend correctly returns 503 rather than a
-  // raw 500 - this test verifies the frontend surfaces that cleanly (a
-  // visible error toast, form stays usable, no uncaught exception) instead
-  // of hanging or crashing. It intentionally does NOT assert a successful
-  // register -> dashboard flow - that requires a configured database and is
-  // tracked as BLOCKED until Neon credentials are provided.
-  const pageErrors: string[] = [];
-  page.on("pageerror", (err) => pageErrors.push(err.message));
+// As of 2026-12-18, backend/.env holds a real Neon DATABASE_URL, so the
+// register -> dashboard flow actually runs against a live database - the
+// graceful-503-when-unconfigured behavior this used to test is still
+// covered at the backend level (see backend/tests/test_health.py and
+// test_auth.py, which explicitly force the unconfigured case via
+// monkeypatch rather than relying on the ambient environment).
 
-  const email = uniqueEmail("e2e-blocked");
+test("full register -> dashboard -> logout -> login round trip against the real Neon database", async ({ page }) => {
+  const email = uniqueEmail("e2e-roundtrip");
+
   await registerNewAccount(page, email);
 
-  await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 10_000 });
-  await expect(page).toHaveURL(/\/register$/);
-  // The form must still be usable - not stuck in a disabled/loading state.
-  await expect(page.getByTestId("submit")).toBeEnabled();
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await expect(page.getByTestId("dashboard-heading")).toContainText("E2E Tester");
+  await expect(page.getByTestId("current-user-email")).toHaveText(email);
 
-  expect(pageErrors, `Uncaught page errors: ${pageErrors.join("; ")}`).toEqual([]);
+  await page.getByTestId("logout").click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.getByTestId("email").fill(email);
+  await page.getByTestId("password").fill("correct-horse-battery-staple");
+  await page.getByTestId("submit").click();
+
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByTestId("current-user-email")).toHaveText(email);
+});
+
+test("registering with an already-used email shows a clear error, not a crash", async ({ page }) => {
+  const email = uniqueEmail("e2e-duplicate");
+
+  await registerNewAccount(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await page.getByTestId("logout").click();
+
+  await registerNewAccount(page, email);
+  await expect(page.getByText(/already exists/i)).toBeVisible();
+  await expect(page).toHaveURL(/\/register$/);
 });

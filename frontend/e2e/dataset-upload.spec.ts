@@ -1,66 +1,108 @@
 import path from "path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-// BLOCKED: every test in this file requires reaching an authenticated
-// /dashboard page, which requires a successful register/login, which
-// requires a configured Neon DATABASE_URL (see MASTER_PROGRESS.md). These
-// are intentionally skipped rather than faked or deleted - re-enable once
-// DATABASE_URL is set in backend/.env and migrations have been applied.
-test.describe("dataset upload (requires a configured database)", () => {
-  test.skip(true, "BLOCKED: no Neon DATABASE_URL configured - /dashboard is unreachable without auth");
+import { registerNewAccount, uniqueEmail } from "./helpers";
 
-  test("uploading a real CSV through the dropzone creates and lists a dataset", async ({ page }) => {
+// As of 2026-12-18, backend/.env holds a real Neon DATABASE_URL, so these
+// flows run against a live database instead of being BLOCKED. Still
+// BLOCKED independently: GROQ_API_KEY (AI assistant, multi-agent) and a
+// live n8n instance (automation's *approved* trigger path) - those specific
+// assertions check the honest "not configured" notice, not a faked success.
+//
+// Tests run in serial mode sharing one page/dataset, since most of them
+// depend on a dataset that was uploaded by an earlier test in this file -
+// Playwright gives each test() a fresh page by default, so without `serial`
+// mode and a shared `page` fixture, each test would start from a blank
+// dashboard with no dataset to click into.
+test.describe.configure({ mode: "serial" });
+
+test.describe("dataset-driven workflows against the real database", () => {
+  let page: Page;
+
+  test.beforeAll(async ({ browser }) => {
+    page = await browser.newPage();
+    await registerNewAccount(page, uniqueEmail("e2e-dataset-flow"));
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await page.goto("/dashboard/datasets");
+  });
+
+  test.afterAll(async () => {
+    await page.close();
+  });
+
+  test("uploading a real CSV through the dropzone creates and lists a dataset", async () => {
     const fileInput = page.getByTestId("dataset-file-input");
     await fileInput.setInputFiles(path.join(__dirname, "fixtures", "sample-sales.csv"));
     await expect(page.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("dataset-row")).toHaveCount(1);
   });
 
-  test("uploading an unsupported file type reports failure without crashing the page", async ({ page }) => {
+  test("uploading an unsupported file type reports failure without crashing the page", async () => {
     const fileInput = page.getByTestId("dataset-file-input");
     await fileInput.setInputFiles(path.join(__dirname, "fixtures", "unsupported.txt"));
     await expect(page.getByTestId("dataset-dropzone")).toBeVisible();
+    // react-dropzone's accept filter blocks this client-side - still just 1
+    // dataset from the previous test, not a second (failed) one.
+    await expect(page.getByTestId("dataset-row")).toHaveCount(1);
   });
 
-  test("viewing a dataset's quality profile shows the explainable score breakdown", async ({ page }) => {
+  test("viewing a dataset's quality profile shows the explainable score breakdown", async () => {
     await page.getByTestId("view-profile-link").first().click();
     await expect(page.getByTestId("quality-score")).toBeVisible();
-    await expect(page.getByTestId("profile-column-row")).toHaveCount(2);
+    await expect(page.getByTestId("profile-column-row")).toHaveCount(5);
+    await page.goBack();
   });
 
-  test("computing a KPI on the analytics page renders a real chart from dataset values", async ({ page }) => {
+  test("computing a KPI on the analytics page renders a real chart from dataset values", async () => {
     await page.getByTestId("view-analytics-link").first().click();
     await page.getByTestId("metric-column-select").selectOption("revenue");
     await page.getByTestId("groupby-column-select").selectOption("region");
     await page.getByTestId("compute-kpi-button").click();
     await expect(page.getByTestId("kpi-result")).toBeVisible();
     await expect(page.getByTestId("analytics-chart")).toBeVisible();
+    await page.goBack();
   });
 
-  test("running a forecast on the ML page renders observed vs. forecast points", async ({ page }) => {
+  test("running a forecast on the ML page renders observed vs. forecast points", async () => {
     await page.getByTestId("view-ml-link").first().click();
     await page.getByTestId("forecast-date-column").selectOption("order_date");
     await page.getByTestId("forecast-metric-column").selectOption("revenue");
     await page.getByTestId("run-forecast-button").click();
     await expect(page.getByTestId("forecast-result")).toBeVisible();
+    await page.goBack();
   });
 
-  test("previewing an ETL transformation shows a non-destructive row-count change", async ({ page }) => {
+  test("previewing an ETL transformation shows a non-destructive row-count change", async () => {
     await page.getByTestId("view-etl-link").first().click();
     await page.getByTestId("add-step-drop_duplicate_rows").click();
     await page.getByTestId("preview-button").click();
     await expect(page.getByTestId("preview-result")).toBeVisible();
+    await page.goBack();
   });
 
-  test("asking the AI assistant a question shows the not-configured notice (no GROQ_API_KEY in this env)", async ({ page }) => {
+  test("asking the AI assistant a question shows the not-configured notice (no GROQ_API_KEY in this env)", async () => {
     await page.getByTestId("view-ai-link").first().click();
     await page.getByTestId("ai-question-input").fill("Which region has the most revenue?");
     await page.getByTestId("ai-ask-button").click();
     await expect(page.getByTestId("ai-blocked-notice")).toBeVisible();
+    await page.goBack();
   });
 
+  test("generating a PDF report lists it for download", async () => {
+    await page.getByTestId("view-reports-link").first().click();
+    await page.getByTestId("generate-report-button").click();
+    await expect(page.getByTestId("report-row").first()).toBeVisible();
+    await expect(page.getByTestId("download-report-button").first()).toBeVisible();
+    await page.goBack();
+  });
+});
+
+test.describe("document and agent workflows against the real database", () => {
   test("uploading a document and searching returns a grounded excerpt with a citation", async ({ page }) => {
+    await registerNewAccount(page, uniqueEmail("e2e-rag-flow"));
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+
     await page.goto("/dashboard/documents");
     const fileInput = page.getByTestId("document-file-input");
     await fileInput.setInputFiles(path.join(__dirname, "fixtures", "sample-report.txt"));
@@ -72,6 +114,9 @@ test.describe("dataset upload (requires a configured database)", () => {
   });
 
   test("asking the multi-agent team a question shows the not-configured notice (no GROQ_API_KEY in this env)", async ({ page }) => {
+    await registerNewAccount(page, uniqueEmail("e2e-agent-flow"));
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+
     await page.goto("/dashboard/agents");
     await page.getByTestId("agent-question-input").fill("Why did revenue decrease this month?");
     await page.getByTestId("agent-ask-button").click();
@@ -79,6 +124,9 @@ test.describe("dataset upload (requires a configured database)", () => {
   });
 
   test("requesting a workflow trigger without approval is recorded as pending", async ({ page }) => {
+    await registerNewAccount(page, uniqueEmail("e2e-automation-flow"));
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+
     await page.goto("/dashboard/automation");
     await page.getByTestId("trigger-workflow-button").click();
     await expect(page.getByTestId("automation-history-row").first()).toBeVisible();
