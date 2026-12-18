@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/datasets", label: "Datasets" },
   { href: "/dashboard/documents", label: "Documents" },
   { href: "/dashboard/agents", label: "AI Agents" },
+  { href: "/dashboard/automation", label: "Automation" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

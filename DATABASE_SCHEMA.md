@@ -1,6 +1,6 @@
 # Database Schema
 
-Status: 9 of ~20 planned entities implemented, reflecting `backend/app/models/`. Migrations `0001_initial_schema.py`, `0002_etl_transformation_history.py`, and `0003_rag_documents.py` were **hand-written** from these models (autogenerate needs a live DB this environment doesn't have) and have **not been run against any real database yet** — review them once Neon is connected before trusting them blindly.
+Status: 10 of ~20 planned entities implemented, reflecting `backend/app/models/`. Migrations `0001` through `0004` were **hand-written** from these models (autogenerate needs a live DB this environment doesn't have) and have **not been run against any real database yet** — review them once Neon is connected before trusting them blindly.
 
 ## Implemented
 
@@ -33,6 +33,9 @@ Status: 9 of ~20 planned entities implemented, reflecting `backend/app/models/`.
 
 **Upgrade path to native pgvector** (not yet done — tracked here deliberately): once Neon is connected, add a `vector(384)` column (via `pgvector.sqlalchemy.Vector`) alongside or in place of the JSON column, backfill it from the existing JSON embeddings, enable the `pgvector` Postgres extension, and switch `app/rag/retrieval.py`'s Python-side cosine similarity to a SQL `ORDER BY embedding <=> query_embedding LIMIT k` query with an IVFFlat/HNSW index. The JSON-based approach is correct today (verified by real embedding-model tests, see `TEST_EVIDENCE.md`) but doesn't scale past a small number of chunks per organization without this change.
 
+### workflow_executions
+`id` UUID PK, `organization_id` FK, `triggered_by_user_id` FK (nullable — inbound webhook executions have no associated user session), `workflow_name`, `direction` enum (outbound/inbound), `status` enum (pending_approval/success/failed), `payload` (JSON), `response` (JSON, nullable), `error_message`, timestamps. The audit trail for every n8n trigger attempt in either direction — see `SECURITY.md` for how inbound requests are authenticated.
+
 ## Planned (not yet modeled)
 
-profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions, workflows, workflow_executions, reports, notifications, audit_logs, ai_evaluations.
+profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions, reports, notifications, audit_logs, ai_evaluations.

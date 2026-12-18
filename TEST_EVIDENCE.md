@@ -2,23 +2,20 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
-## 2026-12-17 — Module 7 (LangGraph Multi-Agent System) added
+## 2026-12-18 — Module 9 (n8n Automation) added
 
 ### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)
 
 ```
-179 passed, 107 warnings in 42.56s
+197 passed, 121 warnings in 46.74s
 ```
 
-179 tests total. The 19 new ones cover the agent system — a real `langgraph.StateGraph`, not a mock of one:
-- **6 supervisor plan parsing** — clean JSON array, JSON embedded in surrounding prose, unknown agent names dropped, keyword fallback on unparseable output, empty-plan-is-respected (not treated as a parse failure), no-client-configured returns empty.
-- **3 default-column inference** (for free-text questions that don't name a specific metric/groupby/date column).
-- **6 full graph execution via a deterministic fake chat client** — confirms genuine dynamic routing: a single-agent plan runs *only* that agent (others' result keys are absent from final state, not run-and-discarded); a multi-agent plan runs them in the supervisor's exact order; an empty plan skips straight to reporting; no-dataset-selected is handled gracefully by every data-dependent node; the automation node is confirmed to report `not_available` rather than faking success; the no-client-configured case short-circuits to a blocked result with zero sub-agent calls.
-- **4 API integration tests**, including one exercising the complete pipeline end-to-end through FastAPI's dependency-override mechanism (question → supervisor plan → two ordered specialist agents → reporting synthesis → real KPI numbers verified against hand-computed expectations) and one confirming tenant isolation (403).
+197 tests total. The 18 new ones cover automation:
+- **4 webhook signature tests** — a correctly-signed payload verifies, a tampered payload is rejected, the wrong secret is rejected, and empty secret/signature are rejected (confirms fail-closed behavior, not fail-open).
+- **6 service-layer tests via a fake HTTP poster** (same dependency-injection pattern as Groq's `ChatClient`) — an unapproved trigger never calls the poster at all (`poster.calls == []`, directly verified); an approved trigger calls it and records success with the real response; a poster that raises is recorded as a **failed** execution with the real error message, never faked as success; no-poster-configured is recorded as failed with a clear reason; a correctly-signed inbound webhook is accepted and recorded; an incorrectly-signed one raises.
+- **8 API integration tests** — including a real HMAC-SHA256-signed HTTP request to the inbound webhook endpoint (not just a unit-level signature check), a request with no secret configured at all correctly failing closed (401), execution history listing, and tenant isolation (403).
 
-A real test bug was found and fixed during this pass: a test asserted a never-run agent's result key would be `None`, when in fact LangGraph simply omits keys that no node ever returned — fixed to assert key absence instead, which is what actually happens and is the architecturally correct behavior (distinguishing "didn't run" from "ran and returned nothing").
-
-A second Windows Application Control DLL block was found (after Module 5's `sklearn.ensemble` one) and fixed by bisecting to a working `ormsgpack` version — see `BUG_FIX_LOG.md` #9.
+Ran twice in this regression (once intentionally, once by an accidental duplicate background invocation) — both runs: 197 passed, 0 failed, confirming the result wasn't a fluke of process timing.
 
 ### Frontend — `npm run type-check` then `npm run build` (from `frontend/`)
 
@@ -30,6 +27,7 @@ Route (app)                              Size     First Load JS
 ├ ○ /_not-found                          979 B           106 kB
 ├ ○ /dashboard                           1.96 kB         107 kB
 ├ ○ /dashboard/agents                    3.89 kB         147 kB
+├ ○ /dashboard/automation                3.85 kB         147 kB
 ├ ○ /dashboard/datasets                  2.52 kB         165 kB
 ├ ƒ /dashboard/datasets/[id]/ai          6.46 kB         142 kB
 ├ ƒ /dashboard/datasets/[id]/analytics   1.81 kB         148 kB
@@ -43,20 +41,26 @@ Route (app)                              Size     First Load JS
 
 ### Browser (Playwright/Chromium) — see `BROWSER_TEST_REPORT.md` for full detail
 
-`npx playwright test`: **6 passed, 9 skipped (explicitly marked BLOCKED)**, 0 failed.
+`npx playwright test`: **6 passed, 10 skipped (explicitly marked BLOCKED)**, 0 failed.
+
+### n8n workflow templates — `workflows/n8n/*.json`
+
+Validated as syntactically correct JSON (`ConvertFrom-Json` round-trip on all 3 files, 0 errors). **Not** verified against a live n8n instance — none exists in this environment. See `workflows/n8n/README.md` for the explicit scope statement.
 
 ### Not yet run / blocked
 
-- Alembic `upgrade head` against a real database — blocked, no `DATABASE_URL_SYNC` configured (no Neon credentials provided). Migrations `0001_initial_schema.py`, `0002_etl_transformation_history.py`, and `0003_rag_documents.py` were hand-written (not autogenerated, since autogenerate requires a live DB connection) and have **not** been executed against any database yet.
-- Any **live** Groq API call — blocked, no `GROQ_API_KEY` provided. This blocks the agent system's actual LLM-driven planning/synthesis quality (the orchestration logic itself is thoroughly tested via a fake client, per above) and RAG has no such blocker (its embedding/reranking models are local and already genuinely verified).
-- Native pgvector ANN similarity search — not yet implemented; embeddings are stored as JSON and compared via Python cosine similarity, which is correct but not the performance-optimized path. Documented upgrade in `DATABASE_SCHEMA.md`.
+- Alembic `upgrade head` against a real database — blocked, no `DATABASE_URL_SYNC` configured. Migrations `0001` through `0004` were hand-written (not autogenerated) and have **not** been executed against any database yet.
+- Any **live** Groq API call — blocked, no `GROQ_API_KEY` provided.
+- Any **live** n8n execution — blocked, no n8n instance available. The NEXUS AI-side integration (trigger gating, signature verification, execution history) is fully tested per above; the workflow templates' JSON validity is confirmed but their actual execution inside n8n is not.
+- Native pgvector ANN similarity search — not yet implemented.
 - `docker compose up` — blocked, Docker not installed on this machine.
-- Full register→dashboard→upload→transform→ask-AI→documents→agents browser E2E — blocked on the missing `DATABASE_URL` (see `BROWSER_TEST_REPORT.md`).
+- Full register→dashboard→...→automation browser E2E — blocked on the missing `DATABASE_URL` (see `BROWSER_TEST_REPORT.md`).
 
 ## History (prior regressions, kept for reference)
 
 | Date | Backend tests | Modules covered |
 |---|---|---|
+| 2026-12-17 | 179 passed | + LangGraph Multi-Agent System (dynamic conditional routing, verified via a fake client) |
 | 2026-12-17 | 160 passed | + Enterprise RAG (real local embedding + reranker models, hybrid search, prompt-injection-resistant context assembly) |
 | 2026-12-17 | 123 passed | + Generative AI & NL-to-SQL (sqlglot-validated, DuckDB-executed, fake-client-tested) |
 | 2026-12-17 | 88 passed | + ETL (7 transformation operations, preview/apply/history) |

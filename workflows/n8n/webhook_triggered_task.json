@@ -1,0 +1,54 @@
+{
+  "name": "NEXUS AI - Webhook-Triggered Task",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "nexus-ai-trigger",
+        "httpMethod": "POST",
+        "responseMode": "lastNode"
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "id": "webhook-trigger-1",
+      "webhookId": "nexus-ai-trigger"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/agents/ask",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [{ "name": "organization_id", "value": "={{$env.NEXUS_ORGANIZATION_ID}}" }]
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonParameters": true,
+        "bodyParametersJson": "={{ { \"question\": $json.body.question, \"dataset_id\": $json.body.dataset_id } }}"
+      },
+      "name": "Ask NEXUS AI Agents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300],
+      "id": "http-request-5"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"final_answer\": $json.final_answer, \"execution_log\": $json.execution_log } }}"
+      },
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [680, 300],
+      "id": "respond-1"
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Ask NEXUS AI Agents", "type": "main", "index": 0 }]] },
+    "Ask NEXUS AI Agents": { "main": [[{ "node": "Respond", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

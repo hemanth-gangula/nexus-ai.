@@ -50,8 +50,13 @@ Interactive docs are always available at `/api/docs` once the backend is running
 ### Agents (`/api/v1/agents`)
 - `POST /agents/ask?organization_id=` — body `{question, dataset_id?}`. Runs the full LangGraph multi-agent pipeline: a Supervisor (LLM-driven) decides which specialist agents to invoke and in what order, each runs against the real analytics/ML/NL-to-SQL/RAG modules already built, and a Reporting agent synthesizes a final answer with facts/predictions/assumptions/recommendations clearly separated. Returns `blocked`/`blocked_reason` (same pattern as `/ai/ask` — true if no `GROQ_API_KEY`), `plan` (the agents actually chosen), `execution_log` (per-agent status/duration/detail, for the "Multi-Agent Activity" UI), each specialist's raw result (only present for agents actually in the plan), and `final_answer`. `dataset_id` is optional — the Data Engineer/SQL Analyst/Business Analyst/Forecasting agents degrade gracefully with a clear note when no dataset is selected; RAG Research and Automation don't need one.
 
+### Automation (`/api/v1/automation`)
+- `POST /automation/trigger?organization_id=` — body `{workflow_name, workflow_path, payload, approved}`. Outbound trigger to n8n. **`approved` defaults to `false`** — an unapproved call records a `pending_approval` execution and sends nothing; only `approved: true` actually POSTs `payload` to `{N8N_BASE_URL}/webhook/{workflow_path}`. Always returns 201 with a `WorkflowExecution`, whose `status` is `pending_approval`/`success`/`failed` — a failed n8n connection is recorded honestly, never presented as success.
+- `GET /automation/history?organization_id=` — full execution audit trail, both directions.
+- `POST /automation/webhooks/{organization_id}` — inbound, **no bearer auth**. Authenticates via `X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_body))`. 401 on a missing/invalid/unconfigured-secret signature (fails closed). Body `{workflow_name, payload}`; a verified request is recorded and acknowledged. See `workflows/n8n/README.md` for the full contract and importable workflow templates.
+
 All non-health endpoints return `403` if the caller isn't a member of the given `organization_id`, and `503 {"blocked_reason": "database_not_configured"}` if `DATABASE_URL` isn't set — never a raw, unexplained `500`.
 
 ## Planned endpoint groups (not yet implemented)
 
-`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/automation/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.
+`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.

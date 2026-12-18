@@ -1,0 +1,174 @@
+import pytest
+
+from app.api.v1.automation import _get_n8n_poster_dependency
+from app.automation.webhook_security import sign_payload
+from app.main import app
+
+
+class FakePoster:
+    def __init__(self, response=None, raise_error=False):
+        self.response = response or {"ok": True}
+        self.raise_error = raise_error
+
+    async def post(self, url, json):
+        if self.raise_error:
+            from app.automation.n8n_client import N8nTriggerError
+
+            raise N8nTriggerError("no n8n instance running")
+        return self.response
+
+
+async def _setup(async_client, email):
+    register = await async_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "password": "correct-horse-battery-staple",
+            "full_name": "Automation Tester",
+            "organization_name": "Acme Corp",
+        },
+    )
+    token = register.json()["access_token"]
+    me = await async_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    org_id = me.json()["memberships"][0]["organization_id"]
+    return token, org_id
+
+
+@pytest.mark.asyncio
+async def test_trigger_without_approval_is_recorded_as_pending(async_client):
+    token, org_id = await _setup(async_client, "auto1@example.com")
+
+    response = await async_client.post(
+        "/api/v1/automation/trigger",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"organization_id": org_id},
+        json={"workflow_name": "revenue_threshold_alert", "workflow_path": "revenue-alert", "payload": {"amount": 100}},
+    )
+    assert response.status_code == 201
+    assert response.json()["status"] == "pending_approval"
+
+
+@pytest.mark.asyncio
+async def test_trigger_with_approval_and_injected_fake_poster_succeeds(async_client):
+    token, org_id = await _setup(async_client, "auto2@example.com")
+
+    app.dependency_overrides[_get_n8n_poster_dependency] = lambda: FakePoster(response={"executionId": "xyz"})
+    try:
+        response = await async_client.post(
+            "/api/v1/automation/trigger",
+            headers={"Authorization": f"Bearer {token}"},
+            params={"organization_id": org_id},
+            json={"workflow_name": "scheduled_report", "workflow_path": "scheduled-report", "payload": {}, "approved": True},
+        )
+    finally:
+        del app.dependency_overrides[_get_n8n_poster_dependency]
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "success"
+    assert response.json()["response"] == {"executionId": "xyz"}
+
+
+@pytest.mark.asyncio
+async def test_trigger_honestly_records_failure_when_n8n_unreachable(async_client):
+    token, org_id = await _setup(async_client, "auto3@example.com")
+
+    app.dependency_overrides[_get_n8n_poster_dependency] = lambda: FakePoster(raise_error=True)
+    try:
+        response = await async_client.post(
+            "/api/v1/automation/trigger",
+            headers={"Authorization": f"Bearer {token}"},
+            params={"organization_id": org_id},
+            json={"workflow_name": "anomaly_notification", "workflow_path": "anomaly", "payload": {}, "approved": True},
+        )
+    finally:
+        del app.dependency_overrides[_get_n8n_poster_dependency]
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "failed"
+    assert "no n8n instance running" in response.json()["error_message"]
+
+
+@pytest.mark.asyncio
+async def test_history_lists_prior_executions(async_client):
+    token, org_id = await _setup(async_client, "auto4@example.com")
+
+    await async_client.post(
+        "/api/v1/automation/trigger",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"organization_id": org_id},
+        json={"workflow_name": "x", "workflow_path": "x", "payload": {}},
+    )
+    history = await async_client.get(
+        "/api/v1/automation/history",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"organization_id": org_id},
+    )
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+
+
+@pytest.mark.asyncio
+async def test_inbound_webhook_accepts_a_correctly_signed_request(async_client, monkeypatch):
+    # N8N_WEBHOOK_SECRET is blank in this environment by design (no .env
+    # provided) - verify_signature correctly treats a blank secret as
+    # "never valid", so this test sets a real test secret rather than
+    # relying on the (intentionally unsafe) empty-secret default.
+    monkeypatch.setattr("app.api.v1.automation.settings.n8n_webhook_secret", "test-webhook-secret")
+
+    _token, org_id = await _setup(async_client, "auto5@example.com")
+    body_dict = {"workflow_name": "dataset_ready", "payload": {"dataset_id": "ds1"}}
+    import json
+
+    raw_body = json.dumps(body_dict).encode()
+    signature = sign_payload("test-webhook-secret", raw_body)
+
+    response = await async_client.post(
+        f"/api/v1/automation/webhooks/{org_id}",
+        content=raw_body,
+        headers={"X-Webhook-Signature": signature, "Content-Type": "application/json"},
+    )
+    assert response.status_code == 201
+    assert response.json()["status"] == "success"
+
+
+@pytest.mark.asyncio
+async def test_inbound_webhook_rejects_an_invalid_signature(async_client, monkeypatch):
+    monkeypatch.setattr("app.api.v1.automation.settings.n8n_webhook_secret", "test-webhook-secret")
+
+    _token, org_id = await _setup(async_client, "auto6@example.com")
+    response = await async_client.post(
+        f"/api/v1/automation/webhooks/{org_id}",
+        content=b'{"workflow_name": "x", "payload": {}}',
+        headers={"X-Webhook-Signature": "not-the-real-signature", "Content-Type": "application/json"},
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_inbound_webhook_rejects_when_no_secret_configured_at_all(async_client):
+    # With no N8N_WEBHOOK_SECRET configured (this environment's actual
+    # default), no signature can ever be valid - confirms the webhook
+    # fails closed, not open, when unconfigured.
+    _token, org_id = await _setup(async_client, "auto8@example.com")
+    body = b'{"workflow_name": "x", "payload": {}}'
+    signature = sign_payload("whatever-secret", body)
+    response = await async_client.post(
+        f"/api/v1/automation/webhooks/{org_id}",
+        content=body,
+        headers={"X-Webhook-Signature": signature, "Content-Type": "application/json"},
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_trigger_requires_membership(async_client):
+    token, _org_id = await _setup(async_client, "auto7@example.com")
+    other_org_id = "00000000-0000-0000-0000-000000000000"
+
+    response = await async_client.post(
+        "/api/v1/automation/trigger",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"organization_id": other_org_id},
+        json={"workflow_name": "x", "workflow_path": "x", "payload": {}},
+    )
+    assert response.status_code == 403

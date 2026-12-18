@@ -4,7 +4,7 @@ This file is the single source of truth for project status. It is updated after 
 
 **Also always check `git status` and `git log` before trusting this file.** Module 2 (ETL) was fully implemented and tested in a prior session but left uncommitted and undocumented until a verification pass caught it — this file can lag the real code on disk if a session ends mid-module. When resuming, diff what's actually on disk/in tests against what's listed here before assuming either is authoritative.
 
-Last updated: 2026-12-17 (Module 7 — LangGraph Multi-Agent System added)
+Last updated: 2026-12-18 (Module 9 — n8n Automation added)
 
 ---
 
@@ -83,6 +83,16 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: Visualization agent (chart *recommendation*, as distinct from the chart *building* Module 4 already does) is not implemented as a separate agent; retries on transient node failure (errors are caught and logged, not automatically retried); true human-in-the-loop approval UI for the Automation node (the flag exists in the stub's output, but there's no automation yet to actually gate).
 - Tests: 6 (supervisor plan parsing) + 3 (default-column inference) + 6 (full graph execution via a fake client — blocked case, single-agent plan, multi-agent ordered plan, empty plan, no-dataset-selected graceful handling, automation stub) + 4 (API integration, including one exercising the full pipeline end-to-end through FastAPI's dependency-override mechanism) = 19 backend tests, all passing. Browser: same blockers as Module 6 (DB, then independently Groq) — explicitly `test.skip()`.
 
+### Module 9 — n8n Automation
+- **Honest scoping given no n8n instance exists**: built the full integration *infrastructure* on the NEXUS AI side — outbound trigger, inbound webhook receiver, execution history — and real, importable n8n workflow JSON templates, but did not and could not verify actual execution against a live n8n instance. Every claim below is about what's implemented and tested on the NEXUS AI side; `workflows/n8n/README.md` states the live-n8n gap explicitly.
+- Backend: `POST /automation/trigger` — outbound, **requires explicit `approved: true`** before anything is sent to n8n (per spec: "Do not execute sensitive external actions without user authorization"); an unapproved call is recorded as `pending_approval` with zero HTTP calls made, verified by test. When approved, POSTs to `{N8N_BASE_URL}/webhook/{path}` via an injectable `HttpPoster` (same dependency-injection pattern as the Groq `ChatClient`) — a connection failure (e.g. no n8n actually running) is recorded as a **failed** execution with the real error message, never faked as success.
+- `POST /automation/webhooks/{organization_id}` — inbound, no bearer auth (external callers don't have a user session); authenticates via HMAC-SHA256 signature (`X-Webhook-Signature` header, constant-time comparison to prevent timing attacks), verified to fail closed both on a wrong signature and when no secret is configured at all. A valid request is recorded and acknowledged — it does not yet dispatch to an internal business action (e.g. auto-triggering a re-profile), which is a clearly documented next step, not something implemented and merely untested.
+- `GET /automation/history` — full execution audit trail (both directions, with status and error messages) — the spec's "execution history and failure information" requirement.
+- `workflows/n8n/*.json` — three real, JSON-valid n8n workflow exports (scheduled dataset analysis + data-quality notification, revenue threshold alert, webhook-triggered agent task) targeting the real `/analytics`, `/profiling`, and `/agents` endpoints already built, plus a README documenting import steps, required n8n environment variables, and the exact signature contract.
+- Frontend: `/dashboard/automation` — workflow picker, a "request" vs. "approved trigger" button pair that makes the approval gate visible and operable, and execution history.
+- **Not done yet**: live verification against a real n8n instance (no instance available — see above); dispatch-by-`workflow_name` for inbound webhooks to an actual internal action; scheduled-report and anomaly-notification workflow templates (structurally identical to the revenue-alert template, swapping the endpoint and threshold condition — documented in the README rather than duplicated).
+- Tests: 4 (webhook HMAC signing/verification, including constant-time-comparison-relevant wrong-secret and wrong-signature cases) + 6 (service layer via a fake poster — approval gating, honest failure recording, no-poster-configured case, both webhook paths) + 8 (API integration, including real HMAC-signed HTTP requests and tenant isolation) = 18 backend tests, all passing.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
@@ -91,7 +101,7 @@ None actively mid-implementation at time of writing.
 
 - Module 5 (remainder): model registry/versioning, prediction history, model comparison
 - Module 8 (remainder): join RAG retrieval with Groq-backed answer synthesis in a dedicated endpoint (the agent graph's RAG Research node already does this internally, but there's no standalone "ask my documents and get an LLM answer" endpoint outside the agent system); retrieval evaluation metrics
-- Module 9: n8n Automation
+- Module 9 (remainder): live n8n verification once an instance exists; inbound-webhook dispatch to real internal actions
 - Module 10: Reporting & Exports
 - Module 11: Alerts & Monitoring
 - Module 12 (remainder): org/user management, RBAC UI, audit logs, rate limiting wiring
@@ -106,7 +116,7 @@ None actively mid-implementation at time of writing.
 | **Neon PostgreSQL `DATABASE_URL` not configured** | This is now the critical-path blocker. Every module past basic auth/ingestion logic needs real persistence to be meaningfully verified — browser E2E of any authenticated flow is blocked, Alembic migrations have never been run against a real DB, and further modules (profiling, analytics, ML) will all need real stored datasets to operate on. | User to provide a Neon connection string (or confirm proceeding further without one is acceptable for now) |
 | Groq API key not provided | Blocks live verification of Module 6 (NL analytics is fully built/tested via a fake client; only the real LLM call is unverified) and will block any LangGraph agent that calls an LLM | User to provide when ready |
 | Docker not installed | Cannot run/verify `docker-compose.yml` locally | Install Docker Desktop, or defer to deployment phase |
-| n8n instance not set up | Blocks Module 9 verification | Defer to Module 9 |
+| n8n instance not set up | Blocks live verification of Module 9 (the NEXUS AI-side integration — trigger gating, webhook signing/verification, execution history — is fully built and tested; only "does n8n, running for real, actually execute these workflow templates" is unverified) | User to stand up an n8n instance and import `workflows/n8n/*.json` when ready |
 
 ## 5. Important Decisions
 
@@ -116,11 +126,13 @@ None actively mid-implementation at time of writing.
 - Browser E2E tests that cannot run due to the missing database are explicitly `test.skip()` with a stated reason — never deleted, never weakened to "pass" artificially.
 - RAG embeddings are stored as JSON (not native pgvector) because there is no live Postgres in this environment to target a `vector` column against; cosine similarity is computed in Python. This is correct today and has a documented, low-effort upgrade path once Neon is connected (see `DATABASE_SCHEMA.md`) — not a shortcut that needs unwinding, just a deferred performance optimization.
 - RAG uses real local models (`sentence-transformers` for embeddings, a cross-encoder for reranking) rather than mocks, after confirming this machine has working HuggingFace Hub network access. This is a meaningfully stronger verification bar than Module 6's Groq dependency (which is tested via a fake client, since Groq has no local/offline equivalent).
+- Automation's outbound HTTP client is injectable (`HttpPoster` protocol), same pattern as Groq's `ChatClient` — this is why the trigger/approval/failure-recording logic is fully unit-tested despite there being no real n8n to call.
+- Inbound automation webhooks authenticate via HMAC-SHA256 signature, not a bearer token — external callers (n8n, or any webhook source) don't have a NEXUS AI user session, so this mirrors how real-world webhook security actually works (e.g. Stripe, GitHub webhooks), not an ad-hoc choice.
 
 ## 6. Next Implementation Tasks
 
 1. **Resolve the Neon credentials blocker** — this unblocks the most downstream work by far.
-2. Module 9: n8n automation — webhook endpoints and workflow templates/docs can be built now; live execution verification is blocked until an n8n instance exists.
-3. Module 10: Reporting & Exports (PDF/Excel/CSV/JSON), drawing on the agent system's fact/prediction/assumption/recommendation separation already established in Module 7's Reporting node.
-4. Module 12 (remainder): organization/user management UI, audit logging, rate-limiting wiring (`slowapi` is installed, unused).
+2. Module 10: Reporting & Exports (PDF/Excel/CSV/JSON), drawing on the agent system's fact/prediction/assumption/recommendation separation already established in Module 7's Reporting node.
+3. Module 12 (remainder): organization/user management UI, audit logging, rate-limiting wiring (`slowapi` is installed, unused).
+4. Module 11: Alerts & Monitoring, which can build on Module 9's `WorkflowExecution` audit trail and Module 9/5's existing anomaly/threshold-detection logic.
 5. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).

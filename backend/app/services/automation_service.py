@@ -1,0 +1,118 @@
+import uuid
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.automation.n8n_client import HttpPoster, N8nTriggerError, build_webhook_url
+from app.automation.webhook_security import verify_signature
+from app.models.workflow import WorkflowDirection, WorkflowExecution, WorkflowStatus
+from app.repositories.workflow_repository import WorkflowRepository
+
+
+class InvalidWebhookSignatureError(Exception):
+    pass
+
+
+class AutomationService:
+    def __init__(self, session: AsyncSession, poster: HttpPoster | None):
+        self.session = session
+        self.poster = poster
+        self.workflows = WorkflowRepository(session)
+
+    async def trigger_outbound(
+        self,
+        organization_id: uuid.UUID,
+        user_id: uuid.UUID | None,
+        workflow_name: str,
+        workflow_path: str,
+        payload: dict,
+        approved: bool,
+    ) -> WorkflowExecution:
+        """Per spec: 'Do not execute sensitive external actions without user
+        authorization.' If the caller hasn't explicitly approved, nothing is
+        sent to n8n at all - this is recorded as pending, not silently
+        dropped, so the user can see it needed approval and retry with
+        approved=true."""
+        if not approved:
+            execution = WorkflowExecution(
+                organization_id=organization_id,
+                triggered_by_user_id=user_id,
+                workflow_name=workflow_name,
+                direction=WorkflowDirection.OUTBOUND,
+                status=WorkflowStatus.PENDING_APPROVAL,
+                payload=payload,
+                error_message="Not executed: requires explicit approval (approved=true).",
+            )
+            self.workflows.add(execution)
+            await self.session.commit()
+            return execution
+
+        if self.poster is None:
+            execution = WorkflowExecution(
+                organization_id=organization_id,
+                triggered_by_user_id=user_id,
+                workflow_name=workflow_name,
+                direction=WorkflowDirection.OUTBOUND,
+                status=WorkflowStatus.FAILED,
+                payload=payload,
+                error_message="N8N_BASE_URL is not configured.",
+            )
+        else:
+            url = build_webhook_url(workflow_path)
+            try:
+                response = await self.poster.post(url, payload)
+                execution = WorkflowExecution(
+                    organization_id=organization_id,
+                    triggered_by_user_id=user_id,
+                    workflow_name=workflow_name,
+                    direction=WorkflowDirection.OUTBOUND,
+                    status=WorkflowStatus.SUCCESS,
+                    payload=payload,
+                    response=response,
+                )
+            except N8nTriggerError as exc:
+                # Never claim success when n8n didn't actually respond - a
+                # connection failure here (e.g. no n8n instance running) is
+                # recorded honestly as a failed execution, not silently
+                # swallowed or faked as a success.
+                execution = WorkflowExecution(
+                    organization_id=organization_id,
+                    triggered_by_user_id=user_id,
+                    workflow_name=workflow_name,
+                    direction=WorkflowDirection.OUTBOUND,
+                    status=WorkflowStatus.FAILED,
+                    payload=payload,
+                    error_message=str(exc),
+                )
+
+        self.workflows.add(execution)
+        await self.session.commit()
+        return execution
+
+    async def handle_inbound_webhook(
+        self,
+        organization_id: uuid.UUID,
+        webhook_secret: str,
+        raw_body: bytes,
+        signature: str,
+        workflow_name: str,
+        payload: dict,
+    ) -> WorkflowExecution:
+        if not verify_signature(webhook_secret, raw_body, signature):
+            raise InvalidWebhookSignatureError("Webhook signature verification failed")
+
+        # Received and recorded for audit - dispatching to an actual
+        # internal business action per workflow_name is a documented next
+        # step (see MASTER_PROGRESS.md), not implemented here, so this is
+        # never presented as more than it is: a verified, logged receipt.
+        execution = WorkflowExecution(
+            organization_id=organization_id,
+            triggered_by_user_id=None,
+            workflow_name=workflow_name,
+            direction=WorkflowDirection.INBOUND,
+            status=WorkflowStatus.SUCCESS,
+            payload=payload,
+            response={"acknowledged": True},
+        )
+        self.workflows.add(execution)
+        await self.session.commit()
+        return execution

@@ -47,3 +47,11 @@
 - Found and fixed a second Windows Application Control DLL block (after Module 5's `sklearn.ensemble`): `langgraph` pulls in `ormsgpack` for unused checkpoint serialization, and versions ≥1.12 are blocked on this machine. Bisected to `1.11.0` and verified with a standalone smoke test before trusting it.
 - `/dashboard/agents` page: question box, optional dataset selector, live execution trace, final synthesized answer.
 - Backend test count: 160 → 179, all passing.
+
+## 2026-12-18 — Module 9: n8n Automation
+
+- Built the NEXUS AI-side automation infrastructure, honestly scoped given no n8n instance exists to verify against: outbound trigger with a hard approval gate (nothing sent to n8n without `approved: true`, verified by test), inbound webhook receiver authenticated via constant-time-compared HMAC-SHA256 signature (fails closed on a wrong or unconfigured secret), and full execution history (both directions, with real error messages on failure - never faked success).
+- Outbound HTTP client is injectable (`HttpPoster` protocol), same pattern as Groq's `ChatClient` - the entire trigger/approval/failure-recording logic is unit-tested with zero real n8n instance.
+- Wrote 3 real, JSON-valid, importable n8n workflow templates (scheduled dataset analysis + quality notification, revenue threshold alert, webhook-triggered agent task) targeting the actual `/analytics`, `/profiling`, and `/agents` endpoints already built, plus a README stating plainly what is and isn't verified.
+- `/dashboard/automation` page: workflow picker, separate "request" vs. "approved trigger" buttons so the approval gate is visible and operable, execution history.
+- Backend test count: 179 → 197, all passing (ran twice, including one accidental duplicate run, both 197/197 - not a fluke).

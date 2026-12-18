@@ -77,4 +77,11 @@ test.describe("dataset upload (requires a configured database)", () => {
     await page.getByTestId("agent-ask-button").click();
     await expect(page.getByTestId("agent-blocked-notice")).toBeVisible();
   });
+
+  test("requesting a workflow trigger without approval is recorded as pending", async ({ page }) => {
+    await page.goto("/dashboard/automation");
+    await page.getByTestId("trigger-workflow-button").click();
+    await expect(page.getByTestId("automation-history-row").first()).toBeVisible();
+    await expect(page.getByTestId("automation-history-row").first()).toContainText("pending_approval");
+  });
 });
