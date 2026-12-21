@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AuthShell } from "@/components/auth-shell";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { refreshCurrentUser } from "@/lib/roles";
@@ -44,59 +45,55 @@ export default function InvitePage() {
   const signedInAsInvitee = !!user && !!inv && user.email.toLowerCase() === inv.email;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6">
-      {preview.isLoading && <p className="text-sm text-foreground/60">Checking your invitation…</p>}
+    <AuthShell
+      title={inv ? `Join ${inv.organization_name}` : "Your invitation"}
+      subtitle={
+        inv ? (
+          <span data-testid="invite-summary">
+            You have been invited as <span className="font-medium text-foreground">{inv.role}</span> ({inv.email}).
+          </span>
+        ) : undefined
+      }
+    >
+      {preview.isLoading && <p className="text-sm text-muted-foreground">Checking your invitation…</p>}
       {preview.error && (
-        <p className="text-sm text-red-400" data-testid="invite-error">
+        <p className="rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger" data-testid="invite-error">
           {extractErrorMessage(preview.error)}
         </p>
       )}
 
-      {inv && (
-        <>
-          <h1 className="text-2xl font-semibold">Join {inv.organization_name}</h1>
-          <p className="text-sm text-foreground/60" data-testid="invite-summary">
-            You have been invited as <span className="text-foreground/90">{inv.role}</span> ({inv.email}).
+      {inv &&
+        (inv.status !== "pending" ? (
+          <p className="rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger" data-testid="invite-error">
+            This invitation has been {inv.status}. Ask an admin for a new link.
           </p>
-
-          {inv.status !== "pending" ? (
-            <p className="text-sm text-red-400" data-testid="invite-error">
-              This invitation has been {inv.status}. Ask an admin for a new link.
-            </p>
-          ) : !hasHydrated ? null : accessToken && signedInAsInvitee ? (
-            <button
-              data-testid="accept-invite-button"
-              disabled={accepting}
-              onClick={accept}
-              className="rounded-md bg-white/90 px-4 py-2 font-medium text-background disabled:opacity-50"
+        ) : !hasHydrated ? null : accessToken && signedInAsInvitee ? (
+          <button data-testid="accept-invite-button" disabled={accepting} onClick={accept} className="btn-primary h-10 w-full">
+            {accepting ? "Joining…" : `Join ${inv.organization_name}`}
+          </button>
+        ) : accessToken && user ? (
+          <p className="rounded-md border border-warning/25 bg-warning/10 p-3 text-sm text-foreground">
+            You are signed in as {user.email}, but this invitation is for {inv.email}. Sign out and sign in with that
+            account to accept it.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-4 text-sm">
+            <Link
+              href={`/register?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(inv.email)}`}
+              data-testid="invite-register-link"
+              className="btn-primary h-10 w-full"
             >
-              {accepting ? "Joining…" : `Join ${inv.organization_name}`}
-            </button>
-          ) : accessToken && user ? (
-            <p className="text-sm text-foreground/70">
-              You are signed in as {user.email}, but this invitation is for {inv.email}. Sign out and sign in with
-              that account to accept it.
+              Create an account to join
+            </Link>
+            <p className="text-center text-muted-foreground">
+              Already have an account with {inv.email}?{" "}
+              <Link href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`} className="link">
+                Sign in
+              </Link>{" "}
+              and open this link again.
             </p>
-          ) : (
-            <div className="flex flex-col gap-2 text-sm">
-              <Link
-                href={`/register?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(inv.email)}`}
-                data-testid="invite-register-link"
-                className="rounded-md bg-white/90 px-4 py-2 text-center font-medium text-background"
-              >
-                Create an account to join
-              </Link>
-              <p className="text-foreground/60">
-                Already have an account with {inv.email}?{" "}
-                <Link href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`} className="underline">
-                  Sign in
-                </Link>{" "}
-                and open this link again.
-              </p>
-            </div>
-          )}
-        </>
-      )}
-    </main>
+          </div>
+        ))}
+    </AuthShell>
   );
 }

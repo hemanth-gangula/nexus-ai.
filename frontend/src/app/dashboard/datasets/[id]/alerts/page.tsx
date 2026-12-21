@@ -178,16 +178,16 @@ export default function DatasetAlertsPage() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Alerts &amp; Monitoring</h1>
-        <p className="text-sm text-foreground/60">
+        <h1 className="mb-1 text-lg font-semibold">Alerts &amp; Monitoring</h1>
+        <p className="text-sm text-muted-foreground">
           Threshold rules reuse the same aggregation logic as Analytics &amp; BI; anomaly rules reuse the same Local
           Outlier Factor detector as Machine Learning. Evaluating a rule always re-reads the dataset&apos;s current
           data - never a cached value.
         </p>
       </div>
 
-      <section>
-        <h2 className="mb-3 text-lg font-medium">New alert rule</h2>
+      <section className="card-pad">
+        <h2 className="mb-4 text-base font-semibold">New alert rule</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -196,8 +196,8 @@ export default function DatasetAlertsPage() {
           className="flex flex-col gap-3"
         >
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1 text-sm">
-              <span>Name</span>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="label">Name</span>
               <input
                 className="input"
                 data-testid="alert-name-input"
@@ -206,8 +206,8 @@ export default function DatasetAlertsPage() {
                 placeholder="e.g. Revenue drop"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm">
-              <span>Type</span>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="label">Type</span>
               <select
                 className="input"
                 data-testid="alert-metric-type-select"
@@ -218,8 +218,8 @@ export default function DatasetAlertsPage() {
                 <option value="anomaly">Anomaly</option>
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-sm">
-              <span>Severity</span>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="label">Severity</span>
               <select
                 className="input"
                 data-testid="alert-severity-select"
@@ -237,8 +237,8 @@ export default function DatasetAlertsPage() {
 
           {metricType === "threshold" ? (
             <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1 text-sm">
-                <span>Metric column</span>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="label">Metric column</span>
                 <select
                   className="input"
                   data-testid="alert-metric-column-select"
@@ -253,8 +253,8 @@ export default function DatasetAlertsPage() {
                   ))}
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-sm">
-                <span>Aggregation</span>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="label">Aggregation</span>
                 <select
                   className="input"
                   value={aggregation}
@@ -264,8 +264,8 @@ export default function DatasetAlertsPage() {
                   <option value="mean">Mean</option>
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-sm">
-                <span>Condition</span>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="label">Condition</span>
                 <select
                   className="input"
                   data-testid="alert-condition-select"
@@ -279,8 +279,8 @@ export default function DatasetAlertsPage() {
                   ))}
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-sm">
-                <span>Threshold value</span>
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="label">Threshold value</span>
                 <input
                   type="number"
                   className="input w-32"
@@ -302,7 +302,7 @@ export default function DatasetAlertsPage() {
                     )
                   }
                   className={`rounded-full border px-3 py-1 text-xs ${
-                    anomalyColumns.includes(col) ? "border-white/60 bg-white/10" : "border-white/15 text-foreground/60"
+                    anomalyColumns.includes(col) ? "border-primary/50 bg-primary/10" : "border-border text-muted-foreground"
                   }`}
                 >
                   {col}
@@ -315,17 +315,17 @@ export default function DatasetAlertsPage() {
             type="submit"
             data-testid="create-alert-rule-button"
             disabled={!canCreate || createMutation.isPending}
-            className="w-fit rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+            className="w-fit btn-primary"
           >
             {createMutation.isPending ? "Creating…" : "Create rule"}
           </button>
         </form>
       </section>
 
-      <section>
-        <h2 className="mb-3 text-lg font-medium">Rules</h2>
+      <section className="card-pad">
+        <h2 className="mb-4 text-base font-semibold">Rules</h2>
         {rulesQuery.data?.length === 0 && (
-          <p className="text-sm text-foreground/60" data-testid="alert-rules-empty-state">
+          <p className="text-sm text-muted-foreground" data-testid="alert-rules-empty-state">
             No alert rules yet for this dataset.
           </p>
         )}
@@ -334,11 +334,11 @@ export default function DatasetAlertsPage() {
             <li
               key={rule.id}
               data-testid="alert-rule-row"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/10 px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card shadow-card px-4 py-3 text-sm"
             >
               <div>
                 <div className="font-medium">{rule.name}</div>
-                <div className="text-xs text-foreground/60">
+                <div className="text-xs text-muted-foreground">
                   {rule.metric_type === "threshold"
                     ? `${rule.metric_column} (${rule.aggregation}) ${rule.condition} ${rule.threshold_value}`
                     : `anomaly across ${rule.anomaly_columns.join(", ")}`}{" "}
@@ -351,19 +351,19 @@ export default function DatasetAlertsPage() {
                   onClick={() => evaluateMutation.mutate(rule.id)}
                   data-testid="evaluate-alert-rule-button"
                   disabled={evaluateMutation.isPending}
-                  className="rounded-md border border-white/20 px-3 py-1 text-xs"
+                  className="btn-secondary btn-sm"
                 >
                   Evaluate now
                 </button>
                 <button
                   onClick={() => toggleActiveMutation.mutate({ ruleId: rule.id, isActive: !rule.is_active })}
-                  className="rounded-md border border-white/20 px-3 py-1 text-xs"
+                  className="btn-secondary btn-sm"
                 >
                   {rule.is_active ? "Pause" : "Resume"}
                 </button>
                 <button
                   onClick={() => deleteMutation.mutate(rule.id)}
-                  className="rounded-md border border-white/20 px-3 py-1 text-xs text-red-300"
+                  className="btn-danger btn-sm"
                 >
                   Delete
                 </button>
@@ -373,10 +373,10 @@ export default function DatasetAlertsPage() {
         </ul>
       </section>
 
-      <section>
-        <h2 className="mb-3 text-lg font-medium">Triggered events</h2>
+      <section className="card-pad">
+        <h2 className="mb-4 text-base font-semibold">Triggered events</h2>
         {datasetEvents.length === 0 && (
-          <p className="text-sm text-foreground/60" data-testid="alert-events-empty-state">
+          <p className="text-sm text-muted-foreground" data-testid="alert-events-empty-state">
             No alerts have triggered yet.
           </p>
         )}
@@ -385,11 +385,11 @@ export default function DatasetAlertsPage() {
             <li
               key={event.id}
               data-testid="alert-event-row"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/10 px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card shadow-card px-4 py-3 text-sm"
             >
               <div>
                 <div>{event.message}</div>
-                <div className="text-xs text-foreground/60">
+                <div className="text-xs text-muted-foreground">
                   {event.severity} · {event.status}
                 </div>
               </div>
@@ -398,13 +398,13 @@ export default function DatasetAlertsPage() {
                   <button
                     onClick={() => acknowledgeMutation.mutate({ eventId: event.id, status: "acknowledged" })}
                     data-testid="acknowledge-alert-event-button"
-                    className="rounded-md border border-white/20 px-3 py-1 text-xs"
+                    className="btn-secondary btn-sm"
                   >
                     Acknowledge
                   </button>
                   <button
                     onClick={() => acknowledgeMutation.mutate({ eventId: event.id, status: "resolved" })}
-                    className="rounded-md border border-white/20 px-3 py-1 text-xs"
+                    className="btn-secondary btn-sm"
                   >
                     Resolve
                   </button>

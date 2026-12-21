@@ -43,10 +43,10 @@ export function AnswerQuality({
   const failed = applicable.filter((c) => !c.passed);
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-white/10 p-3 text-xs" data-testid="answer-quality">
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card shadow-card p-3 text-xs" data-testid="answer-quality">
       {checks.length > 0 && (
         <div>
-          <div className="mb-1 font-medium text-foreground/70" data-testid="quality-summary">
+          <div className="mb-1 font-medium text-foreground/75" data-testid="quality-summary">
             {failed.length === 0
               ? `Automatic checks: all ${applicable.length} passed`
               : `Automatic checks: ${failed.length} of ${applicable.length} need a look`}
@@ -54,7 +54,7 @@ export function AnswerQuality({
           <ul className="flex flex-col gap-1">
             {checks.map((c) => (
               <li key={c.name} data-testid="quality-check" data-passed={String(c.passed)} className="flex gap-2">
-                <span aria-hidden className={c.passed === false ? "text-yellow-300" : "text-foreground/60"}>
+                <span aria-hidden className={c.passed === false ? "text-warning" : "text-muted-foreground"}>
                   {c.passed === null ? "–" : c.passed ? "✓" : "!"}
                 </span>
                 <span>
@@ -63,7 +63,7 @@ export function AnswerQuality({
                     {c.passed === false && " — needs a look"}
                     {c.passed === null && " — not applicable"}
                   </span>
-                  <span className="text-foreground/50"> · {c.detail}</span>
+                  <span className="text-muted-foreground"> · {c.detail}</span>
                 </span>
               </li>
             ))}
@@ -73,7 +73,7 @@ export function AnswerQuality({
 
       {interactionId && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-foreground/60">Was this answer helpful?</span>
+          <span className="text-muted-foreground">Was this answer helpful?</span>
           {([1, -1] as const).map((value) => (
             <button
               key={value}
@@ -87,14 +87,14 @@ export function AnswerQuality({
                 feedback.mutate({ rating: value });
               }}
               className={`rounded-md border px-2 py-1 ${
-                rating === value ? "border-white/60 bg-white/10" : "border-white/15 hover:bg-white/5"
+                rating === value ? "border-primary/50 bg-primary/10" : "border-border hover:bg-accent"
               }`}
             >
               {value === 1 ? "👍 Yes" : "👎 No"}
             </button>
           ))}
           {rating !== null && feedback.isSuccess && (
-            <span className="text-foreground/50" data-testid="feedback-thanks">
+            <span className="text-muted-foreground" data-testid="feedback-thanks">
               Thanks — recorded.
             </span>
           )}
@@ -113,7 +113,7 @@ export function AnswerQuality({
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
-              <button type="submit" className="rounded-md border border-white/15 px-2" disabled={!comment.trim()}>
+              <button type="submit" className="rounded-md border border-border px-2" disabled={!comment.trim()}>
                 Send
               </button>
             </form>

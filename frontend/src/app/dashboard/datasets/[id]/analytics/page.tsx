@@ -67,8 +67,8 @@ export default function DatasetAnalyticsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Analytics</h1>
-        <p className="text-sm text-foreground/60">Compute real KPIs from this dataset&apos;s actual values.</p>
+        <h1 className="mb-1 text-lg font-semibold">Analytics</h1>
+        <p className="text-sm text-muted-foreground">Compute real KPIs from this dataset&apos;s actual values.</p>
       </div>
 
       <form
@@ -76,10 +76,10 @@ export default function DatasetAnalyticsPage() {
           e.preventDefault();
           kpiMutation.mutate();
         }}
-        className="flex flex-wrap items-end gap-3"
+        className="card-pad flex flex-wrap items-end gap-3"
       >
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Metric column (numeric)</span>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="label">Metric column (numeric)</span>
           <select
             data-testid="metric-column-select"
             value={metricColumn}
@@ -95,8 +95,8 @@ export default function DatasetAnalyticsPage() {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Group by (optional)</span>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="label">Group by (optional)</span>
           <select
             data-testid="groupby-column-select"
             value={groupbyColumn}
@@ -111,8 +111,8 @@ export default function DatasetAnalyticsPage() {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Date column (optional)</span>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="label">Date column (optional)</span>
           <select
             data-testid="date-column-select"
             value={dateColumn}
@@ -131,7 +131,7 @@ export default function DatasetAnalyticsPage() {
           type="submit"
           data-testid="compute-kpi-button"
           disabled={!metricColumn || kpiMutation.isPending}
-          className="rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+          className="btn-primary"
         >
           {kpiMutation.isPending ? "Computing…" : "Compute"}
         </button>
@@ -153,14 +153,14 @@ export default function DatasetAnalyticsPage() {
 
       {kpiResult?.top_contributors_to_change && kpiResult.top_contributors_to_change.length > 0 && (
         <div>
-          <h2 className="mb-2 text-sm font-medium text-foreground/70">
+          <h2 className="mb-2 text-sm font-semibold">
             Biggest contributors to the change (correlation only — not a causal claim)
           </h2>
           <ul className="flex flex-col gap-1 text-sm" data-testid="contributors-list">
             {kpiResult.top_contributors_to_change.slice(0, 5).map((c) => (
-              <li key={c.group} className="flex justify-between rounded-md bg-white/5 px-3 py-2">
+              <li key={c.group} className="flex justify-between rounded-md bg-muted/60 px-3 py-2">
                 <span>{c.group}</span>
-                <span className={c.delta < 0 ? "text-red-300" : "text-emerald-300"}>
+                <span className={c.delta < 0 ? "text-danger" : "text-success"}>
                   {c.delta >= 0 ? "+" : ""}
                   {c.delta.toLocaleString()}
                 </span>
@@ -171,7 +171,7 @@ export default function DatasetAnalyticsPage() {
       )}
 
       {chartFigure && (
-        <div data-testid="analytics-chart" className="rounded-lg border border-white/10 p-4">
+        <div data-testid="analytics-chart" className="card-pad">
           <PlotlyChart figure={chartFigure} />
         </div>
       )}
@@ -181,11 +181,11 @@ export default function DatasetAnalyticsPage() {
 
 function StatCard({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
   return (
-    <div className="rounded-lg border border-white/10 p-4">
-      <div className="text-xs text-foreground/60">{label}</div>
+    <div className="card-pad">
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div
         className={`mt-1 text-xl font-semibold ${
-          tone === "down" ? "text-red-300" : tone === "up" ? "text-emerald-300" : ""
+          tone === "down" ? "text-danger" : tone === "up" ? "text-success" : ""
         }`}
       >
         {value}

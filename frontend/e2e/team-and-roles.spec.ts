@@ -2,7 +2,7 @@ import path from "path";
 
 import { Browser, expect, Page, test } from "@playwright/test";
 
-import { registerNewAccount, uniqueEmail } from "./helpers";
+import { DASHBOARD_TIMEOUT, registerNewAccount, uniqueEmail } from "./helpers";
 
 // Module 12 against the live Neon database: invitations, role enforcement
 // in the UI, role changes, audit log, password change, and multi-org
@@ -36,7 +36,7 @@ test.describe("team management and roles against the real database", () => {
   test.beforeAll(async ({ browser }) => {
     owner = await newPage(browser);
     await registerNewAccount(owner, ownerEmail);
-    await expect(owner).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(owner).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
   });
 
   test.afterAll(async () => {
@@ -67,7 +67,7 @@ test.describe("team management and roles against the real database", () => {
     await invitee.getByTestId("password").fill(PASSWORD);
     await invitee.getByTestId("submit").click();
 
-    await expect(invitee).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(invitee).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
     await expect(invitee.getByTestId("current-role")).toHaveText("viewer");
     await expect(invitee.getByTestId("org-name")).toHaveText("Acme E2E Corp");
   });
@@ -89,7 +89,7 @@ test.describe("team management and roles against the real database", () => {
     await invitee.reload();
     await expect(invitee.getByTestId("current-role")).toHaveText("analyst");
     await invitee.getByTestId("dataset-file-input").setInputFiles(path.join(__dirname, "fixtures", "sample-sales.csv"));
-    await expect(invitee.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 15_000 });
+    await expect(invitee.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 30_000 });
   });
 
   test("the audit log shows who did what", async () => {
@@ -122,12 +122,12 @@ test.describe("team management and roles against the real database", () => {
     const otherEmail = uniqueEmail("e2e-team-existing");
     const other = await newPage(browser);
     await registerNewAccount(other, otherEmail);
-    await expect(other).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(other).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
 
     const link = await createInviteLink(owner, otherEmail, "analyst");
     await other.goto(link);
     await other.getByTestId("accept-invite-button").click();
-    await expect(other).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(other).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
 
     const switcher = other.getByTestId("org-switcher");
     await expect(switcher.locator("option")).toHaveCount(2);

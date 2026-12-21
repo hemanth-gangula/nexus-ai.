@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { AuthShell, Field } from "@/components/auth-shell";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type { TokenResponse, UserOut } from "@/types/auth";
@@ -72,14 +73,22 @@ function RegisterForm() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <h1 className="mb-1 text-2xl font-semibold">Create your NEXUS AI account</h1>
-      <p className="mb-6 text-sm text-foreground/60" data-testid="register-subtitle">
-        {inviteToken
-          ? "You'll join the organization that invited you."
-          : "Sets up a new organization you own."}
-      </p>
-
+    <AuthShell
+      title={inviteToken ? "Accept your invitation" : "Create your account"}
+      subtitle={
+        <span data-testid="register-subtitle">
+          {inviteToken ? "You'll join the organization that invited you." : "Sets up a new organization you own."}
+        </span>
+      }
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link href="/login" className="link">
+            Sign in
+          </Link>
+        </>
+      }
+    >
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         {!inviteToken && (
           <Field label="Organization name" error={errors.organization_name?.message}>
@@ -92,60 +101,39 @@ function RegisterForm() {
           </Field>
         )}
         <Field label="Full name" error={errors.full_name?.message}>
-          <input {...register("full_name")} data-testid="full_name" className="input" placeholder="Ada Lovelace" />
+          <input
+            {...register("full_name")}
+            data-testid="full_name"
+            className="input"
+            placeholder="Ada Lovelace"
+            autoComplete="name"
+          />
         </Field>
-        <Field label="Email" error={errors.email?.message}>
+        <Field label="Work email" error={errors.email?.message}>
           <input
             {...register("email")}
             data-testid="email"
             type="email"
             className="input"
             placeholder="you@company.com"
+            autoComplete="email"
             readOnly={!!inviteToken && !!invitedEmail}
           />
         </Field>
-        <Field label="Password" error={errors.password?.message}>
-          <input {...register("password")} data-testid="password" type="password" className="input" />
+        <Field label="Password" error={errors.password?.message} hint="At least 8 characters.">
+          <input
+            {...register("password")}
+            data-testid="password"
+            type="password"
+            className="input"
+            autoComplete="new-password"
+          />
         </Field>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          data-testid="submit"
-          className="mt-2 rounded-md bg-white/90 px-4 py-2 font-medium text-background disabled:opacity-50"
-        >
+        <button type="submit" disabled={isSubmitting} data-testid="submit" className="btn-primary mt-2 h-10 w-full">
           {isSubmitting ? "Creating account…" : "Create account"}
         </button>
       </form>
-
-      <p className="mt-6 text-sm text-foreground/60">
-        Already have an account?{" "}
-        <Link href="/login" className="underline">
-          Sign in
-        </Link>
-      </p>
-    </main>
-  );
-}
-
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span>{label}</span>
-      {children}
-      {error && (
-        <span role="alert" className="text-xs text-red-400">
-          {error}
-        </span>
-      )}
-    </label>
+    </AuthShell>
   );
 }

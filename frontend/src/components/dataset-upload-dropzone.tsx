@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { UploadCloud } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
 
@@ -60,17 +61,29 @@ export function DatasetUploadDropzone({
     <div
       {...getRootProps()}
       data-testid="dataset-dropzone"
-      className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-10 text-center text-sm transition-colors ${
-        isDragActive ? "border-white/60 bg-white/5" : "border-white/20"
+      className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
+        isDragActive ? "border-primary/60 bg-primary/5" : "border-border bg-card hover:border-primary/40 hover:bg-primary/[0.03]"
       }`}
     >
       <input {...getInputProps()} data-testid="dataset-file-input" />
+      <span className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+        {isUploading ? (
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+        ) : (
+          <UploadCloud className="h-5 w-5" />
+        )}
+      </span>
       {isUploading ? (
-        <span>Uploading…</span>
+        <span className="text-sm font-medium">Uploading and profiling…</span>
       ) : isDragActive ? (
-        <span>Drop the file to upload</span>
+        <span className="text-sm font-medium">Drop the file to upload</span>
       ) : (
-        <span>Drag and drop a CSV or Excel file here, or click to browse</span>
+        <>
+          <span className="text-sm">
+            <span className="font-medium text-primary">Click to upload</span> or drag and drop
+          </span>
+          <span className="mt-1 text-xs text-muted-foreground">CSV, XLSX or XLS</span>
+        </>
       )}
     </div>
   );

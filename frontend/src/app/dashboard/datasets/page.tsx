@@ -5,6 +5,11 @@ import Link from "next/link";
 
 import { DatasetUploadDropzone } from "@/components/dataset-upload-dropzone";
 import { roleAtLeast, useActiveMembership } from "@/lib/roles";
+import { Database, FileSpreadsheet } from "lucide-react";
+
+import { DATASET_LINKS } from "@/components/dataset-tabs";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type { DatasetOut, ImportResultOut } from "@/types/dataset";
@@ -30,120 +35,97 @@ export default function DatasetsPage() {
   }
 
   if (!organizationId) {
-    return <p className="text-sm text-foreground/60">No active organization selected.</p>;
+    return <p className="text-sm text-muted-foreground">No active organization selected.</p>;
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="mb-1 text-2xl font-semibold">Datasets</h1>
-        <p className="text-sm text-foreground/60">Upload a CSV or Excel file to get started.</p>
-      </div>
+      <PageHeader
+        title="Datasets"
+        description="Upload CSV or Excel files, then profile, clean, analyze, forecast and query them."
+      />
 
       {roleAtLeast(membership?.role, "analyst") ? (
         <DatasetUploadDropzone organizationId={organizationId} onUploaded={handleUploaded} />
       ) : (
-        <p className="rounded-md border border-white/10 p-4 text-sm text-foreground/60" data-testid="upload-not-permitted">
+        <p className="card-pad text-sm text-muted-foreground" data-testid="upload-not-permitted">
           Your role (viewer) can browse and analyze datasets, but uploading needs the analyst role or higher.
         </p>
       )}
 
-      <div>
-        <h2 className="mb-2 text-sm font-medium text-foreground/70">Imported datasets</h2>
-        {datasetsQuery.isLoading && <p className="text-sm text-foreground/60">Loading…</p>}
+      <section>
+        <SectionTitle>
+          Imported datasets
+          {datasetsQuery.data && datasetsQuery.data.length > 0 && (
+            <span className="ml-2 font-normal text-muted-foreground">{datasetsQuery.data.length}</span>
+          )}
+        </SectionTitle>
+        {datasetsQuery.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
         {datasetsQuery.isError && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-danger">
             {extractErrorMessage(datasetsQuery.error)}
           </p>
         )}
         {datasetsQuery.data && datasetsQuery.data.length === 0 && (
-          <p className="text-sm text-foreground/60" data-testid="datasets-empty-state">
-            No datasets yet. Upload a file above.
-          </p>
+          <div data-testid="datasets-empty-state">
+            <EmptyState
+              icon={Database}
+              title="No datasets yet"
+              description="Upload a file above. It will be profiled automatically and ready to analyze."
+            />
+          </div>
         )}
-        <ul className="flex flex-col gap-2" data-testid="dataset-list">
+        <ul className="flex flex-col gap-3" data-testid="dataset-list">
           {datasetsQuery.data?.map((dataset) => (
             <li
               key={dataset.id}
               data-testid="dataset-row"
-              className="flex items-center justify-between rounded-md border border-white/10 px-4 py-3 text-sm"
+              className="card flex flex-col gap-3 p-4 text-sm lg:flex-row lg:items-center lg:justify-between"
             >
-              <div>
-                <div className="font-medium">{dataset.name}</div>
-                <div className="text-xs text-foreground/50">
-                  {dataset.row_count} rows · {dataset.column_count} columns
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <FileSpreadsheet className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-medium">{dataset.name}</span>
+                    <span
+                      className={
+                        dataset.status === "ready"
+                          ? "badge-success"
+                          : dataset.status === "failed"
+                            ? "badge-danger"
+                            : "badge-warning"
+                      }
+                    >
+                      {dataset.status}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    {dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · added{" "}
+                    {new Date(dataset.created_at).toLocaleDateString()}
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                {dataset.status === "ready" && (
-                  <>
+              {dataset.status === "ready" && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {DATASET_LINKS.map(({ path, label, testId, icon: Icon }) => (
                     <Link
-                      href={`/dashboard/datasets/${dataset.id}/profile`}
-                      data-testid="view-profile-link"
-                      className="text-xs underline text-foreground/70"
+                      key={path}
+                      href={`/dashboard/datasets/${dataset.id}/${path}`}
+                      data-testid={testId}
+                      className="btn-ghost btn-sm"
                     >
-                      View profile
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
                     </Link>
-                    <Link
-                      href={`/dashboard/datasets/${dataset.id}/etl`}
-                      data-testid="view-etl-link"
-                      className="text-xs underline text-foreground/70"
-                    >
-                      Clean / Transform
-                    </Link>
-                    <Link
-                      href={`/dashboard/datasets/${dataset.id}/analytics`}
-                      data-testid="view-analytics-link"
-                      className="text-xs underline text-foreground/70"
-                    >
-                      Analytics
-                    </Link>
-                    <Link
-                      href={`/dashboard/datasets/${dataset.id}/ml`}
-                      data-testid="view-ml-link"
-                      className="text-xs underline text-foreground/70"
-                    >
-                      ML
-                    </Link>
-                    <Link
-                      href={`/dashboard/datasets/${dataset.id}/ai`}
-                      data-testid="view-ai-link"
-                      className="text-xs underline text-foreground/70"
-                    >
-                      Ask AI
-                    </Link>
-                    <Link
-                      href={`/dashboard/datasets/${dataset.id}/reports`}
-                      data-testid="view-reports-link"
-                      className="text-xs underline text-foreground/70"
-                    >
-                      Reports
-                    </Link>
-                    <Link
-                      href={`/dashboard/datasets/${dataset.id}/alerts`}
-                      data-testid="view-alerts-link"
-                      className="text-xs underline text-foreground/70"
-                    >
-                      Alerts
-                    </Link>
-                  </>
-                )}
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs ${
-                    dataset.status === "ready"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : dataset.status === "failed"
-                        ? "bg-red-500/20 text-red-300"
-                        : "bg-yellow-500/20 text-yellow-300"
-                  }`}
-                >
-                  {dataset.status}
-                </span>
-              </div>
+                  ))}
+                </div>
+              )}
             </li>
           ))}
         </ul>
-      </div>
+      </section>
     </div>
   );
 }

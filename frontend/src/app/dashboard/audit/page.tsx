@@ -47,7 +47,7 @@ export default function AuditLogPage() {
   });
 
   if (!allowed) {
-    return <p className="text-sm text-foreground/60">The audit log is available to admins and owners.</p>;
+    return <p className="text-sm text-muted-foreground">The audit log is available to admins and owners.</p>;
   }
 
   const total = query.data?.total ?? 0;
@@ -57,7 +57,7 @@ export default function AuditLogPage() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="mb-1 text-2xl font-semibold">Audit log</h1>
-          <p className="text-sm text-foreground/60">Who did what in this organization, newest first.</p>
+          <p className="text-sm text-muted-foreground">Who did what in this organization, newest first.</p>
         </div>
         <select
           aria-label="Filter activity"
@@ -77,14 +77,14 @@ export default function AuditLogPage() {
         </select>
       </div>
 
-      {query.error && <p className="text-sm text-red-400">{extractErrorMessage(query.error)}</p>}
-      {query.data?.items.length === 0 && <p className="text-sm text-foreground/60">No activity recorded yet.</p>}
+      {query.error && <p className="text-sm text-danger">{extractErrorMessage(query.error)}</p>}
+      {query.data?.items.length === 0 && <p className="text-sm text-muted-foreground">No activity recorded yet.</p>}
 
       {!!query.data?.items.length && (
-        <div className="overflow-x-auto rounded-lg border border-white/10">
-          <table className="w-full text-sm" data-testid="audit-table">
+        <div className="card overflow-x-auto">
+          <table className="data-table" data-testid="audit-table">
             <thead>
-              <tr className="border-b border-white/10 text-left text-foreground/60">
+              <tr>
                 <th className="px-3 py-2">When</th>
                 <th className="px-3 py-2">Who</th>
                 <th className="px-3 py-2">Action</th>
@@ -94,16 +94,16 @@ export default function AuditLogPage() {
             </thead>
             <tbody>
               {query.data.items.map((e) => (
-                <tr key={e.id} data-testid="audit-row" className="border-b border-white/5 align-top">
-                  <td className="whitespace-nowrap px-3 py-2 text-foreground/70">
+                <tr key={e.id} data-testid="audit-row" className="border-b border-border/60 align-top">
+                  <td className="whitespace-nowrap px-3 py-2 text-foreground/75">
                     {new Date(e.created_at).toLocaleString()}
                   </td>
                   <td className="px-3 py-2">{e.actor_email ?? "—"}</td>
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs" data-testid="audit-action">
                     {e.action}
                   </td>
-                  <td className="px-3 py-2 text-xs text-foreground/70">{describe(e.details)}</td>
-                  <td className="px-3 py-2 text-xs text-foreground/50">{e.ip_address ?? "—"}</td>
+                  <td className="px-3 py-2 text-xs text-foreground/75">{describe(e.details)}</td>
+                  <td className="px-3 py-2 text-xs text-muted-foreground">{e.ip_address ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -114,17 +114,17 @@ export default function AuditLogPage() {
       {total > PAGE_SIZE && (
         <div className="flex items-center gap-3 text-sm">
           <button
-            className="rounded-md border border-white/20 px-3 py-1 disabled:opacity-40"
+            className="btn-secondary btn-sm"
             disabled={offset === 0}
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
           >
             Newer
           </button>
-          <span className="text-foreground/60">
+          <span className="text-muted-foreground">
             {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
           </span>
           <button
-            className="rounded-md border border-white/20 px-3 py-1 disabled:opacity-40"
+            className="btn-secondary btn-sm"
             disabled={offset + PAGE_SIZE >= total}
             onClick={() => setOffset(offset + PAGE_SIZE)}
           >

@@ -31,8 +31,8 @@ export default function DatasetMlPage() {
   return (
     <div className="flex flex-col gap-10">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Machine Learning</h1>
-        <p className="text-sm text-foreground/60">
+        <h1 className="mb-1 text-lg font-semibold">Machine Learning</h1>
+        <p className="text-sm text-muted-foreground">
           Forecasting, anomaly detection, and segmentation - computed from this dataset&apos;s real values.
         </p>
       </div>
@@ -92,8 +92,8 @@ function ForecastSection({
   };
 
   return (
-    <section>
-      <h2 className="mb-3 text-lg font-medium">Forecast</h2>
+    <section className="card-pad">
+      <h2 className="mb-4 text-base font-semibold">Forecast</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -107,7 +107,7 @@ function ForecastSection({
           type="submit"
           data-testid="run-forecast-button"
           disabled={!dateColumn || !metricColumn || mutation.isPending}
-          className="rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+          className="btn-primary"
         >
           {mutation.isPending ? "Forecasting…" : "Forecast"}
         </button>
@@ -115,12 +115,12 @@ function ForecastSection({
 
       {result && (
         <div data-testid="forecast-result" className="flex flex-col gap-3">
-          {result.warning && <p className="text-xs text-yellow-300">{result.warning}</p>}
-          <p className="text-xs text-foreground/60">
+          {result.warning && <p className="text-xs text-warning">{result.warning}</p>}
+          <p className="text-xs text-muted-foreground">
             Backtest MAE: {result.evaluation.backtest_mae} ({result.evaluation.method})
           </p>
           {figure && (
-            <div className="rounded-lg border border-white/10 p-4">
+            <div className="card-pad">
               <PlotlyChart figure={figure} />
             </div>
           )}
@@ -154,28 +154,28 @@ function AnomalySection({
   });
 
   return (
-    <section>
-      <h2 className="mb-3 text-lg font-medium">Anomaly Detection</h2>
+    <section className="card-pad">
+      <h2 className="mb-4 text-base font-semibold">Anomaly Detection</h2>
       <MultiColumnPicker testId="anomaly-columns" options={numericColumns} selected={selected} onChange={setSelected} />
       <button
         onClick={() => mutation.mutate()}
         data-testid="run-anomaly-button"
         disabled={selected.length === 0 || mutation.isPending}
-        className="mt-3 rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+        className="mt-3 btn-primary"
       >
         {mutation.isPending ? "Detecting…" : "Detect anomalies"}
       </button>
 
       {mutation.data && (
         <div data-testid="anomaly-result" className="mt-4">
-          <p className="mb-2 text-sm text-foreground/60">
+          <p className="mb-2 text-sm text-muted-foreground">
             {mutation.data.anomaly_count} anomalies found across {mutation.data.rows_evaluated} rows ({mutation.data.method})
           </p>
           <ul className="flex flex-col gap-1 text-sm">
             {mutation.data.anomalies.slice(0, 10).map((a) => (
-              <li key={a.row_index} className="flex justify-between rounded-md bg-white/5 px-3 py-2">
+              <li key={a.row_index} className="flex justify-between rounded-md bg-muted/60 px-3 py-2">
                 <span>Row {a.row_index}</span>
-                <span className="text-foreground/60">score {a.anomaly_score}</span>
+                <span className="text-muted-foreground">score {a.anomaly_score}</span>
               </li>
             ))}
           </ul>
@@ -210,8 +210,8 @@ function SegmentationSection({
   });
 
   return (
-    <section>
-      <h2 className="mb-3 text-lg font-medium">Segmentation</h2>
+    <section className="card-pad">
+      <h2 className="mb-4 text-base font-semibold">Segmentation</h2>
       <MultiColumnPicker testId="segmentation-columns" options={numericColumns} selected={selected} onChange={setSelected} />
       <label className="mt-3 flex items-center gap-2 text-sm">
         Clusters:
@@ -229,19 +229,19 @@ function SegmentationSection({
         onClick={() => mutation.mutate()}
         data-testid="run-segmentation-button"
         disabled={selected.length === 0 || mutation.isPending}
-        className="mt-3 rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+        className="mt-3 btn-primary"
       >
         {mutation.isPending ? "Segmenting…" : "Segment"}
       </button>
 
       {mutation.data && (
         <div data-testid="segmentation-result" className="mt-4">
-          <p className="mb-2 text-xs text-foreground/50">{mutation.data.silhouette_score_explanation}</p>
+          <p className="mb-2 text-xs text-muted-foreground">{mutation.data.silhouette_score_explanation}</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {mutation.data.cluster_profiles.map((c) => (
-              <div key={c.cluster_id} className="rounded-md bg-white/5 p-3 text-sm">
+              <div key={c.cluster_id} className="rounded-md bg-muted/60 p-3 text-sm">
                 <div className="font-medium">Cluster {c.cluster_id}</div>
-                <div className="text-xs text-foreground/60">{c.size} rows</div>
+                <div className="text-xs text-muted-foreground">{c.size} rows</div>
               </div>
             ))}
           </div>
@@ -265,8 +265,8 @@ function ColumnSelect({
   options: string[];
 }) {
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span>{label}</span>
+    <label className="flex flex-col gap-1.5 text-sm">
+      <span className="label">{label}</span>
       <select data-testid={testId} value={value} onChange={(e) => onChange(e.target.value)} className="input">
         <option value="">Select…</option>
         {options.map((c) => (
@@ -301,7 +301,7 @@ function MultiColumnPicker({
           type="button"
           onClick={() => toggle(col)}
           className={`rounded-full border px-3 py-1 text-xs ${
-            selected.includes(col) ? "border-white/60 bg-white/10" : "border-white/15 text-foreground/60"
+            selected.includes(col) ? "border-primary/50 bg-primary/10" : "border-border text-muted-foreground"
           }`}
         >
           {col}

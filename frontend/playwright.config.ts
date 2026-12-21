@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  // Compiles every route once before the tests (see e2e/global-setup.ts).
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   retries: 0,
   workers: 1,
@@ -22,6 +24,9 @@ export default defineConfig({
   // failure - a KPI computation was still mid-flight ("Computing…",
   // disabled) when the 5s default elapsed, not actually broken.
   expect: { timeout: 10_000 },
+  // Per-test budget: most tests register an account and then wait on several
+  // round trips to remote Neon (see DASHBOARD_TIMEOUT in e2e/helpers.ts).
+  timeout: 60_000,
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
@@ -31,8 +36,9 @@ export default defineConfig({
       reuseExistingServer: true,
       // The RAG module imports sentence-transformers/torch at startup,
       // which is considerably slower to import (cold) than the rest of
-      // the app - 30s was enough before Module 8, not after.
-      timeout: 120_000,
+      // the app - 30s was enough before Module 8, not after. On 2026-12-21
+      // one cold start took 83s and another passed 120s, hence 240s.
+      timeout: 240_000,
     },
     {
       command: "npm run dev",

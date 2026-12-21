@@ -14,3 +14,10 @@ export async function registerNewAccount(page: Page, email: string) {
   await page.getByTestId("password").fill("correct-horse-battery-staple");
   await page.getByTestId("submit").click();
 }
+
+// Registering makes several round trips to the remote Neon database (~0.5s
+// each from this machine, with occasional multi-second spikes), so it
+// normally takes 2-3s. It used to take 13-14s because org-slug generation
+// probed one slug per query (BUG_FIX_LOG #18, fixed); 30s is headroom for
+// network spikes, not for that bug.
+export const DASHBOARD_TIMEOUT = 30_000;

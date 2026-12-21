@@ -103,20 +103,20 @@ export default function DatasetEtlPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Clean &amp; Transform</h1>
-        <p className="text-sm text-foreground/60">
+        <h1 className="mb-1 text-lg font-semibold">Clean &amp; Transform</h1>
+        <p className="text-sm text-muted-foreground">
           Preview is non-destructive. Applying creates a brand-new versioned dataset — the original is never modified.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2" data-testid="step-type-picker">
+      <div className="card-pad flex flex-wrap gap-2" data-testid="step-type-picker">
         {STEP_TYPES.map((type) => (
           <button
             key={type}
             type="button"
             onClick={() => addStep(type)}
             data-testid={`add-step-${type}`}
-            className="rounded-full border border-white/20 px-3 py-1 text-xs"
+            className="btn-secondary btn-sm rounded-full"
           >
             + {type}
           </button>
@@ -125,7 +125,7 @@ export default function DatasetEtlPage() {
 
       <ul className="flex flex-col gap-2" data-testid="step-list">
         {steps.map((step, index) => (
-          <li key={index} className="flex flex-wrap items-center gap-2 rounded-md border border-white/10 p-3 text-sm">
+          <li key={index} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card shadow-card p-3 text-sm">
             <span className="font-medium">{step.type}</span>
             {(step.type === "standardize_text" ||
               step.type === "convert_type" ||
@@ -149,7 +149,7 @@ export default function DatasetEtlPage() {
               type="button"
               onClick={() => removeStep(index)}
               data-testid={`remove-step-${index}`}
-              className="ml-auto text-xs text-red-300 underline"
+              className="ml-auto text-xs text-danger underline"
             >
               Remove
             </button>
@@ -162,7 +162,7 @@ export default function DatasetEtlPage() {
           onClick={() => previewMutation.mutate()}
           data-testid="preview-button"
           disabled={steps.length === 0 || previewMutation.isPending}
-          className="rounded-md border border-white/20 px-4 py-2 text-sm disabled:opacity-50"
+          className="btn-secondary"
         >
           {previewMutation.isPending ? "Previewing…" : "Preview"}
         </button>
@@ -170,18 +170,18 @@ export default function DatasetEtlPage() {
           onClick={() => applyMutation.mutate()}
           data-testid="apply-button"
           disabled={steps.length === 0 || applyMutation.isPending}
-          className="rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+          className="btn-primary"
         >
           {applyMutation.isPending ? "Applying…" : "Apply (creates a new dataset)"}
         </button>
       </div>
 
       {preview && (
-        <div data-testid="preview-result" className="rounded-lg border border-white/10 p-4 text-sm">
-          <p className="mb-2 text-foreground/60">
+        <div data-testid="preview-result" className="card-pad text-sm">
+          <p className="mb-2 text-muted-foreground">
             {preview.row_count_before} → {preview.row_count_after} rows
           </p>
-          <ul className="mb-3 list-inside list-disc text-xs text-foreground/60">
+          <ul className="mb-3 list-inside list-disc text-xs text-muted-foreground">
             {preview.step_summaries.map((s, i) => (
               <li key={i}>{s}</li>
             ))}
@@ -191,8 +191,8 @@ export default function DatasetEtlPage() {
 
       {historyQuery.data && historyQuery.data.length > 0 && (
         <div>
-          <h2 className="mb-2 text-sm font-medium text-foreground/70">Transformation history</h2>
-          <ul className="flex flex-col gap-1 text-xs text-foreground/60" data-testid="etl-history-list">
+          <h2 className="mb-2 text-sm font-semibold">Transformation history</h2>
+          <ul className="flex flex-col gap-1 text-xs text-muted-foreground" data-testid="etl-history-list">
             {historyQuery.data.map((h) => (
               <li key={h.id}>
                 {h.row_count_before} → {h.row_count_after} rows: {h.step_summaries.join("; ")}

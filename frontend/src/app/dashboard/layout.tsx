@@ -1,25 +1,72 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  Activity,
+  Bot,
+  ChevronsUpDown,
+  Database,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ScrollText,
+  Settings,
+  Users,
+  Workflow,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
+import { Logo } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useAuthStore } from "@/lib/auth-store";
 import { refreshCurrentUser, roleAtLeast, useActiveMembership } from "@/lib/roles";
 import type { OrgRole } from "@/types/organizations";
 
-const NAV_ITEMS: { href: string; label: string; minRole?: OrgRole }[] = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/dashboard/datasets", label: "Datasets" },
-  { href: "/dashboard/documents", label: "Documents" },
-  { href: "/dashboard/agents", label: "AI Agents" },
-  { href: "/dashboard/automation", label: "Automation" },
-  { href: "/dashboard/team", label: "Team" },
-  { href: "/dashboard/audit", label: "Audit log", minRole: "admin" },
-  { href: "/dashboard/ai-observability", label: "AI observability", minRole: "admin" },
-  { href: "/dashboard/account", label: "Account" },
+type NavItem = { href: string; label: string; icon: LucideIcon; minRole?: OrgRole };
+
+const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
+  {
+    title: "Workspace",
+    items: [
+      { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+      { href: "/dashboard/datasets", label: "Datasets", icon: Database },
+      { href: "/dashboard/documents", label: "Documents", icon: FileText },
+    ],
+  },
+  {
+    title: "AI & automation",
+    items: [
+      { href: "/dashboard/agents", label: "AI Agents", icon: Bot },
+      { href: "/dashboard/automation", label: "Automation", icon: Workflow },
+      { href: "/dashboard/ai-observability", label: "AI observability", icon: Activity, minRole: "admin" },
+    ],
+  },
+  {
+    title: "Organization",
+    items: [
+      { href: "/dashboard/team", label: "Team", icon: Users },
+      { href: "/dashboard/audit", label: "Audit log", icon: ScrollText, minRole: "admin" },
+      { href: "/dashboard/account", label: "Account", icon: Settings },
+    ],
+  },
 ];
+
+const ALL_ITEMS = NAV_SECTIONS.flatMap((s) => s.items);
+
+function isActive(pathname: string, href: string) {
+  return href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function initials(name: string | null | undefined, email: string | undefined) {
+  const source = (name || email || "?").trim();
+  const parts = source.split(/[\s@._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "?") + (name ? parts[1]?.[0] ?? "" : "")).toUpperCase();
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -32,6 +79,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const setActiveOrganization = useAuthStore((s) => s.setActiveOrganization);
   const logout = useAuthStore((s) => s.logout);
   const membership = useActiveMembership();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     if (hasHydrated && !accessToken) {
@@ -47,8 +95,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [hasHydrated, accessToken]);
 
+  useEffect(() => setMobileOpen(false), [pathname]);
+
   if (!hasHydrated) {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-foreground/60">Loading…</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center gap-3 text-sm text-muted-foreground">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+        Loading…
+      </div>
+    );
   }
 
   if (!accessToken) {
@@ -56,73 +111,155 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   const memberships = user?.memberships ?? [];
+  const current = ALL_ITEMS.filter((i) => isActive(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0];
 
-  return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-60 flex-col border-r border-white/10 p-4">
-        <div className="mb-4 px-2 text-lg font-semibold">NEXUS AI</div>
+  const sidebar = (
+    <div className="flex h-full flex-col">
+      <div className="flex h-16 items-center justify-between px-5">
+        <Link href="/dashboard">
+          <Logo subtitle />
+        </Link>
+        <button className="btn-ghost h-8 w-8 px-0 lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Close menu">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-        <div className="mb-6 px-2">
+      <div className="px-3 pb-3">
+        <div className="rounded-lg border border-border bg-background/60 p-2.5">
+          <div className="mb-1 flex items-center justify-between px-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            Organization
+            {membership && (
+              <span className="badge-primary px-1.5 py-0 text-[10px] normal-case tracking-normal" data-testid="current-role">
+                {membership.role}
+              </span>
+            )}
+          </div>
           {memberships.length > 1 ? (
-            <select
-              aria-label="Organization"
-              data-testid="org-switcher"
-              className="input w-full"
-              value={activeOrganizationId ?? ""}
-              onChange={(e) => {
-                setActiveOrganization(e.target.value);
-                // Everything cached belongs to the previous organization.
-                queryClient.clear();
-              }}
-            >
-              {memberships.map((m) => (
-                <option key={m.organization_id} value={m.organization_id}>
-                  {m.organization_name}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                aria-label="Organization"
+                data-testid="org-switcher"
+                className="input h-8 w-full appearance-none pr-8 text-sm font-medium"
+                value={activeOrganizationId ?? ""}
+                onChange={(e) => {
+                  setActiveOrganization(e.target.value);
+                  // Everything cached belongs to the previous organization.
+                  queryClient.clear();
+                }}
+              >
+                {memberships.map((m) => (
+                  <option key={m.organization_id} value={m.organization_id}>
+                    {m.organization_name}
+                  </option>
+                ))}
+              </select>
+              <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-2 h-4 w-4 text-muted-foreground" />
+            </div>
           ) : (
-            <div className="truncate text-sm" data-testid="org-name">
+            <div className="truncate px-0.5 text-sm font-medium" data-testid="org-name">
               {membership?.organization_name}
             </div>
           )}
-          {membership && (
-            <div className="mt-1 text-xs text-foreground/50">
-              Your role: <span data-testid="current-role" className="text-foreground/80">{membership.role}</span>
-            </div>
-          )}
         </div>
+      </div>
 
-        <nav className="flex flex-1 flex-col gap-1">
-          {NAV_ITEMS.filter((item) => !item.minRole || roleAtLeast(membership?.role, item.minRole)).map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              data-testid={`nav-${item.href.split("/").pop()}`}
-              className={`rounded-md px-3 py-2 text-sm ${
-                pathname === item.href ? "bg-white/10" : "text-foreground/70 hover:bg-white/5"
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="border-t border-white/10 pt-4 text-xs text-foreground/60">
-          <div data-testid="current-user-email">{user?.email}</div>
-          <button onClick={logout} data-testid="logout" className="mt-2 underline">
-            Sign out
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
+        {NAV_SECTIONS.map((section) => {
+          const items = section.items.filter((item) => !item.minRole || roleAtLeast(membership?.role, item.minRole));
+          if (items.length === 0) return null;
+          return (
+            <div key={section.title}>
+              <div className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+                {section.title}
+              </div>
+              <div className="space-y-0.5">
+                {items.map((item) => {
+                  const active = current?.href === item.href;
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      data-testid={`nav-${item.href.split("/").pop()}`}
+                      aria-current={active ? "page" : undefined}
+                      className={`group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
+                        active
+                          ? "bg-primary/10 font-medium text-primary"
+                          : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                      }`}
+                    >
+                      <Icon className={`h-4 w-4 ${active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`} />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </nav>
+
+      <div className="border-t border-border p-3">
+        <div className="flex items-center gap-3 rounded-md px-2 py-2">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+            {initials(user?.full_name, user?.email)}
+          </span>
+          <div className="min-w-0 flex-1">
+            {user?.full_name && <div className="truncate text-sm font-medium">{user.full_name}</div>}
+            <div className="truncate text-xs text-muted-foreground" data-testid="current-user-email">
+              {user?.email}
+            </div>
+          </div>
+          <button onClick={logout} data-testid="logout" className="btn-ghost h-8 w-8 px-0" title="Sign out" aria-label="Sign out">
+            <LogOut className="h-4 w-4" />
           </button>
         </div>
-      </aside>
-      <main className="flex-1 p-8">
-        {user && memberships.length === 0 ? (
-          <div className="max-w-lg text-sm text-foreground/70" data-testid="no-organization">
-            You are not a member of any organization anymore. Ask an admin for a new invitation link.
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border bg-sidebar lg:block">{sidebar}</aside>
+
+      {/* Mobile drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-foreground/30 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 border-r border-border bg-sidebar shadow-pop">{sidebar}</aside>
+        </div>
+      )}
+
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur sm:px-8">
+          <button className="btn-ghost h-9 w-9 px-0 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="hidden truncate text-muted-foreground sm:inline">{membership?.organization_name}</span>
+            {current && (
+              <>
+                <span className="hidden text-muted-foreground/50 sm:inline">/</span>
+                <span className="truncate font-medium">{current.label}</span>
+              </>
+            )}
           </div>
-        ) : (
-          children
-        )}
-      </main>
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8">
+          {user && memberships.length === 0 ? (
+            <div className="card-pad max-w-lg text-sm text-muted-foreground" data-testid="no-organization">
+              You are not a member of any organization anymore. Ask an admin for a new invitation link.
+            </div>
+          ) : (
+            children
+          )}
+        </main>
+      </div>
     </div>
   );
 }

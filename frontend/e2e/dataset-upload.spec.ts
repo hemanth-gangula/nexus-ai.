@@ -2,7 +2,7 @@ import path from "path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { registerNewAccount, uniqueEmail } from "./helpers";
+import { DASHBOARD_TIMEOUT, registerNewAccount, uniqueEmail } from "./helpers";
 
 // As of 2026-12-18, backend/.env holds a real Neon DATABASE_URL, so these
 // flows run against a live database instead of being BLOCKED. As of
@@ -26,7 +26,7 @@ test.describe("dataset-driven workflows against the real database", () => {
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
     await registerNewAccount(page, uniqueEmail("e2e-dataset-flow"));
-    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
     await page.goto("/dashboard/datasets");
   });
 
@@ -37,7 +37,7 @@ test.describe("dataset-driven workflows against the real database", () => {
   test("uploading a real CSV through the dropzone creates and lists a dataset", async () => {
     const fileInput = page.getByTestId("dataset-file-input");
     await fileInput.setInputFiles(path.join(__dirname, "fixtures", "sample-sales.csv"));
-    await expect(page.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("dataset-row")).toHaveCount(1);
   });
 
@@ -63,7 +63,9 @@ test.describe("dataset-driven workflows against the real database", () => {
     await page.getByTestId("groupby-column-select").selectOption("region");
     await page.getByTestId("compute-kpi-button").click();
     await expect(page.getByTestId("kpi-result")).toBeVisible();
-    await expect(page.getByTestId("analytics-chart")).toBeVisible();
+    // The chart is a second round trip after the KPI one, so it gets the same
+    // headroom as uploads. (It used to hang here for real: BUG_FIX_LOG #20.)
+    await expect(page.getByTestId("analytics-chart")).toBeVisible({ timeout: 30_000 });
     await page.goBack();
   });
 
@@ -126,12 +128,12 @@ test.describe("dataset-driven workflows against the real database", () => {
 test.describe("document and agent workflows against the real database", () => {
   test("uploading a document and searching returns a grounded excerpt with a citation", async ({ page }) => {
     await registerNewAccount(page, uniqueEmail("e2e-rag-flow"));
-    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
 
     await page.goto("/dashboard/documents");
     const fileInput = page.getByTestId("document-file-input");
     await fileInput.setInputFiles(path.join(__dirname, "fixtures", "sample-report.txt"));
-    await expect(page.getByTestId("document-row")).toHaveCount(1, { timeout: 15_000 });
+    await expect(page.getByTestId("document-row")).toHaveCount(1, { timeout: 30_000 });
 
     await page.getByTestId("document-search-input").fill("How much revenue did the company make?");
     await page.getByTestId("document-search-button").click();
@@ -141,11 +143,11 @@ test.describe("document and agent workflows against the real database", () => {
   test("asking the multi-agent team about a dataset runs agents and returns a synthesized answer (live Groq)", async ({ page }) => {
     test.setTimeout(150_000);
     await registerNewAccount(page, uniqueEmail("e2e-agent-flow"));
-    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
 
     await page.goto("/dashboard/datasets");
     await page.getByTestId("dataset-file-input").setInputFiles(path.join(__dirname, "fixtures", "sample-sales.csv"));
-    await expect(page.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 30_000 });
 
     await page.goto("/dashboard/agents");
     const select = page.getByTestId("agent-dataset-select");
@@ -164,7 +166,7 @@ test.describe("document and agent workflows against the real database", () => {
 
   test("requesting a workflow trigger without approval is recorded as pending", async ({ page }) => {
     await registerNewAccount(page, uniqueEmail("e2e-automation-flow"));
-    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
 
     await page.goto("/dashboard/automation");
     await page.getByTestId("trigger-workflow-button").click();

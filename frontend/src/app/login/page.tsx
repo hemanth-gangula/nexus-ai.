@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { AuthShell, Field } from "@/components/auth-shell";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type { TokenResponse, UserOut } from "@/types/auth";
@@ -49,46 +50,42 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <h1 className="mb-1 text-2xl font-semibold">Sign in to NEXUS AI</h1>
-      <p className="mb-6 text-sm text-foreground/60">Enter your credentials to continue.</p>
-
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in to your NEXUS AI workspace."
+      footer={
+        <>
+          No account yet?{" "}
+          <Link href="/register" className="link">
+            Create one
+          </Link>
+        </>
+      }
+    >
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Email</span>
-          <input {...register("email")} data-testid="email" type="email" className="input" />
-          {errors.email && (
-            <span role="alert" className="text-xs text-red-400">
-              {errors.email.message}
-            </span>
-          )}
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Password</span>
-          <input {...register("password")} data-testid="password" type="password" className="input" />
-          {errors.password && (
-            <span role="alert" className="text-xs text-red-400">
-              {errors.password.message}
-            </span>
-          )}
-        </label>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          data-testid="submit"
-          className="mt-2 rounded-md bg-white/90 px-4 py-2 font-medium text-background disabled:opacity-50"
-        >
+        <Field label="Email" error={errors.email?.message}>
+          <input
+            {...register("email")}
+            data-testid="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@company.com"
+            className="input"
+          />
+        </Field>
+        <Field label="Password" error={errors.password?.message}>
+          <input
+            {...register("password")}
+            data-testid="password"
+            type="password"
+            autoComplete="current-password"
+            className="input"
+          />
+        </Field>
+        <button type="submit" disabled={isSubmitting} data-testid="submit" className="btn-primary mt-2 h-10 w-full">
           {isSubmitting ? "Signing in…" : "Sign in"}
         </button>
       </form>
-
-      <p className="mt-6 text-sm text-foreground/60">
-        No account yet?{" "}
-        <Link href="/register" className="underline">
-          Create one
-        </Link>
-      </p>
-    </main>
+    </AuthShell>
   );
 }

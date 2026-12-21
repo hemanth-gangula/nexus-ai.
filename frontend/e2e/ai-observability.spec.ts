@@ -2,7 +2,7 @@ import path from "path";
 
 import { Browser, expect, Page, test } from "@playwright/test";
 
-import { registerNewAccount, uniqueEmail } from "./helpers";
+import { DASHBOARD_TIMEOUT, registerNewAccount, uniqueEmail } from "./helpers";
 
 // Module 13 against the live backend + Neon + Groq. Uses exactly one real AI
 // question (2 model calls) to keep the shared Groq quota intact; the
@@ -15,7 +15,7 @@ test.describe("AI observability", () => {
   test.beforeAll(async ({ browser }: { browser: Browser }) => {
     owner = await (await browser.newContext()).newPage();
     await registerNewAccount(owner, uniqueEmail("e2e-obs-owner"));
-    await expect(owner).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+    await expect(owner).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
   });
 
   test.afterAll(async () => {
@@ -24,6 +24,9 @@ test.describe("AI observability", () => {
 
   test("an admin sees an empty dashboard with the model chain", async () => {
     await owner.getByTestId("nav-ai-observability").click();
+    // On a cold dev server the first visit compiles this route, which kept the
+    // page on Overview past 20s once (2026-12-21); wait for the route first.
+    await expect(owner).toHaveURL(/\/dashboard\/ai-observability$/, { timeout: DASHBOARD_TIMEOUT });
     await expect(owner.getByTestId("tile-questions-value")).toHaveText("0", { timeout: 20_000 });
     await expect(owner.getByTestId("model-status")).toContainText("openai/gpt-oss-120b");
     await expect(owner.getByTestId("model-status")).toContainText("fallback");

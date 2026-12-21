@@ -47,25 +47,25 @@ export default function AccountPage() {
     <div className="flex max-w-md flex-col gap-8">
       <div>
         <h1 className="mb-1 text-2xl font-semibold">Account</h1>
-        <p className="text-sm text-foreground/60">
+        <p className="text-sm text-muted-foreground">
           {user?.full_name} · {user?.email}
         </p>
       </div>
 
       <section>
-        <h2 className="mb-3 text-sm font-medium text-foreground/70">Organizations</h2>
+        <h2 className="mb-3 text-sm font-semibold">Organizations</h2>
         <ul className="flex flex-col gap-1 text-sm">
           {user?.memberships.map((m) => (
-            <li key={m.organization_id} className="flex justify-between rounded-md bg-white/5 px-3 py-2">
+            <li key={m.organization_id} className="flex justify-between rounded-md bg-muted/60 px-3 py-2">
               <span>{m.organization_name}</span>
-              <span className="text-foreground/60">{m.role}</span>
+              <span className="text-muted-foreground">{m.role}</span>
             </li>
           ))}
         </ul>
       </section>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-        <h2 className="text-sm font-medium text-foreground/70">Change password</h2>
+      <form onSubmit={handleSubmit(onSubmit)} className="card-pad flex flex-col gap-4" noValidate>
+        <h2 className="text-sm font-semibold">Change password</h2>
         {(
           [
             ["current_password", "Current password"],
@@ -77,7 +77,7 @@ export default function AccountPage() {
             <span>{label}</span>
             <input {...register(name)} type="password" data-testid={name} className="input" />
             {errors[name] && (
-              <span role="alert" className="text-xs text-red-400">
+              <span role="alert" className="text-xs text-danger">
                 {errors[name]?.message}
               </span>
             )}
@@ -87,7 +87,7 @@ export default function AccountPage() {
           type="submit"
           disabled={isSubmitting}
           data-testid="change-password-button"
-          className="rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+          className="btn-primary"
         >
           {isSubmitting ? "Saving…" : "Change password"}
         </button>

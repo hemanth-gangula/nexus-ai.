@@ -44,7 +44,7 @@ export default function AgentsPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="mb-1 text-2xl font-semibold">Multi-Agent Activity</h1>
-        <p className="text-sm text-foreground/60">
+        <p className="text-sm text-muted-foreground">
           A supervisor routes your question to specialist agents (data engineer, SQL analyst, business analyst,
           forecasting, document research) and synthesizes a final answer with facts, predictions, assumptions, and
           recommendations clearly separated.
@@ -56,10 +56,10 @@ export default function AgentsPage() {
           e.preventDefault();
           mutation.mutate();
         }}
-        className="flex flex-col gap-3"
+        className="card-pad flex flex-col gap-3"
       >
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Dataset (optional)</span>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="label">Dataset (optional)</span>
           <select
             className="input"
             data-testid="agent-dataset-select"
@@ -88,7 +88,7 @@ export default function AgentsPage() {
             type="submit"
             data-testid="agent-ask-button"
             disabled={!question || mutation.isPending}
-            className="rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+            className="btn-primary"
           >
             {mutation.isPending ? "Working…" : "Ask the team"}
           </button>
@@ -96,7 +96,7 @@ export default function AgentsPage() {
       </form>
 
       {result?.blocked && (
-        <div data-testid="agent-blocked-notice" className="rounded-md border border-yellow-500/30 bg-yellow-500/10 p-4 text-sm">
+        <div data-testid="agent-blocked-notice" className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-foreground">
           The agent system is not configured on this deployment yet (no Groq API key set).
         </div>
       )}
@@ -104,32 +104,32 @@ export default function AgentsPage() {
       {result && !result.blocked && (
         <div className="flex flex-col gap-4">
           <div>
-            <h2 className="mb-2 text-sm font-medium text-foreground/70">Execution trace</h2>
+            <h2 className="mb-2 text-sm font-semibold">Execution trace</h2>
             <ul className="flex flex-col gap-1 text-xs" data-testid="agent-execution-log">
               {result.execution_log.map((entry, i) => (
-                <li key={i} className="flex justify-between rounded-md bg-white/5 px-3 py-2">
+                <li key={i} className="flex justify-between rounded-md bg-muted/60 px-3 py-2">
                   <span>
                     <span
                       className={
                         entry.status === "ok"
-                          ? "text-emerald-300"
+                          ? "text-success"
                           : entry.status === "error"
-                            ? "text-red-300"
-                            : "text-yellow-300"
+                            ? "text-danger"
+                            : "text-warning"
                       }
                     >
                       {entry.status}
                     </span>{" "}
                     {entry.agent} — {entry.detail}
                   </span>
-                  <span className="text-foreground/50">{entry.duration_ms}ms</span>
+                  <span className="text-muted-foreground">{entry.duration_ms}ms</span>
                 </li>
               ))}
             </ul>
           </div>
 
           {result.final_answer && (
-            <div data-testid="agent-final-answer" className="whitespace-pre-wrap rounded-md border border-white/10 p-4 text-sm">
+            <div data-testid="agent-final-answer" className="whitespace-pre-wrap rounded-lg border border-border bg-card shadow-card p-4 text-sm">
               {result.final_answer}
             </div>
           )}

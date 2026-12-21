@@ -89,16 +89,16 @@ export default function DatasetReportsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Reports</h1>
-        <p className="text-sm text-foreground/60">
+        <h1 className="mb-1 text-lg font-semibold">Reports</h1>
+        <p className="text-sm text-muted-foreground">
           Every report separates facts, predictions, assumptions, and recommendations — nothing is presented as
           certain unless it&apos;s directly observed in the data.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Format</span>
+      <div className="card-pad flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="label">Format</span>
           <select className="input" data-testid="report-format-select" value={format} onChange={(e) => setFormat(e.target.value as ReportOut["format"])}>
             {FORMATS.map((f) => (
               <option key={f} value={f}>
@@ -107,8 +107,8 @@ export default function DatasetReportsPage() {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Metric column</span>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="label">Metric column</span>
           <select className="input" value={metricColumn} onChange={(e) => setMetricColumn(e.target.value)}>
             <option value="">None</option>
             {columnNames.map((c) => (
@@ -118,8 +118,8 @@ export default function DatasetReportsPage() {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Group by</span>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="label">Group by</span>
           <select className="input" value={groupbyColumn} onChange={(e) => setGroupbyColumn(e.target.value)}>
             <option value="">None</option>
             {columnNames.map((c) => (
@@ -129,8 +129,8 @@ export default function DatasetReportsPage() {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Date column</span>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="label">Date column</span>
           <select className="input" value={dateColumn} onChange={(e) => setDateColumn(e.target.value)}>
             <option value="">None</option>
             {columnNames.map((c) => (
@@ -148,16 +148,16 @@ export default function DatasetReportsPage() {
           onClick={() => generateMutation.mutate()}
           data-testid="generate-report-button"
           disabled={generateMutation.isPending}
-          className="rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+          className="btn-primary"
         >
           {generateMutation.isPending ? "Generating…" : "Generate report"}
         </button>
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-medium text-foreground/70">Generated reports</h2>
+        <h2 className="mb-2 text-sm font-semibold">Generated reports</h2>
         {reportsQuery.data?.length === 0 && (
-          <p className="text-sm text-foreground/60" data-testid="reports-empty-state">
+          <p className="text-sm text-muted-foreground" data-testid="reports-empty-state">
             No reports yet for this dataset.
           </p>
         )}
@@ -166,10 +166,10 @@ export default function DatasetReportsPage() {
             <li
               key={report.id}
               data-testid="report-row"
-              className="flex items-center justify-between rounded-md border border-white/10 px-4 py-3 text-sm"
+              className="flex items-center justify-between rounded-lg border border-border bg-card shadow-card px-4 py-3 text-sm"
             >
-              <span className="uppercase text-foreground/70">{report.format}</span>
-              <button onClick={() => downloadReport(report)} data-testid="download-report-button" className="underline">
+              <span className="uppercase text-foreground/75">{report.format}</span>
+              <button onClick={() => downloadReport(report)} data-testid="download-report-button" className="link">
                 Download
               </button>
             </li>

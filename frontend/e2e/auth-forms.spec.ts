@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { registerNewAccount, uniqueEmail } from "./helpers";
+import { DASHBOARD_TIMEOUT, registerNewAccount, uniqueEmail } from "./helpers";
 
 test("register form shows client-side validation errors on empty submit", async ({ page }) => {
   await page.goto("/register");
@@ -28,7 +28,7 @@ test("full register -> dashboard -> logout -> login round trip against the real 
 
   await registerNewAccount(page, email);
 
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
   await expect(page.getByTestId("dashboard-heading")).toContainText("E2E Tester");
   await expect(page.getByTestId("current-user-email")).toHaveText(email);
 
@@ -47,7 +47,7 @@ test("registering with an already-used email shows a clear error, not a crash", 
   const email = uniqueEmail("e2e-duplicate");
 
   await registerNewAccount(page, email);
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
   await page.getByTestId("logout").click();
 
   await registerNewAccount(page, email);
