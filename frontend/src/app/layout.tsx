@@ -11,8 +11,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="bg-background text-foreground antialiased">
+    // suppressHydrationWarning: browser extensions (e.g. one adding
+    // data-nextraise-extension) inject attributes on <html>/<body> before
+    // React hydrates. This only ignores attribute mismatches on these two
+    // tags, one level deep - real mismatches in the app still surface.
+    <html lang="en" suppressHydrationWarning>
+      <body className="bg-background text-foreground antialiased" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>
