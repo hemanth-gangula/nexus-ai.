@@ -28,6 +28,12 @@ async def lifespan(app: FastAPI):
 
     get_embedding_model()
     get_reranker_model()
+
+    # Same idea for Plotly's lazy imports: the first chart in a process took
+    # 11-25s and blocked the event loop (BUG_FIX_LOG #20).
+    from app.analytics.charts import warm_up_charts
+
+    warm_up_charts()
     yield
 
 

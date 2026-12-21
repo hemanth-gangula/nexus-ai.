@@ -106,3 +106,43 @@ async def test_dataset_chart_rejects_unsupported_type(async_client, tmp_path, mo
         json={"chart_type": "not_a_chart"},
     )
     assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_chart_building_does_not_block_the_event_loop(async_client, tmp_path, monkeypatch):
+    """A slow chart (cold Plotly, big dataset) must not freeze other requests (BUG_FIX_LOG #20)."""
+    import asyncio
+    import time
+
+    import app.api.v1.analytics as analytics_api
+
+    token, org_id, dataset_id = await _setup_dataset(async_client, "analyst-slow@example.com", tmp_path, monkeypatch)
+
+    def slow_build_chart(*args, **kwargs):
+        time.sleep(1.0)  # synchronous, like Plotly
+        return {"data": [], "layout": {}}
+
+    monkeypatch.setattr(analytics_api, "build_chart", slow_build_chart)
+
+    ticks = 0
+
+    async def ticker():
+        nonlocal ticks
+        while True:
+            await asyncio.sleep(0.05)
+            ticks += 1
+
+    task = asyncio.create_task(ticker())
+    try:
+        response = await async_client.post(
+            f"/api/v1/analytics/datasets/{dataset_id}/chart",
+            headers={"Authorization": f"Bearer {token}"},
+            params={"organization_id": org_id},
+            json={"chart_type": "bar", "x": "region", "y": "revenue"},
+        )
+    finally:
+        task.cancel()
+
+    assert response.status_code == 200
+    # On the event loop the 1s sleep would allow ~0 ticks; off it, ~20.
+    assert ticks >= 10

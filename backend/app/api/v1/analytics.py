@@ -3,6 +3,7 @@ import uuid
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.analytics.charts import InvalidChartRequestError, UnsupportedChartTypeError, build_chart
 from app.analytics.descriptive import correlation_matrix, descriptive_stats
@@ -81,7 +82,12 @@ async def dataset_chart(
     df = await _load_dataset_df(session, dataset_id, organization_id)
 
     try:
-        figure = build_chart(df, body.chart_type, x=body.x, y=body.y, color=body.color, nbins=body.nbins)
+        # Plotly is synchronous and can be slow (big datasets, or the first
+        # figure in a process), so it runs on a worker thread: on the event
+        # loop it froze every other request too (BUG_FIX_LOG #20).
+        figure = await run_in_threadpool(
+            build_chart, df, body.chart_type, x=body.x, y=body.y, color=body.color, nbins=body.nbins
+        )
     except UnsupportedChartTypeError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except InvalidChartRequestError as exc:

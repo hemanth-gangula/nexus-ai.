@@ -81,3 +81,14 @@
 - `/dashboard/ai-observability` for admins.
 - Groq rate limits: automatic fallback across models (`GROQ_FALLBACK_MODELS`) and a clear 429 when all are exhausted, instead of silent ~14s stalls.
 - Migration `0008_ai_observability` (applied to Neon).
+
+## 2026-12-21 — UI redesign (frontend only)
+
+- New visual system: design tokens in `globals.css` / `tailwind.config.ts`, light and dark themes with a no-flash toggle (`lib/theme.ts`, `components/ui/theme-toggle.tsx`), and shared UI pieces (`components/ui/`: logo, page header, stat tile, empty state).
+- New dashboard shell: grouped sidebar (Workspace / AI & automation / Organization), org card with role badge, breadcrumb top bar, user footer with sign-out.
+- Overview page now shows workspace stats (datasets, rows, documents, team) with recent datasets and quick actions. The landing page was rebuilt.
+- Dataset pages share one header and tab bar (`datasets/[id]/layout.tsx`, `components/dataset-tabs.tsx`). Login, register and invite pages share `components/auth-shell.tsx`.
+- All other dashboard pages restyled; Plotly charts follow the active theme. No API or behavior changes: every existing test id kept.
+- Backend: org-slug generation now uses one query instead of one per candidate, so registration went from ~13s back to 2-3s (`BUG_FIX_LOG.md` #18).
+- Backend: the first chart in a process no longer freezes the server. Plotly is warmed at startup and charts are built off the event loop (`BUG_FIX_LOG.md` #20).
+- E2E: `e2e/global-setup.ts` compiles every route before the tests run, and the backend startup timeout is now 240s (`BUG_FIX_LOG.md` #19).

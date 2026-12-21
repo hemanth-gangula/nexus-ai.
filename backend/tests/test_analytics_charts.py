@@ -50,3 +50,13 @@ def test_bar_chart_requires_x_and_y(df):
 def test_chart_rejects_nonexistent_column(df):
     with pytest.raises(InvalidChartRequestError):
         build_chart(df, "bar", x="region", y="does_not_exist")
+
+
+def test_warm_up_builds_every_chart_type(monkeypatch):
+    import app.analytics.charts as charts
+
+    built: list[str] = []
+    real = charts.build_chart
+    monkeypatch.setattr(charts, "build_chart", lambda df, t, **kw: built.append(t) or real(df, t, **kw))
+    charts.warm_up_charts()
+    assert sorted(built) == sorted(charts.SUPPORTED_CHART_TYPES)

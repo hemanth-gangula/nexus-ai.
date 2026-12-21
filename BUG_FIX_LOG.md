@@ -148,6 +148,30 @@ A verification pass (triggered before continuing further work) found that Module
 
 **Fix**: SDK retries are off (`max_retries=0`). `GroqChatClient` handles 429 itself: it waits only if `retry-after` is 5s or less; otherwise it puts the model on cooldown and falls back to the next model in `GROQ_FALLBACK_MODELS`. If every model is limited, it raises `AIQuotaExceededError`, which the API turns into a `429` with a readable message and `Retry-After`, recorded as outcome `rate_limited`. Covered by `tests/test_groq_fallback.py` (fake SDK and clock, no real calls).
 
+### 18. Registration took ~13s once many orgs shared a name
+
+**Found by**: E2E tests during the UI redesign. Registering an "Acme E2E Corp" account began taking 13-14s against Neon, enough to time out the dashboard redirect.
+
+**Root cause**: `OrganizationRepository.generate_unique_slug` probed `acme`, `acme-2`, `acme-3`, ... with one query each. After many E2E runs there were 100+ orgs with the same name, so registration made 100+ round trips (~0.1-0.5s each to Neon) just to pick a slug.
+
+**Fix**: one query loads every taken slug in the family (`slug = base OR slug LIKE 'base-%'`), then picks the smallest free suffix in Python. Registration is back to 2-3s. Covered by `tests/test_org_slug.py`, which checks that it uses exactly one query and fills the first gap (`acme-4` when `acme`, `-2`, `-3`, `-5` exist).
+
+### 19. E2E tests flaked on first-visit route compiles in `next dev`
+
+**Found by**: full Playwright runs on 2026-12-21 after the redesign. A different test failed in each run (`ai-observability` nav, quality profile), always the same way: the click had happened, but the page was still on the old route because `next dev` was compiling the new one on its first visit. Each failure also skipped the rest of its serial file.
+
+**Fix**: `e2e/global-setup.ts` requests all 20 routes once before any test (about 50-70s), so no test pays for a first compile. The observability test also waits for its URL before the tile. The backend `webServer` timeout went from 120s to 240s, because cold backend starts took 83s, 153s, and once more than 120s. (The analytics-chart failure first looked like this too, but it was #20.)
+
+### 20. The first chart in a backend process froze the whole server for 11-25s
+
+**Found by**: `computing a KPI ... renders a real chart` failed in 3 of 4 full E2E runs, even with a 30s wait. The browser trace showed the chart `POST` with no response (`status -1`), the same symptom as #16.
+
+**How it was pinned down**: the backend was run under a diagnostic wrapper that logged request start/end, DB pool checkouts, and a watchdog stack dump of requests stuck for more than 10s. The chart request held a DB connection for 26.8s with the pool nearly empty (1 checked out). The watchdog, which wakes every 5s, fired 11s late, so the event loop itself was blocked. Profiling the first `build_chart` in a process with the full app loaded: **11.3s first, 0.12s second**, nearly all of it Plotly lazily importing ~670 validator modules (slow file reads from this OneDrive folder).
+
+**Root cause**: `build_chart` is synchronous and ran directly in the `async` endpoint. Plotly's first figure in a process does all those imports, which blocked the event loop, and with it every user's requests. This is probably also what #16 really was: that test is the first chart of the run, and the middleware switch may only have shifted timing.
+
+**Fix**: (1) `warm_up_charts()` builds every chart type once at startup, in `lifespan` next to the RAG model warm-up (#11). (2) The chart endpoint runs `build_chart` via `run_in_threadpool`, so a slow chart, such as a big dataset, can't block other requests. Tests: `test_warm_up_builds_every_chart_type`, and `test_chart_building_does_not_block_the_event_loop`, which was checked to fail without the fix (1 tick vs. at least 10). Full E2E: 29/29 after the fix.
+
 ### Process note: Playwright cold-start timeouts are environmental, not app bugs
 
 Running a single test via `-g` when no servers are up makes Playwright start `npm run dev` cold, and Next.js dev compiles each route on first visit - registration/automation tests then hit the 30s test timeout. With the backend and frontend already running (`reuseExistingServer: true`), the same test passes in ~19s and the full suite passes 19/19. If a single-test run times out at `goto`/`toHaveURL`, start both servers first before treating it as a bug. Also: `npm run build` writes the same `.next` directory the running `next dev` uses and breaks it (500s). Stop the dev server, `rm -rf .next`, and restart after a production build.

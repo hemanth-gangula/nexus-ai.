@@ -98,3 +98,16 @@ def build_chart(
         raise UnsupportedChartTypeError(chart_type)
 
     return _to_json_safe(fig)
+
+
+def warm_up_charts() -> None:
+    """Build every chart type once on a tiny frame.
+
+    Plotly imports hundreds of small validator modules lazily, on the first
+    figure that touches them: the first chart in a process took 11s here (on
+    this OneDrive folder; 0.1s after). Called at startup so no user request
+    pays that cost (BUG_FIX_LOG #20).
+    """
+    df = pd.DataFrame({"g": ["a", "b", "a"], "x": [1.0, 2.0, 3.0], "y": [3.0, 1.0, 2.0]})
+    for chart_type in sorted(SUPPORTED_CHART_TYPES):
+        build_chart(df, chart_type, x="g" if chart_type in ("bar", "pie", "box", "heatmap") else "x", y="y", color="g")

@@ -2,6 +2,18 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
+## 2026-12-21 — UI redesign verification (plus chart freeze fix)
+
+### Backend — `pytest -q`
+**309 passed**, 0 failed (305 → 309). New: `test_org_slug.py` (2; slug picked with one query, `BUG_FIX_LOG.md` #18), `test_warm_up_builds_every_chart_type`, `test_chart_building_does_not_block_the_event_loop` (checked to fail without the fix: 1 tick vs. at least 10; `BUG_FIX_LOG.md` #20).
+
+### Frontend
+`tsc --noEmit` clean, `next lint` clean, `next build` succeeded (21 routes).
+
+### Browser (Playwright/Chromium) — live Neon and live Groq
+- Before the fixes, 4 full runs: run 1 had 2 failures (chart, observability nav), run 2 had 1 (profile nav), run 3 failed to start (backend took >120s), run 4 had 1 (chart). Each failure also skipped the rest of its serial file (8-9 tests). Causes: first-visit route compiles (`BUG_FIX_LOG.md` #19) and a real backend freeze on the first chart (#20, found with a diagnostic server wrapper and a profile).
+- After the fixes (route warm-up in `e2e/global-setup.ts`, 48-67s; Plotly warm-up and threadpool): **29/29 passed** in 2 consecutive full runs (6.3 and 6.6 min).
+
 ## 2026-12-21 — Module 13 (AI Evaluation & Observability, Groq fallback)
 
 ### Backend — `pytest -q`
