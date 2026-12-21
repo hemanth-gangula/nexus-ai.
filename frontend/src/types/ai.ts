@@ -1,4 +1,6 @@
-export interface AskResponseOut {
+import type { AnswerQualityFields } from "@/types/ai_observability";
+
+export interface AskResponseOut extends AnswerQualityFields {
   blocked: boolean;
   blocked_reason: string | null;
   question: string;

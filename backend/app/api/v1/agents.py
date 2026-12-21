@@ -1,3 +1,4 @@
+import time
 import uuid
 
 import pandas as pd
@@ -15,7 +16,10 @@ from app.schemas.agents import AgentAskRequest, AgentAskResponseOut
 from app.services.rag_service import RagService
 from app.models.membership import OrgRole
 from app.security.rbac import require_org_role
+from app.observability.checks import evaluate_agents
+from app.observability.recording import record_failure, traced
 from app.security.rate_limit import AI_LIMIT, limiter
+from app.services.ai_observability_service import AIObservabilityService
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -54,6 +58,38 @@ async def ask_agents(
     async def document_search_fn(query: str) -> dict:
         return await rag_service.search(organization_id, query, top_k=3)
 
-    context = AgentContext(df=df, columns=columns, chat_client=chat_client, document_search_fn=document_search_fn)
-    result = await run_agent_graph(context, body.question, str(organization_id), body.dataset_id)
-    return AgentAskResponseOut(**result)
+    client, trace = traced(chat_client)
+    context = AgentContext(df=df, columns=columns, chat_client=client, document_search_fn=document_search_fn)
+    obs = AIObservabilityService(session)
+    dataset_uuid = uuid.UUID(body.dataset_id) if body.dataset_id else None
+    started = time.perf_counter()
+    try:
+        result = await run_agent_graph(context, body.question, str(organization_id), body.dataset_id)
+    except Exception as exc:
+        http_error = await record_failure(
+            obs, exc, organization_id=organization_id, user_id=current_user.id, kind="agents",
+            dataset_id=dataset_uuid, question=body.question, trace=trace,
+            latency_ms=int((time.perf_counter() - started) * 1000),
+        )
+        if http_error is not None:
+            raise http_error from exc
+        raise
+    latency_ms = int((time.perf_counter() - started) * 1000)
+
+    checks, grounding = evaluate_agents(result, body.question)
+    sql_result = result.get("sql_analyst_result") or {}
+    interaction = await obs.record_interaction(
+        organization_id=organization_id,
+        user_id=current_user.id,
+        kind="agents",
+        dataset_id=dataset_uuid,
+        question=body.question,
+        outcome="blocked" if result.get("blocked") else "answered",
+        trace=trace,
+        total_latency_ms=latency_ms,
+        answer=result.get("final_answer"),
+        generated_sql=sql_result.get("validated_sql") or sql_result.get("generated_sql"),
+        checks=checks,
+        grounding=grounding,
+    )
+    return AgentAskResponseOut(**result, interaction_id=interaction.id, checks=checks, grounding=grounding)

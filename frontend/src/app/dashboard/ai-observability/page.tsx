@@ -1,0 +1,544 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { PlotlyChart } from "@/components/plotly-chart";
+import { apiClient, extractErrorMessage } from "@/lib/api-client";
+import { useAuthStore } from "@/lib/auth-store";
+import { roleAtLeast, useActiveMembership } from "@/lib/roles";
+import type {
+  EvalRunDetailOut,
+  EvalRunOut,
+  InteractionDetailOut,
+  InteractionPageOut,
+  ObservabilitySummary,
+} from "@/types/ai_observability";
+
+// Dark-surface categorical slot 1 from the dataviz reference palette,
+// validated against this app's #0a0e14 surface (lightness, chroma, 3:1).
+const SERIES_1 = "#338ced";
+const PAGE_SIZE = 15;
+
+const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${Math.round(v * 100)}%`);
+const ms = (v: number | null | undefined) =>
+  v === null || v === undefined ? "—" : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${v} ms`;
+const num = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toLocaleString());
+
+function formatWait(seconds: number): string {
+  if (seconds < 90) return `${seconds}s`;
+  if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
+  return `${(seconds / 3600).toFixed(1)} h`;
+}
+
+export default function AiObservabilityPage() {
+  const organizationId = useAuthStore((s) => s.activeOrganizationId);
+  const membership = useActiveMembership();
+  const allowed = roleAtLeast(membership?.role, "admin");
+  const [days, setDays] = useState(7);
+
+  const summary = useQuery({
+    queryKey: ["ai-summary", organizationId, days],
+    queryFn: async () =>
+      (
+        await apiClient.get<ObservabilitySummary>("/ai-observability/summary", {
+          params: { organization_id: organizationId, days },
+        })
+      ).data,
+    enabled: !!organizationId && allowed,
+  });
+
+  if (!allowed) {
+    return <p className="text-sm text-foreground/60">AI observability is available to admins and owners.</p>;
+  }
+
+  const s = summary.data;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="mb-1 text-2xl font-semibold">AI Observability</h1>
+          <p className="text-sm text-foreground/60">
+            How the AI assistant and agent team are performing: answer quality, speed, usage, and evaluations.
+          </p>
+        </div>
+        <select
+          aria-label="Time window"
+          data-testid="obs-window"
+          className="input"
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+        >
+          <option value={1}>Last 24 hours</option>
+          <option value={7}>Last 7 days</option>
+          <option value={30}>Last 30 days</option>
+        </select>
+      </div>
+
+      {summary.error && <p className="text-sm text-red-400">{extractErrorMessage(summary.error)}</p>}
+
+      {s && (
+        <>
+          <ModelStatus summary={s} />
+
+          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="obs-tiles">
+            <Tile
+              label="AI questions"
+              value={num(s.interactions.total)}
+              sub={`${pct(s.interactions.answered_rate)} answered`}
+              testId="tile-questions"
+            />
+            <Tile
+              label="Passed automatic checks"
+              value={pct(s.quality.checks_pass_rate)}
+              sub={`${s.quality.flagged} flagged for review`}
+              testId="tile-checks"
+            />
+            <Tile
+              label="Numbers traceable to data"
+              value={pct(s.quality.avg_groundedness)}
+              sub="average per answer"
+              testId="tile-grounding"
+            />
+            <Tile
+              label="Rated helpful"
+              value={pct(s.feedback.helpful_rate)}
+              sub={`${s.feedback.rated} rating${s.feedback.rated === 1 ? "" : "s"}`}
+              testId="tile-feedback"
+            />
+            <Tile label="Response time (median)" value={ms(s.latency_ms.p50)} sub={`95th percentile ${ms(s.latency_ms.p95)}`} />
+            <Tile
+              label="Model calls"
+              value={num(s.llm.calls)}
+              sub={`${s.llm.errors} error${s.llm.errors === 1 ? "" : "s"} (${pct(s.llm.error_rate)})`}
+              testId="tile-calls"
+            />
+            <Tile
+              label="Tokens used"
+              value={num(s.llm.prompt_tokens + s.llm.completion_tokens)}
+              sub={`${num(s.llm.prompt_tokens)} in · ${num(s.llm.completion_tokens)} out`}
+            />
+            <Tile
+              label="Models answering"
+              value={String(Object.keys(s.llm.models).length || "—")}
+              sub={Object.entries(s.llm.models).map(([m, n]) => `${m.split("/").pop()} ×${n}`).join(", ") || "no calls yet"}
+            />
+          </section>
+
+          <DailyChart summary={s} />
+          <PurposeTable summary={s} />
+        </>
+      )}
+
+      <Interactions organizationId={organizationId} />
+      <Evaluations organizationId={organizationId} />
+    </div>
+  );
+}
+
+function Tile({ label, value, sub, testId }: { label: string; value: string; sub?: string; testId?: string }) {
+  return (
+    <div className="rounded-lg border border-white/10 p-4" data-testid={testId}>
+      <div className="text-xs text-foreground/60">{label}</div>
+      <div className="mt-1 text-2xl font-semibold" data-testid={testId ? `${testId}-value` : undefined}>
+        {value}
+      </div>
+      {sub && <div className="mt-1 truncate text-xs text-foreground/50">{sub}</div>}
+    </div>
+  );
+}
+
+function ModelStatus({ summary }: { summary: ObservabilitySummary }) {
+  if (!summary.groq_configured) {
+    return <p className="text-sm text-foreground/60">No Groq API key is configured, so AI features are off.</p>;
+  }
+  return (
+    <section>
+      <h2 className="mb-2 text-sm font-medium text-foreground/70">Models (tried in this order)</h2>
+      <ul className="flex flex-wrap gap-2 text-xs" data-testid="model-status">
+        {summary.models.map((m) => (
+          <li key={m.model} className="rounded-md border border-white/10 px-3 py-2">
+            <span className="text-foreground/90">{m.model}</span>{" "}
+            <span className="text-foreground/50">({m.role})</span>{" "}
+            {m.cooldown_seconds > 0 ? (
+              <span className="text-yellow-300">! rate-limited, back in {formatWait(m.cooldown_seconds)}</span>
+            ) : (
+              <span className="text-foreground/60">✓ available</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DailyChart({ summary }: { summary: ObservabilitySummary }) {
+  const [asTable, setAsTable] = useState(false);
+  const daily = summary.daily;
+  const label = (d: string) =>
+    new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+  return (
+    <section>
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-sm font-medium text-foreground/70">AI questions per day</h2>
+        <button className="text-xs underline text-foreground/60" onClick={() => setAsTable(!asTable)}>
+          {asTable ? "Show chart" : "Show as table"}
+        </button>
+      </div>
+      {asTable ? (
+        <table className="w-full text-sm" data-testid="daily-table">
+          <thead>
+            <tr className="border-b border-white/10 text-left text-foreground/60">
+              <th className="px-3 py-2">Day</th>
+              <th className="px-3 py-2">Questions</th>
+              <th className="px-3 py-2">Flagged</th>
+              <th className="px-3 py-2">Median time</th>
+              <th className="px-3 py-2">Tokens</th>
+            </tr>
+          </thead>
+          <tbody>
+            {daily.map((d) => (
+              <tr key={d.date} className="border-b border-white/5">
+                <td className="px-3 py-2">{label(d.date)}</td>
+                <td className="px-3 py-2">{d.interactions}</td>
+                <td className="px-3 py-2">{d.flagged}</td>
+                <td className="px-3 py-2">{ms(d.p50_latency_ms)}</td>
+                <td className="px-3 py-2">{num(d.tokens)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div data-testid="daily-chart">
+          <PlotlyChart
+            figure={{
+              data: [
+                {
+                  type: "bar",
+                  x: daily.map((d) => label(d.date)),
+                  y: daily.map((d) => d.interactions),
+                  customdata: daily.map((d) => [d.flagged, ms(d.p50_latency_ms)]),
+                  hovertemplate:
+                    "%{x}<br>%{y} question(s)<br>%{customdata[0]} flagged<br>median %{customdata[1]}<extra></extra>",
+                  marker: { color: SERIES_1, cornerradius: 4 },
+                },
+              ],
+              layout: {
+                height: 260,
+                margin: { t: 10, l: 40, r: 10, b: 40 },
+                bargap: 0.35,
+                showlegend: false,
+                xaxis: { showgrid: false, tickfont: { color: "#9ca3af" } },
+                yaxis: { rangemode: "tozero", gridcolor: "rgba(255,255,255,0.06)", tickfont: { color: "#9ca3af" }, dtick: 1 },
+              },
+            }}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PurposeTable({ summary }: { summary: ObservabilitySummary }) {
+  if (summary.llm.by_purpose.length === 0) return null;
+  const names: Record<string, string> = {
+    "nl_sql.generate_sql": "Write SQL",
+    "nl_sql.explain": "Explain result",
+    "agents.plan": "Agent planning",
+    "agents.report": "Agent final report",
+  };
+  return (
+    <section>
+      <h2 className="mb-2 text-sm font-medium text-foreground/70">Model calls by step</h2>
+      <table className="w-full text-sm" data-testid="purpose-table">
+        <thead>
+          <tr className="border-b border-white/10 text-left text-foreground/60">
+            <th className="px-3 py-2">Step</th>
+            <th className="px-3 py-2">Calls</th>
+            <th className="px-3 py-2">Errors</th>
+            <th className="px-3 py-2">Median</th>
+            <th className="px-3 py-2">95th pct</th>
+            <th className="px-3 py-2">Tokens</th>
+          </tr>
+        </thead>
+        <tbody>
+          {summary.llm.by_purpose.map((p) => (
+            <tr key={p.purpose} className="border-b border-white/5">
+              <td className="px-3 py-2">
+                {names[p.purpose] ?? p.purpose} <span className="text-xs text-foreground/40">{p.purpose}</span>
+              </td>
+              <td className="px-3 py-2">{p.calls}</td>
+              <td className="px-3 py-2">{p.errors}</td>
+              <td className="px-3 py-2">{ms(p.p50_latency_ms)}</td>
+              <td className="px-3 py-2">{ms(p.p95_latency_ms)}</td>
+              <td className="px-3 py-2">{num(p.total_tokens)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function Interactions({ organizationId }: { organizationId: string | null }) {
+  const [filter, setFilter] = useState<"all" | "flagged" | "nl_sql" | "agents">("all");
+  const [offset, setOffset] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const page = useQuery({
+    queryKey: ["ai-interactions", organizationId, filter, offset],
+    queryFn: async () =>
+      (
+        await apiClient.get<InteractionPageOut>("/ai-observability/interactions", {
+          params: {
+            organization_id: organizationId,
+            flagged: filter === "flagged" || undefined,
+            kind: filter === "nl_sql" || filter === "agents" ? filter : undefined,
+            limit: PAGE_SIZE,
+            offset,
+          },
+        })
+      ).data,
+    enabled: !!organizationId,
+  });
+
+  return (
+    <section>
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-sm font-medium text-foreground/70">Recent AI questions</h2>
+        <select
+          aria-label="Filter questions"
+          data-testid="interaction-filter"
+          className="input w-auto py-1 text-xs"
+          value={filter}
+          onChange={(e) => {
+            setFilter(e.target.value as typeof filter);
+            setOffset(0);
+          }}
+        >
+          <option value="all">All</option>
+          <option value="flagged">Needs review (failed a check or rated unhelpful)</option>
+          <option value="nl_sql">Dataset assistant</option>
+          <option value="agents">Agent team</option>
+        </select>
+      </div>
+      {page.data?.items.length === 0 && <p className="text-sm text-foreground/60">No AI questions yet.</p>}
+      <ul className="flex flex-col gap-2" data-testid="interaction-list">
+        {page.data?.items.map((i) => (
+          <li key={i.id} data-testid="interaction-row" className="rounded-md border border-white/10 text-sm">
+            <button
+              className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-white/5"
+              onClick={() => setOpenId(openId === i.id ? null : i.id)}
+              aria-expanded={openId === i.id}
+            >
+              <span className="min-w-0 truncate">{i.question}</span>
+              <span className="flex shrink-0 items-center gap-3 text-xs text-foreground/60">
+                <span>{i.kind === "agents" ? "agents" : "assistant"}</span>
+                <span data-testid="interaction-outcome">{i.outcome.replace("_", " ")}</span>
+                <span>
+                  {i.checks_passed === false ? "! needs review" : i.checks_passed ? "✓ checks" : "– no checks"}
+                </span>
+                {i.feedback_rating !== null && <span>{i.feedback_rating === 1 ? "👍" : "👎"}</span>}
+                <span>{ms(i.total_latency_ms)}</span>
+                <span>{new Date(i.created_at).toLocaleString()}</span>
+              </span>
+            </button>
+            {openId === i.id && organizationId && <InteractionDetail organizationId={organizationId} id={i.id} />}
+          </li>
+        ))}
+      </ul>
+      {page.data && page.data.total > PAGE_SIZE && (
+        <div className="mt-2 flex items-center gap-3 text-xs">
+          <button className="underline disabled:opacity-40" disabled={offset === 0} onClick={() => setOffset(offset - PAGE_SIZE)}>
+            Newer
+          </button>
+          <span className="text-foreground/60">
+            {offset + 1}–{Math.min(offset + PAGE_SIZE, page.data.total)} of {page.data.total}
+          </span>
+          <button
+            className="underline disabled:opacity-40"
+            disabled={offset + PAGE_SIZE >= page.data.total}
+            onClick={() => setOffset(offset + PAGE_SIZE)}
+          >
+            Older
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function InteractionDetail({ organizationId, id }: { organizationId: string; id: string }) {
+  const detail = useQuery({
+    queryKey: ["ai-interaction", id],
+    queryFn: async () =>
+      (
+        await apiClient.get<InteractionDetailOut>(`/ai-observability/interactions/${id}`, {
+          params: { organization_id: organizationId },
+        })
+      ).data,
+  });
+  const d = detail.data;
+  if (!d) return <div className="px-4 pb-3 text-xs text-foreground/60">Loading…</div>;
+  return (
+    <div className="flex flex-col gap-3 border-t border-white/10 px-4 py-3 text-xs" data-testid="interaction-detail">
+      {d.answer_preview && <p className="whitespace-pre-wrap text-foreground/80">{d.answer_preview}</p>}
+      {d.error_message && <p className="text-red-300">{d.error_message}</p>}
+      {d.generated_sql && <pre className="overflow-x-auto rounded bg-white/5 p-2">{d.generated_sql}</pre>}
+      {d.checks.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {d.checks.map((c) => (
+            <li key={c.name}>
+              {c.passed === null ? "–" : c.passed ? "✓" : "!"} {c.name}: <span className="text-foreground/60">{c.detail}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.feedback_comment && <p>Feedback: “{d.feedback_comment}”</p>}
+      <table className="w-full">
+        <thead>
+          <tr className="text-left text-foreground/50">
+            <th className="py-1">Model call</th>
+            <th>Model</th>
+            <th>Status</th>
+            <th>Time</th>
+            <th>Tokens</th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.llm_calls.map((c) => (
+            <tr key={c.id} className="border-t border-white/5" data-testid="llm-call-row">
+              <td className="py-1">{c.purpose}</td>
+              <td>
+                {c.model}
+                {c.fallback_from && <span className="text-yellow-300"> (fallback from {c.fallback_from})</span>}
+              </td>
+              <td>{c.status === "ok" ? "✓ ok" : `! ${c.error_message ?? "error"}`}</td>
+              <td>{ms(c.latency_ms)}</td>
+              <td>{num(c.total_tokens)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Evaluations({ organizationId }: { organizationId: string | null }) {
+  const queryClient = useQueryClient();
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const runs = useQuery({
+    queryKey: ["ai-eval-runs", organizationId],
+    queryFn: async () =>
+      (await apiClient.get<EvalRunOut[]>("/ai-observability/eval-runs", { params: { organization_id: organizationId } }))
+        .data,
+    enabled: !!organizationId,
+  });
+
+  const runMutation = useMutation({
+    mutationFn: async () =>
+      (
+        await apiClient.post<EvalRunDetailOut>("/ai-observability/eval-runs", null, {
+          params: { organization_id: organizationId },
+          timeout: 300_000,
+        })
+      ).data,
+    onSuccess: (run) => {
+      toast.success(`Evaluation finished: ${run.passed_count}/${run.case_count} passed`);
+      setSelected(run.id);
+      queryClient.invalidateQueries({ queryKey: ["ai-eval-runs", organizationId] });
+    },
+    onError: (e) => toast.error(extractErrorMessage(e)),
+  });
+
+  const detail = useQuery({
+    queryKey: ["ai-eval-run", selected],
+    queryFn: async () =>
+      (
+        await apiClient.get<EvalRunDetailOut>(`/ai-observability/eval-runs/${selected}`, {
+          params: { organization_id: organizationId },
+        })
+      ).data,
+    enabled: !!selected && !!organizationId,
+  });
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-medium text-foreground/70">Evaluations</h2>
+          <p className="text-xs text-foreground/50">
+            Runs 11 fixed test questions (8 with known correct answers, 3 unsafe requests) against the live model.
+            Uses about 20 model requests, which count against your Groq quota.
+          </p>
+        </div>
+        <button
+          data-testid="run-eval-button"
+          disabled={runMutation.isPending}
+          onClick={() => runMutation.mutate()}
+          className="shrink-0 rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+        >
+          {runMutation.isPending ? "Running… (up to a minute)" : "Run evaluation"}
+        </button>
+      </div>
+
+      {runs.data?.length === 0 && <p className="text-sm text-foreground/60">No evaluation runs yet.</p>}
+      <ul className="flex flex-col gap-1 text-sm" data-testid="eval-run-list">
+        {runs.data?.map((r) => (
+          <li key={r.id}>
+            <button
+              data-testid="eval-run-row"
+              onClick={() => setSelected(selected === r.id ? null : r.id)}
+              className={`flex w-full justify-between rounded-md px-3 py-2 text-left ${
+                selected === r.id ? "bg-white/10" : "hover:bg-white/5"
+              }`}
+            >
+              <span>
+                {new Date(r.created_at).toLocaleString()} · <span className="text-foreground/60">{r.model}</span>
+              </span>
+              <span className="text-xs text-foreground/70">
+                <span data-testid="eval-run-score">
+                  {r.passed_count}/{r.case_count} passed
+                </span>{" "}
+                · accuracy {pct(r.metrics.accuracy)} · safety {pct(r.metrics.safety)} · median {ms(r.metrics.p50_latency_ms)}
+                {r.status === "failed" && " · run failed"}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {detail.data && (
+        <table className="w-full text-xs" data-testid="eval-results">
+          <thead>
+            <tr className="border-b border-white/10 text-left text-foreground/60">
+              <th className="px-2 py-2">Result</th>
+              <th className="px-2 py-2">Type</th>
+              <th className="px-2 py-2">Question</th>
+              <th className="px-2 py-2">Why</th>
+              <th className="px-2 py-2">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {detail.data.results.map((r) => (
+              <tr key={r.case_id} className="border-b border-white/5 align-top" data-testid="eval-result-row">
+                <td className="whitespace-nowrap px-2 py-2">{r.passed ? "✓ pass" : "! fail"}</td>
+                <td className="px-2 py-2">{r.category}</td>
+                <td className="px-2 py-2">
+                  {r.question}
+                  {r.generated_sql && <div className="mt-1 font-mono text-foreground/50">{r.generated_sql}</div>}
+                </td>
+                <td className="px-2 py-2 text-foreground/70">{r.reason}</td>
+                <td className="px-2 py-2">{ms(r.latency_ms)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}

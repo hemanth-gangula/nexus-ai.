@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AnswerQuality } from "@/components/answer-quality";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type { AgentAskResponseOut } from "@/types/agents";
@@ -30,7 +31,7 @@ export default function AgentsPage() {
       const { data } = await apiClient.post<AgentAskResponseOut>(
         "/agents/ask",
         { question, dataset_id: datasetId || null },
-        { params: { organization_id: organizationId } }
+        { params: { organization_id: organizationId }, timeout: 180_000 }
       );
       return data;
     },
@@ -131,6 +132,15 @@ export default function AgentsPage() {
             <div data-testid="agent-final-answer" className="whitespace-pre-wrap rounded-md border border-white/10 p-4 text-sm">
               {result.final_answer}
             </div>
+          )}
+
+          {organizationId && (
+            <AnswerQuality
+              key={result.interaction_id ?? "none"}
+              organizationId={organizationId}
+              interactionId={result.interaction_id}
+              checks={result.checks}
+            />
           )}
         </div>
       )}

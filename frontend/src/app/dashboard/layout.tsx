@@ -17,6 +17,7 @@ const NAV_ITEMS: { href: string; label: string; minRole?: OrgRole }[] = [
   { href: "/dashboard/automation", label: "Automation" },
   { href: "/dashboard/team", label: "Team" },
   { href: "/dashboard/audit", label: "Audit log", minRole: "admin" },
+  { href: "/dashboard/ai-observability", label: "AI observability", minRole: "admin" },
   { href: "/dashboard/account", label: "Account" },
 ];
 

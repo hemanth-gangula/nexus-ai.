@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from pydantic import BaseModel
@@ -27,3 +28,8 @@ class AgentAskResponseOut(BaseModel):
     rag_research_result: dict[str, Any] | None = None
     automation_result: dict[str, Any] | None = None
     final_answer: str | None = None
+    # Module 13: the recorded interaction (for feedback) and the automatic
+    # quality checks run on this answer.
+    interaction_id: uuid.UUID | None = None
+    checks: list[dict[str, Any]] = []
+    grounding: dict[str, Any] | None = None

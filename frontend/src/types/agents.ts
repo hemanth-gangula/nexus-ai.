@@ -1,3 +1,5 @@
+import type { AnswerQualityFields } from "@/types/ai_observability";
+
 export interface ExecutionLogEntryOut {
   agent: string;
   status: "ok" | "error" | "skipped";
@@ -5,7 +7,7 @@ export interface ExecutionLogEntryOut {
   detail: string;
 }
 
-export interface AgentAskResponseOut {
+export interface AgentAskResponseOut extends AnswerQualityFields {
   blocked: boolean;
   blocked_reason: string | null;
   plan: string[];

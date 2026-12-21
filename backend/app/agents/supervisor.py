@@ -3,6 +3,7 @@ import re
 
 from app.agents.state import ALLOWED_AGENTS
 from app.ai.groq_client import ChatClient
+from app.observability.tracing import llm_purpose
 
 SUPERVISOR_SYSTEM_PROMPT = (
     "You are the supervisor of a business-analytics agent team. Given a user's question, "
@@ -37,7 +38,8 @@ def build_plan(client: ChatClient | None, question: str) -> list[str]:
     if client is None:
         return []
 
-    raw = client.complete(SUPERVISOR_SYSTEM_PROMPT, question).strip()
+    with llm_purpose("agents.plan"):
+        raw = client.complete(SUPERVISOR_SYSTEM_PROMPT, question).strip()
     match = re.search(r"\[.*\]", raw, re.DOTALL)
     if not match:
         return _keyword_fallback_plan(question)

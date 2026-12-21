@@ -8,6 +8,7 @@ from app.main import app
 
 # Imported so every model registers on Base.metadata before create_all runs.
 from app.models import (  # noqa: F401
+    ai_observability,
     alert,
     audit_log,
     dataset,

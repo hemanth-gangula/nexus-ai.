@@ -39,6 +39,7 @@ class AuditAction:
     DOCUMENT_DELETED = "document.deleted"
     WORKFLOW_TRIGGER_REQUESTED = "workflow.trigger_requested"
     WORKFLOW_TRIGGERED = "workflow.triggered"
+    AI_EVALUATION_RUN = "ai.evaluation_run"
 
 
 @dataclass(frozen=True)

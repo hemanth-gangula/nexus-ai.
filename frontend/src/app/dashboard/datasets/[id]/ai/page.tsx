@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { AnswerQuality } from "@/components/answer-quality";
 import type { AskResponseOut } from "@/types/ai";
 
 export default function DatasetAiPage() {
@@ -19,7 +20,8 @@ export default function DatasetAiPage() {
       const { data } = await apiClient.post<AskResponseOut>(
         `/ai/datasets/${params.id}/ask`,
         { question },
-        { params: { organization_id: organizationId } }
+        // Generous timeout: an LLM round trip can include a model fallback.
+        { params: { organization_id: organizationId }, timeout: 90_000 }
       );
       return data;
     },
@@ -110,6 +112,15 @@ export default function DatasetAiPage() {
             </div>
           )}
         </div>
+      )}
+
+      {result && !result.blocked && organizationId && (
+        <AnswerQuality
+          key={result.interaction_id ?? "none"}
+          organizationId={organizationId}
+          interactionId={result.interaction_id}
+          checks={result.checks}
+        />
       )}
     </div>
   );

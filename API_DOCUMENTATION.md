@@ -13,6 +13,9 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `POST /auth/refresh` — body `{refresh_token}` → new access token.
 - `GET /auth/me` — bearer auth required → current user + memberships (org id/name/role).
 
+- `POST /auth/change-password` (signed in) — body `{current_password, new_password}` → `204`; `400` if the current password is wrong. Audited.
+- `POST /auth/register` also accepts `invite_token` (then `organization_name` is optional) — see Invitations.
+
 ### Ingestion (`/api/v1/ingestion`)
 - `POST /ingestion/upload` — multipart form: `organization_id`, optional `dataset_name`/`sheet_name`, `file`. Bearer auth + membership required. Returns `{dataset, import_record, error_report}`. Note: the HTTP request succeeds (201) even when the *import* fails (e.g. bad file type) — check `import_record.status`.
 - `GET /ingestion/datasets?organization_id=` — list datasets for an org.
@@ -55,8 +58,46 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `GET /automation/history?organization_id=` — full execution audit trail, both directions.
 - `POST /automation/webhooks/{organization_id}` — inbound, **no bearer auth**. Authenticates via `X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_body))`. 401 on a missing/invalid/unconfigured-secret signature (fails closed). Body `{workflow_name, payload}`; a verified request is recorded and acknowledged. See `workflows/n8n/README.md` for the full contract and importable workflow templates.
 
+### Organizations (`/api/v1/organizations`) — Module 12
+- `GET /organizations/{org_id}` (viewer+) — `{id, name, slug, created_at, my_role, member_count}`.
+- `PATCH /organizations/{org_id}` (admin+) — body `{name}`.
+- `GET /organizations/{org_id}/members` (viewer+) — `[{user_id, email, full_name, role, is_active, joined_at}]`.
+- `PATCH /organizations/{org_id}/members/{user_id}` (admin+) — body `{role}`. Admins can manage viewers/analysts/admins and grant up to `admin`; only owners can grant `owner` or change an owner. `409` if it would demote the last owner.
+- `DELETE /organizations/{org_id}/members/{user_id}` — remove (admin+, same rules) or **leave** when `user_id` is yourself (any role). `409` for the last owner.
+- `GET /organizations/{org_id}/invitations` (admin+) — status is `pending|accepted|revoked|expired`.
+- `POST /organizations/{org_id}/invitations` (admin+) — body `{email, role}` → `201` including `token`, **returned only this once** (only a SHA-256 hash is stored). Re-inviting an email revokes its previous pending link. `409` if already a member. NEXUS AI sends no email: the admin shares the link `/invite/{token}`.
+- `DELETE /organizations/{org_id}/invitations/{id}` (admin+) — revoke.
+- `GET /organizations/{org_id}/audit-logs?action=&limit=&offset=` (admin+) — newest first, `{items, total, limit, offset}`. `action` is an exact action or a prefix (`member` matches `member.*`).
+
+### Invitations (`/api/v1/invitations`) — invitee side
+- `GET /invitations/{token}` — **unauthenticated**: `{organization_name, email, role, status, expires_at}`. `404` for an unknown token.
+- `POST /invitations/accept` (signed in) — body `{token}`. The signed-in email must match the invitation (`403`), it must be pending (`410` if accepted/revoked/expired), and you must not already be a member (`409`).
+- New users join via `POST /auth/register` with `invite_token` instead of `organization_name` — no personal organization is created.
+
+### Roles
+Hierarchical: `viewer < analyst < admin < owner`. Each endpoint requires a minimum role (`403` with the required role named otherwise):
+- **viewer**: every `GET`, analytics KPI/chart, ML runs, ETL preview, RAG search, AI/agent questions.
+- **analyst**: dataset upload, ETL apply, report generation, alert rule create/update/delete/evaluate and event status, document upload/delete, automation trigger *requests* (`approved: false`).
+- **admin**: automation trigger with `approved: true`, member/invitation management, audit log, org rename.
+
+### AI Observability (`/api/v1/ai-observability`) — Module 13
+All take `organization_id`.
+- `GET /summary?days=7` (admin+): interactions by kind/outcome, answered rate, latency p50/p95, check pass rate, flagged count, avg groundedness, feedback, LLM calls/errors/tokens by model and by purpose, daily series, and `models` (each configured model with its current rate-limit cooldown). Evaluation calls are excluded.
+- `GET /interactions?kind=&outcome=&flagged=&limit=&offset=` (admin+): paginated. `flagged=true` returns interactions that failed a check or were rated unhelpful.
+- `GET /interactions/{id}`: the asker, or admin+. Includes `grounding` and `llm_calls`. Returns 404 for anyone else.
+- `POST /interactions/{id}/feedback` `{rating: 1 | -1, comment?}`: only the asker.
+- `GET /eval-runs`, `GET /eval-runs/{id}` (admin+): runs, with per-case results.
+- `POST /eval-runs` (admin+, 5/hour): runs the golden suite against the live model (~20 model requests). Returns 503 if Groq isn't configured.
+
+`POST /ai/datasets/{id}/ask` and `POST /agents/ask` now also return `interaction_id`, `checks` and `grounding`. When every configured model is rate-limited, they return `429` with a "try again in …" message and a `Retry-After` header.
+
+### Rate limits (`429` with `Retry-After: 60`)
+- Every endpoint: `RATE_LIMIT_PER_MINUTE` (120) per signed-in user, or per IP when anonymous. `/health` is exempt.
+- `/auth/login`, `/auth/register`, `/auth/change-password`: `AUTH_RATE_LIMIT_PER_MINUTE` (10) per IP, counted per route.
+- `/ai/datasets/{id}/ask`, `/agents/ask`: `AI_RATE_LIMIT_PER_MINUTE` (20) per user.
+
 All non-health endpoints return `403` if the caller isn't a member of the given `organization_id`, and `503 {"blocked_reason": "database_not_configured"}` if `DATABASE_URL` isn't set — never a raw, unexplained `500`.
 
 ## Planned endpoint groups (not yet implemented)
 
-`/api/v1/organizations/*` (beyond what register creates), `/api/v1/users/*`, `/api/v1/reports/*`, `/api/v1/notifications/*`, `/api/v1/audit/*`.
+`/api/v1/notifications/*`, password reset (needs an email provider).

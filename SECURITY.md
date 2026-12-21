@@ -31,9 +31,26 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
   - Fails closed: verified by test that an unconfigured secret (empty string) never validates any signature, and a wrong signature is rejected — there is no "default allow" path.
   - A failed outbound HTTP call to n8n (e.g. no instance running) is recorded as a **failed** execution with the real error, never silently swallowed or presented as success.
 
+### Module 12 — RBAC, organization management, audit, rate limiting (2026-12-21)
+
+- **Role enforcement on every org-scoped endpoint** via `app/security/rbac.py::require_org_role(user, org_id, minimum)`. Roles are hierarchical (viewer < analyst < admin < owner). Before this, every endpoint only checked membership, so a viewer could upload, delete, or trigger automation. Harmless while every user was the sole owner of their own org, but required now that orgs can have several members. Approving an external automation trigger needs admin. Requesting one (pending only) needs analyst.
+- **Membership policy lives in the service, not the UI** (`app/services/organization_service.py`): admins cannot grant or modify `owner`; an org can never lose its last owner; anyone can leave. The frontend hides controls by role for convenience only.
+- **Invitations:** a random 256-bit token, stored only as a SHA-256 hash, single-use, revocable, expires after 7 days, bound to one email (case-insensitive). The raw token is returned once to the inviting admin. No email is sent, and nothing claims one was.
+- **Audit log** (`audit_logs`): sign-ins (including failed ones for known accounts), password changes, org creation/rename, member join/role change/removal/leave, invitation create/revoke, dataset upload, ETL apply, report generation, alert rule changes, document upload/delete, workflow trigger requests and approvals. Entries record actor, IP and user agent, and are written only after the action succeeds. Readable by admins and owners.
+- **Rate limiting** (slowapi, in-memory, `app/security/rate_limit.py`): 10/min per IP on login/register/change-password (brute force), 20/min per user on Groq-backed endpoints (quota), 120/min per user elsewhere. Wired with the pure-ASGI `SlowAPIASGIMiddleware`, not `SlowAPIMiddleware` (see `BUG_FIX_LOG.md` #16). In-memory storage is correct for a single backend instance; multiple instances would need Redis (`storage_uri`).
+- **Change password** requires the current password and is audited.
+- The `/login?next=` redirect only follows same-site paths (must start with `/`, not `//`), so it can't be used as an open redirect.
+
+### Module 13 — AI observability (2026-12-21)
+
+- **What is stored**: each AI question, a 2,000-char preview of the answer, the generated SQL, and a 500-char preview of each raw model response. These can contain business data from the user's datasets. They are scoped to the organization. Only admins/owners can list them; members can read only their own (others get 404, not 403). **There is no retention policy yet**, so rows are kept until the org is deleted.
+- Feedback can only be given by the person who asked.
+- Evaluation runs spend shared Groq quota, so they are admin-only, limited to 5/hour, and audited (`ai.evaluation_run`).
+- The Groq API key is never stored in the database or in traces. Only model names are recorded.
+
 ## Planned (tracked in MASTER_PROGRESS.md)
 
-- Rate limiting via `slowapi` (installed, not wired to any endpoint yet).
-- Audit logging for sensitive actions.
-- Password reset flow, refresh-token rotation on use.
+- Password reset flow (needs an email provider) and refresh-token rotation on use (needs a server-side token store/denylist).
+- Session revocation: removing a member takes effect immediately (each request re-reads memberships), but their existing access token stays valid for non-org endpoints like `/auth/me` until it expires.
+- A retention window (e.g. 90 days) for `ai_interactions` / `ai_llm_calls`.
 - No secrets or tokens written to logs — true today by inspection, not yet covered by an automated test.

@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
     groq_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_MODEL")
     groq_api_base: str = Field(default="https://api.groq.com", alias="GROQ_API_BASE")
+    # Tried in order when GROQ_MODEL is rate-limited (Groq limits each model
+    # separately). Comma-separated; empty disables fallback.
+    groq_fallback_models: str = Field(
+        default="openai/gpt-oss-20b,qwen/qwen3.8-27b", alias="GROQ_FALLBACK_MODELS"
+    )
 
     embedding_provider: str = Field(default="", alias="EMBEDDING_PROVIDER")
     embedding_model: str = Field(default="", alias="EMBEDDING_MODEL")
@@ -62,6 +67,10 @@ class Settings(BaseSettings):
     @property
     def database_configured(self) -> bool:
         return bool(self.database_url)
+
+    @property
+    def groq_fallback_models_list(self) -> list[str]:
+        return [m.strip() for m in self.groq_fallback_models.split(",") if m.strip()]
 
     @property
     def groq_configured(self) -> bool:

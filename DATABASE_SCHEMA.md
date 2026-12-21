@@ -36,6 +36,21 @@ Status: 10 of ~20 planned entities implemented, reflecting `backend/app/models/`
 ### workflow_executions
 `id` UUID PK, `organization_id` FK, `triggered_by_user_id` FK (nullable — inbound webhook executions have no associated user session), `workflow_name`, `direction` enum (outbound/inbound), `status` enum (pending_approval/success/failed), `payload` (JSON), `response` (JSON, nullable), `error_message`, timestamps. The audit trail for every n8n trigger attempt in either direction — see `SECURITY.md` for how inbound requests are authenticated.
 
+### organization_invitations (migration 0007)
+`organization_id`, `email` (lowercased), `role` (reuses the `orgrole` enum), `token_hash` (SHA-256, unique — the raw token is never stored), `invited_by_user_id`, `expires_at` (7 days), `accepted_at`/`accepted_by_user_id`, `revoked_at`. Status is derived from those timestamps, not stored.
+
+### audit_logs (migration 0007)
+`organization_id`, `actor_user_id`, `actor_email` (denormalized so the trail survives removal), `action` (dotted string like `member.role_changed`, not a DB enum, so new actions need no migration), `resource_type`, `resource_id`, `details` (JSONB), `ip_address`, `user_agent`, `created_at` (set in Python with microsecond precision for stable ordering). Indexed on `(organization_id, created_at)` and `action`.
+
+### ai_interactions (migration 0008)
+One row per AI question: `organization_id`, `user_id`, `kind` (nl_sql | agents), `dataset_id`, `question`, `outcome`, `answer_preview`, `generated_sql`, `error_message`, `total_latency_ms`, `llm_call_count`, prompt/completion/total tokens, `checks` (JSON list), `checks_passed`, `grounding` (JSON), `groundedness_score`, `feedback_rating` (1/-1), `feedback_comment`, `feedback_at`. Indexed on `(organization_id, created_at)`.
+
+### ai_llm_calls (migration 0008)
+One row per model call: `organization_id`, `interaction_id` **or** `eval_run_id`, `purpose`, `model` (the model that answered), `fallback_from` (the rate-limited primary, if any), `status`, `latency_ms`, tokens, `error_message`, `response_preview` (500 chars).
+
+### ai_eval_runs / ai_eval_results (migration 0008)
+A run: `suite`, `model`, `status`, `case_count`, `passed_count`, `metrics` (JSON), `triggered_by_user_id`, `completed_at`. Its results: `position`, `case_id`, `category` (accuracy | safety), `question`, `passed`, `reason`, `generated_sql`, `actual_rows_preview`, `expected` (JSON), `groundedness_score`, `latency_ms`, `total_tokens`.
+
 ## Planned (not yet modeled)
 
-profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions, reports, notifications, audit_logs, ai_evaluations.
+profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions, reports, notifications.

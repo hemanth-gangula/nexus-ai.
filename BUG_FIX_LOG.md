@@ -100,6 +100,58 @@ A separate investigation path (re-running `dataset-upload.spec.ts` filtered to j
 
 A verification pass (triggered before continuing further work) found that Module 2 (ETL) had been fully implemented and tested in a prior session, but the commit and the `MASTER_PROGRESS.md`/`TEST_EVIDENCE.md` updates were never made - the docs still listed it as "pending" while 19 passing tests and working endpoints existed on disk, uncommitted. This was caught and corrected (commit + doc updates) rather than left as a silent gap. Lesson applied: `MASTER_PROGRESS.md` now explicitly tells future sessions to check `git status`/`git log` against the actual code, not just trust the doc's own claims.
 
+## 2026-12-21 (Groq API key connected - first live LLM calls)
+
+### 12. Groq base URL was doubled (`/openai/v1/openai/v1/...`) - every real LLM call 404'd
+
+**Found by**: the first real Groq call after the user provided a `GROQ_API_KEY`.
+
+**Root cause**: `GROQ_API_BASE` defaulted to `https://api.groq.com/openai/v1`, but the `groq` SDK appends `/openai/v1/chat/completions` to whatever `base_url` it is given. Invisible until now because every AI test uses an injected fake `ChatClient`, so the real SDK was never called.
+
+**Fix**: `GROQ_API_BASE` is now `https://api.groq.com` (config default, `backend/.env`, `.env.example`).
+
+### 13. Configured Groq model `llama-3.3-70b-versatile` no longer exists on Groq
+
+**Found by**: the call right after fixing #12 - `404 model_not_found`.
+
+**Fix**: listed the models the key can access (`client.models.list()`) and switched to `openai/gpt-oss-120b` (the strongest general model available; 131k context). Verified with a live round trip.
+
+### 14. SQL validator rejected valid queries that reference their own column aliases
+
+**Found by**: the updated live-Groq Playwright test for the multi-agent page. Asked "Which region has the highest total revenue?", Groq produced `SELECT region, SUM(revenue) AS total_revenue FROM dataset GROUP BY region ORDER BY total_revenue DESC`, and the SQL Analyst agent failed with `Column 'total_revenue' is not in the dataset's schema`.
+
+**Root cause**: the column-allowlist loop in `app/ai/sql_validator.py` had a comment saying it skips aliases of computed expressions, but the code never did - every `exp.Column` was checked against the dataset schema, including `ORDER BY <alias>` references. Fake-client tests never produced that query shape; a real LLM produces it constantly.
+
+**Fix**: names the query itself defines (projection aliases, derived-table column lists) are added to the allowlist. This does not widen access - DuckDB only ever sees the single dataset view, so an alias can only name something computed from it. Added 3 regression tests, including one proving an unknown *source* column (`SUM(salary) AS total ... ORDER BY total`) is still rejected.
+
+### 15. Two "Groq not configured" tests depended on the ambient environment
+
+**Found by**: full `pytest` run after adding the key - `test_ask_reports_blocked_when_groq_not_configured` and `test_agents_ask_reports_blocked_when_groq_not_configured` failed because `.env` now has a key.
+
+**Fix**: both tests now force the no-key state by overriding `_get_chat_client_dependency` to return `None`, instead of assuming no key is present. Same class of issue as the ambient-DB assumptions fixed on 2026-12-18.
+
+### 16. Rate-limit middleware wedged a later request after the browser aborted earlier ones
+
+**Found by**: the full Playwright suite after wiring rate limiting. `computing a KPI on the analytics page renders a real chart` failed every time: the KPI request returned, but the chart request sent right after it never got a response (status `-1` in the Playwright trace), leaving the button on "Computing…". Isolated, the same flow passed, and direct API calls to the chart endpoint (including CORS preflight and an `Origin` header) returned in about 1s.
+
+**Root cause**: slowapi's `SlowAPIMiddleware` is built on Starlette's `BaseHTTPMiddleware`. Earlier steps in that serial test navigate away mid-request, so the browser aborts in-flight fetches (`net::ERR_ABORTED`). Requests that went through `BaseHTTPMiddleware` after those disconnects could hang. This is a known weakness of that middleware class. It only showed in the serial browser flow because only a real browser aborts requests like that.
+
+**Fix**: switched to slowapi's pure-ASGI `SlowAPIASGIMiddleware` (same limits, same behavior, no `BaseHTTPMiddleware`). Then `dataset-upload.spec.ts` passed twice in a row (12/12, failing every time before), and the full suite passed 27/27.
+
+**Bug-hunting note**: uvicorn's log, redirected to a file, is block-buffered and looked as though the request never arrived. Run it with `PYTHONUNBUFFERED=1` when debugging from logs.
+
+### 17. AI answers took ~14s each once Groq's per-minute token limit was hit
+
+**Found by**: the first live golden-suite run (Module 13). Cases 6-11 each took ~13.7s, though all passed.
+
+**Root cause**: Groq's free plan allows 8,000 tokens/min per model. Past that, Groq returns 429. The Groq SDK's default `max_retries=2` then silently slept and retried, so users just saw a slow answer, with no error and no record of why. The daily limit (100 requests/model) would have produced the same silent stalls and then a raw 500.
+
+**Fix**: SDK retries are off (`max_retries=0`). `GroqChatClient` handles 429 itself: it waits only if `retry-after` is 5s or less; otherwise it puts the model on cooldown and falls back to the next model in `GROQ_FALLBACK_MODELS`. If every model is limited, it raises `AIQuotaExceededError`, which the API turns into a `429` with a readable message and `Retry-After`, recorded as outcome `rate_limited`. Covered by `tests/test_groq_fallback.py` (fake SDK and clock, no real calls).
+
+### Process note: Playwright cold-start timeouts are environmental, not app bugs
+
+Running a single test via `-g` when no servers are up makes Playwright start `npm run dev` cold, and Next.js dev compiles each route on first visit - registration/automation tests then hit the 30s test timeout. With the backend and frontend already running (`reuseExistingServer: true`), the same test passes in ~19s and the full suite passes 19/19. If a single-test run times out at `goto`/`toHaveURL`, start both servers first before treating it as a bug. Also: `npm run build` writes the same `.next` directory the running `next dev` uses and breaks it (500s). Stop the dev server, `rm -rf .next`, and restart after a production build.
+
 ## Known non-bugs (verified, not fixed, because they're correct behavior)
 
 - Backend returns `503` with `blocked_reason: "database_not_configured"` for any DB-backed endpoint when `DATABASE_URL` is unset, instead of a raw `500`. This is intentional (see `app/core/database.py`), confirmed by both `pytest` and the Playwright suite.

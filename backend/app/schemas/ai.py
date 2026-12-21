@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from pydantic import BaseModel
@@ -21,3 +22,8 @@ class AskResponseOut(BaseModel):
     rows: list[dict[str, Any]] | None = None
     row_count: int | None = None
     explanation: str | None = None
+    # Module 13: the recorded interaction (for feedback) and the automatic
+    # quality checks run on this answer.
+    interaction_id: uuid.UUID | None = None
+    checks: list[dict[str, Any]] = []
+    grounding: dict[str, Any] | None = None

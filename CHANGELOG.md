@@ -55,3 +55,29 @@
 - Wrote 3 real, JSON-valid, importable n8n workflow templates (scheduled dataset analysis + quality notification, revenue threshold alert, webhook-triggered agent task) targeting the actual `/analytics`, `/profiling`, and `/agents` endpoints already built, plus a README stating plainly what is and isn't verified.
 - `/dashboard/automation` page: workflow picker, separate "request" vs. "approved trigger" buttons so the approval gate is visible and operable, execution history.
 - Backend test count: 179 → 197, all passing (ran twice, including one accidental duplicate run, both 197/197 - not a fluke).
+
+## 2026-12-21 — Groq connected, live LLM verification
+
+- Real `GROQ_API_KEY` configured; default model changed to `openai/gpt-oss-120b` (`llama-3.3-70b-versatile` is retired on Groq).
+- Fixed: `GROQ_API_BASE` doubled the `/openai/v1` path prefix.
+- Fixed: SQL validator rejected queries that `ORDER BY` their own aliases.
+- Tests: no-key tests no longer depend on the ambient env; E2E AI/agent tests assert on real answers.
+
+## 2026-12-21 — Module 12: RBAC, organization management, audit log, rate limiting
+
+- Roles are now enforced on every org-scoped endpoint (viewer < analyst < admin < owner); previously any member could do anything.
+- Organizations: details/rename, members, role changes, remove/leave, owner protection; email-bound, hashed, single-use, expiring invitation links (new and existing users).
+- Audit log of sign-ins (including failures), membership changes and data-changing actions, with an admin page and filters.
+- Rate limiting on auth (per IP), AI (per user) and all endpoints (per user).
+- Change-password endpoint and account page; org switcher and role badge; team, audit, account and invite pages.
+- Fixed: `SlowAPIMiddleware` (BaseHTTPMiddleware) hung requests after browser-aborted fetches; now uses `SlowAPIASGIMiddleware`.
+- Migration `0007_org_management_audit` (applied to Neon).
+
+## 2026-12-21 — Module 13: AI Evaluation & Observability
+
+- Every AI question and every model call is recorded (purpose, model, latency, tokens, errors), with automatic quality checks per answer, including detection of numbers that don't trace back to the data.
+- Thumbs up/down feedback on AI and agent answers.
+- Golden evaluation suite (11 cases, expected answers computed from reference SQL), runnable from the dashboard or CLI. Live: 11/11.
+- `/dashboard/ai-observability` for admins.
+- Groq rate limits: automatic fallback across models (`GROQ_FALLBACK_MODELS`) and a clear 429 when all are exhausted, instead of silent ~14s stalls.
+- Migration `0008_ai_observability` (applied to Neon).

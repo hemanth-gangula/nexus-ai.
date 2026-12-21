@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1.agents import router as agents_router
 from app.api.v1.ai import router as ai_router
+from app.api.v1.ai_observability import router as ai_observability_router
 from app.api.v1.alerts import router as alerts_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.automation import router as automation_router
@@ -29,6 +30,7 @@ api_router.include_router(ml_router)
 api_router.include_router(ai_router)
 api_router.include_router(rag_router)
 api_router.include_router(agents_router)
+api_router.include_router(ai_observability_router)
 api_router.include_router(automation_router)
 api_router.include_router(reports_router)
 api_router.include_router(alerts_router)

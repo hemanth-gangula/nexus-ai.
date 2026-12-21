@@ -4,6 +4,7 @@ from app.ai.groq_client import ChatClient
 from app.ai.prompts import build_explanation_system_prompt, build_explanation_user_prompt, build_sql_system_prompt
 from app.ai.query_engine import QueryExecutionError, QueryTimeoutError, execute_validated_query
 from app.ai.sql_validator import UnsafeSQLError, validate_select_only_sql
+from app.observability.tracing import llm_purpose
 
 
 class AiService:
@@ -30,7 +31,8 @@ class AiService:
             }
 
         system_prompt = build_sql_system_prompt(columns)
-        raw_sql = self.client.complete(system_prompt, question).strip()
+        with llm_purpose("nl_sql.generate_sql"):
+            raw_sql = self.client.complete(system_prompt, question).strip()
         # Models sometimes wrap SQL in markdown fences despite instructions
         # not to - strip them defensively before validation, never before.
         if raw_sql.startswith("```"):
@@ -77,7 +79,8 @@ class AiService:
         explanation_prompt = build_explanation_user_prompt(
             question, validated.sql, execution["columns"], execution["rows"]
         )
-        explanation = self.client.complete(build_explanation_system_prompt(), explanation_prompt).strip()
+        with llm_purpose("nl_sql.explain"):
+            explanation = self.client.complete(build_explanation_system_prompt(), explanation_prompt).strip()
 
         return {
             "blocked": False,

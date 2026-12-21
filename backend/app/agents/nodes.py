@@ -1,3 +1,4 @@
+import asyncio
 import time
 
 from app.agents.context import AgentContext
@@ -7,6 +8,7 @@ from app.agents.supervisor import build_plan
 from app.analytics.kpi import InvalidMetricColumnError, compute_kpi
 from app.ml.forecasting import InsufficientDataError, InvalidColumnError, forecast
 from app.profiling.profiler import profile_dataset
+from app.observability.tracing import llm_purpose
 from app.services.ai_service import AiService
 
 
@@ -20,7 +22,9 @@ def make_supervisor_node(context: AgentContext):
             return {"plan": [], "plan_index": 0, "blocked": True, "blocked_reason": "groq_not_configured", "execution_log": []}
 
         started_at = time.monotonic()
-        plan = build_plan(context.chat_client, state["question"])
+        # LLM calls are blocking HTTP; run them off the event loop so one
+        # slow (or rate-limit-waiting) request doesn't stall the server.
+        plan = await asyncio.to_thread(build_plan, context.chat_client, state["question"])
         log_entry = _timed_entry("supervisor", "ok", f"plan: {plan}", started_at)
         return {"plan": plan, "plan_index": 0, "blocked": False, "execution_log": [log_entry]}
 
@@ -56,7 +60,7 @@ def make_sql_analyst_node(context: AgentContext):
             status, detail = "skipped", "no dataset"
         else:
             service = AiService(context.chat_client)
-            result = service.ask(context.df, context.columns, state["question"])
+            result = await asyncio.to_thread(service.ask, context.df, context.columns, state["question"])
             status = "error" if result.get("sql_rejected") or result.get("execution_failed") else "ok"
             detail = result.get("rejection_reason") or result.get("execution_error") or "query executed"
 
@@ -196,7 +200,10 @@ def make_reporting_node(context: AgentContext):
             "rag_research": state.get("rag_research_result"),
             "automation": state.get("automation_result"),
         }
-        final_answer = context.chat_client.complete(REPORTING_SYSTEM_PROMPT, str(summary_input))
+        with llm_purpose("agents.report"):  # to_thread copies this context into the worker
+            final_answer = await asyncio.to_thread(
+                context.chat_client.complete, REPORTING_SYSTEM_PROMPT, str(summary_input)
+            )
         log_entry = _timed_entry("reporting", "ok", "synthesized final answer", started_at)
         return {"final_answer": final_answer, "execution_log": state.get("execution_log", []) + [log_entry]}
 

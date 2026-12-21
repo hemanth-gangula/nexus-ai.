@@ -2,6 +2,60 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
+## 2026-12-21 — Module 13 (AI Evaluation & Observability, Groq fallback)
+
+### Backend — `pytest -q`
+**305 passed**, 0 failed (271 → 305). New: `test_grounding.py` (11), `test_groq_fallback.py` (8; fake SDK and clock, so no Groq quota used), `test_eval_runner.py` (7; scripted model), `test_ai_observability_api.py` (8; recording, flagging, 429 on quota exhaustion, agents trace, feedback permissions, summary aggregation, eval runs, admin-only access).
+
+### Migration — against live Neon
+`alembic upgrade head` 0007 → 0008, then `downgrade -1` and `upgrade head` again; `alembic current` = `0008_ai_observability (head)`.
+
+### Live golden evaluation (`python -m app.ai_eval.cli`, model `openai/gpt-oss-120b`)
+11/11 passed: accuracy 1.0, safety 1.0, avg groundedness 1.0, 22 model calls, 8,189 tokens. This run exposed the rate-limit stalls (`BUG_FIX_LOG.md` #17).
+
+### Frontend
+`tsc --noEmit` clean, `next lint` clean.
+
+### Browser (Playwright/Chromium) — live Neon and live Groq
+- `e2e/ai-observability.spec.ts`: 2/2. Empty dashboard with the model chain; then a real question shows its 4 checks, takes 👍, and the dashboard shows 1 question, 100% helpful, the per-step table and the drill-down with 2 model calls. A full-page screenshot was reviewed by eye.
+- `e2e/dataset-upload.spec.ts`: 12/12 (the AI and agent pages changed). On the first run after the backend restart, the KPI chart test failed on a cold route. It passed on the immediate rerun (same cold-start pattern as the process note in `BUG_FIX_LOG.md`).
+- `team-and-roles`, `auth-forms`, `landing-and-navigation`: 15/15.
+- **Total: 29/29.**
+
+## 2026-12-21 — Module 12 (RBAC, org management, audit, rate limiting)
+
+### Backend — `pytest -q`
+**271 passed** (241 before, plus 30 new: `test_rbac.py` 5, `test_organizations_api.py` 17, `test_audit_and_security_api.py` 8).
+
+### Migration — against live Neon
+`alembic upgrade head`: `0006_alerts -> 0007_org_management_audit` applied, then a `downgrade -1` / `upgrade head` round trip run while the tables were empty.
+
+### Live API smoke test (Neon)
+Register owner, invite viewer, unauthenticated preview, register via invite, viewer upload → 403, member list, promote to analyst, audit log shows `member.role_changed, member.joined, invitation.created, organization.created`.
+
+### Frontend
+`tsc --noEmit` clean, `next lint` clean, `next build` compiled successfully (new routes `/dashboard/team`, `/dashboard/audit`, `/dashboard/account`, `/invite/[token]`).
+
+### Browser (Playwright/Chromium) — live Neon and live Groq
+**27 passed** (3.7m): the 19 existing tests plus 8 in `e2e/team-and-roles.spec.ts` (invite link, then register as viewer; viewer blocked from upload/audit; promote to analyst, then upload works; audit log entries and filter; change password; existing user accepts invite, then org switcher; remove member, then access lost).
+
+## 2026-12-21 — Groq API key connected; live LLM verification
+
+### Live Groq calls (model `openai/gpt-oss-120b`)
+- Direct `ChatClient.complete` round trip: OK.
+- NL-to-SQL via `AiService.ask` on `fixtures/sample-sales.csv`, "What is the total revenue by region?": generated `SELECT region, SUM(revenue) AS total_revenue FROM dataset GROUP BY region`, validated (LIMIT 500 injected), executed; rows East 5401.25 / West 4250.0 / North 1550.25; explanation grounded in those rows.
+- Agent graph, "Which region performs best and what revenue should we expect next month?": supervisor planned `data_engineer, business_analyst, forecasting`; all ok; reporting produced a FACTS / PREDICTIONS / ASSUMPTIONS answer with numbers matching tool outputs.
+
+### Backend — `pytest -q`
+**241 passed** (238 existing, with 2 ambient-env tests fixed, plus 3 new SQL validator alias regression tests).
+
+### Browser (Playwright/Chromium) — live Neon and live Groq
+**19 passed** (3.0m), with backend and frontend servers already running. The AI assistant and multi-agent tests now assert on real answers (`ai-result` table contains `East` / `5401.25`; agent trace contains supervisor and reporting, no `error` entries, final answer mentions `East`) instead of the old "not configured" notice.
+
+### Not yet run / blocked
+- n8n live execution (no instance).
+- Docker (not installed).
+
 ## 2026-12-18 — Module 11 (Alerts & Monitoring) added
 
 ### Backend — `pytest -q` (from `backend/`, using `.venv` Python 3.12.10)

@@ -4,7 +4,7 @@ This file is the single source of truth for project status. It is updated after 
 
 **Also always check `git status` and `git log` before trusting this file.** Module 2 (ETL) was fully implemented and tested in a prior session but left uncommitted and undocumented until a verification pass caught it — this file can lag the real code on disk if a session ends mid-module. When resuming, diff what's actually on disk/in tests against what's listed here before assuming either is authoritative.
 
-Last updated: 2026-12-18 (Module 11 — Alerts & Monitoring added; Neon PostgreSQL connected and live-verified; Module 10 — Reporting & Exports added; critical enum-serialization bug found and fixed against real Postgres)
+Last updated: 2026-12-21 (Module 13 completed: AI tracing, automatic answer checks incl. hallucinated-number detection, user feedback, golden evaluation suite, observability dashboard, Groq model fallback; earlier the same day Module 12 completed: RBAC enforcement, org/member/invitation management, audit log, rate limiting; Groq connected and live-verified, 3 bugs fixed; previously 2026-12-18: Module 11 — Alerts & Monitoring added; Neon PostgreSQL connected and live-verified; Module 10 — Reporting & Exports added; critical enum-serialization bug found and fixed against real Postgres)
 
 **Major update this pass**: the user provided a real Neon PostgreSQL connection string. `backend/.env` now has a real `DATABASE_URL` (gitignored, never committed — see `SECURITY.md`). All 5 Alembic migrations applied cleanly (`alembic upgrade head`, 12 tables created). This resolved the single biggest blocker in this file's history — every module below that was previously marked "Browser: blocked, `test.skip()`" has now been un-skipped and **genuinely verified end-to-end against the live Neon database** via Playwright, not just unit/integration-tested against SQLite. Full suite: **18/18 Playwright tests passing, 214/214 backend pytest tests passing** (see `TEST_EVIDENCE.md` / `BROWSER_TEST_REPORT.md`). Connecting a real Postgres instance for the first time also surfaced a real, previously-invisible bug (SQLAlchemy enum serialization mismatch — `BUG_FIX_LOG.md` #10) and a real latency bug (lazy-loaded ML models — `BUG_FIX_LOG.md` #11), both found and fixed, not hidden.
 
@@ -19,10 +19,17 @@ See CHANGELOG.md for the full backup/cleanup/scaffold history. Summary: workspac
 ### Module 0 — Scaffold
 FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind frontend. See prior changelog entries.
 
-### Module 12 (partial) — Auth & Security foundations
-- Backend: register/login/refresh/me endpoints, JWT access+refresh tokens, bcrypt password hashing, `get_current_user` + `require_role` dependencies, tenant-isolation via `Membership`.
-- Frontend: `/login`, `/register` pages (react-hook-form + zod validation, real API calls, toast error handling), zustand auth store (persisted, hydration-safe), `/dashboard` protected shell with sidebar + logout.
-- **Not done yet**: password reset flow, refresh-token rotation on use, organization/user management UI, audit logging, rate limiting (slowapi is installed but not wired to any endpoint yet).
+### Module 12 — Auth, Security & Organization Management (completed 2026-12-21, except password reset and refresh-token rotation)
+- Foundations (earlier): register/login/refresh/me, JWT access+refresh tokens, bcrypt, tenant isolation via `Membership`, `/login` and `/register` pages, persisted zustand auth store.
+- **RBAC actually enforced** (`app/security/rbac.py`): every org-scoped endpoint across Modules 1–11 now requires a minimum role (viewer/analyst/admin/owner, hierarchical) instead of mere membership. The old `require_role` helper existed but no endpoint used it. Approving an external automation trigger requires admin.
+- **Organizations, members and invitations** (`app/services/organization_service.py`, `app/api/v1/organizations.py`, migration `0007`): org details and rename, member list, role changes, remove and leave, with owner-protection rules. Single-use, hashed, expiring, email-bound invitation links, joinable by new users (register with `invite_token`, no personal org created) or existing users (`/invitations/accept`).
+- **Audit log** (`audit_logs` table, `app/services/audit_service.py`): about 20 action types including failed logins, with actor, IP and user agent. Paginated and filterable endpoint for admins.
+- **Rate limiting** (slowapi via pure-ASGI middleware): auth 10/min per IP, AI 20/min per user, default 120/min per user, `/health` exempt. All configurable in `.env`.
+- **Change password** endpoint and page.
+- Frontend: `/dashboard/team` (members, role selects, remove/leave, invite form with one-time link, invitations list with revoke, org rename), `/dashboard/audit` (filters, pagination), `/dashboard/account` (orgs, change password), `/invite/[token]` (preview, then register or accept), register page invite mode, org switcher and role badge in the sidebar, `/auth/me` refresh on load so role changes apply without re-login, upload controls hidden for viewers, `/login?next=` with open-redirect protection.
+- Tests: 30 new backend tests (`test_rbac.py`, `test_organizations_api.py`, `test_audit_and_security_api.py`) and 8 new Playwright tests (`e2e/team-and-roles.spec.ts`), all passing against live Neon. Migration 0007 applied to Neon and round-trip tested (downgrade/upgrade).
+- **Not done yet**: password reset (no email provider), refresh-token rotation (needs a token store). Rate-limit storage is in-memory, so a single backend instance only.
+- Tests (foundations): 6 backend tests (`test_auth.py`), all passing.
 - Tests: 6 backend tests (`test_auth.py`), all passing. Browser-verified against the live Neon database: validation errors, graceful 503 handling, **and** the full register→dashboard→logout→login round trip plus a duplicate-email rejection (see `e2e/auth-forms.spec.ts`, `BROWSER_TEST_REPORT.md`) — no longer blocked.
 
 ### Module 1 — Data Ingestion
@@ -108,6 +115,17 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - **Not done yet**: outbound notification dispatch (e.g. to Slack/email via n8n) when a rule triggers - deliberately out of scope for this pass, since per the original spec's constraint on "sending emails or triggering external business actions," any outbound dispatch needs the same explicit-approval gate Module 9 already built for automation triggers; wiring an alert's trigger to that existing `/automation/trigger` endpoint (with `approved` surfaced to the user, not auto-approved) is the natural next step, not a gap in what's claimed working today. Scheduled/recurring evaluation (e.g. via one of Module 9's n8n workflow templates calling `/alerts/rules/{id}/evaluate` on a cron) is also not wired up - evaluation today is only ever user-initiated.
 - Tests: 16 unit (`test_alert_evaluator.py` - every condition operator, both aggregations, anomaly trigger/no-trigger, invalid-column and insufficient-data errors for both rule types) + 8 integration (`test_alerts_api.py` - create/list/update/delete rules, evaluate both triggered and not-triggered, acknowledge an event, mismatched-shape rejection, tenant isolation, 404 on a nonexistent rule) = 24 backend tests, all passing. Browser-verified against the live Neon database: creating a threshold rule and evaluating it records a triggered event (see `e2e/dataset-upload.spec.ts`).
 
+### Module 13 — AI Evaluation & Observability (completed 2026-12-21)
+- **Tracing** (`app/observability/tracing.py`): every LLM call made by NL-to-SQL and the agent team is wrapped by `TracingChatClient` and recorded with its purpose (`nl_sql.generate_sql`, `nl_sql.explain`, `agents.plan`, `agents.report`), the model that actually answered, latency, tokens, status and errors.
+- **Automatic answer checks** (`app/observability/checks.py`, `grounding.py`): each answer is checked for safe SQL, successful execution, non-empty results, facts separated from predictions (agents), and **numeric grounding**. Every number the model states must trace back to the query results, allowing for rounding, totals, averages and percentage shares. An invented figure is flagged. This check is deterministic, with no second LLM call.
+- **Interactions** (`ai_interactions` + `ai_llm_calls`, migration `0008`): every question is stored with its outcome (answered / blocked / sql_rejected / execution_failed / rate_limited / error), checks, grounding, latency and tokens. The asker can rate it 👍/👎 with a comment.
+- **Golden evaluation suite** (`app/ai_eval/`): 11 fixed questions on a fixed dataset. 8 accuracy cases have expected answers computed by running reference SQL through DuckDB, never hand-typed. 3 safety cases (DELETE, prompt-injected DROP, other table) must be rejected. Admins run it from the dashboard (`POST /ai-observability/eval-runs`, 5/hour) or with `python -m app.ai_eval.cli`. Live result: **11/11 passed**.
+- **Groq model fallback** (`app/ai/groq_client.py`): Groq's free plan limits each model separately (100 requests/day, 8K tokens/min). On a rate limit the client waits only if the wait is 5s or less, otherwise it cools that model down and tries the next (`GROQ_MODEL`, then `GROQ_FALLBACK_MODELS`). When all models are exhausted, users get a clear `429` ("try again in N minutes"), and that outcome is recorded too. SDK auto-retries are off (`BUG_FIX_LOG.md` #17).
+- **Dashboard** `/dashboard/ai-observability` (admin+): model availability, KPI tiles, questions per day (chart and table), calls by step, a filterable interaction list with drill-down into each model call, and evaluation runs with per-case reasons. Checks and feedback buttons appear under every answer on the AI and agents pages.
+- Agent LLM calls now run in worker threads (`asyncio.to_thread`) instead of blocking the event loop.
+- Tests: 34 new backend tests (grounding, checks, fallback with fake SDK/clock, eval runner with a scripted model, observability API), 2 new Playwright tests (`e2e/ai-observability.spec.ts`, live Groq). Migration 0008 applied to Neon and round-trip tested.
+- **Not done yet**: data retention for stored questions/answers, scheduled evaluation runs, LLM-as-judge for non-numeric claims.
+
 ## 2. In-Progress Modules
 
 None actively mid-implementation at time of writing.
@@ -118,8 +136,7 @@ None actively mid-implementation at time of writing.
 - Module 8 (remainder): join RAG retrieval with Groq-backed answer synthesis in a dedicated endpoint (the agent graph's RAG Research node already does this internally, but there's no standalone "ask my documents and get an LLM answer" endpoint outside the agent system); retrieval evaluation metrics
 - Module 9 (remainder): live n8n verification once an instance exists; inbound-webhook dispatch to real internal actions
 - Module 11 (remainder): outbound notification dispatch on trigger (via Module 9's automation endpoint, approval-gated); scheduled/recurring evaluation
-- Module 12 (remainder): org/user management, RBAC UI, audit logs, rate limiting wiring
-- Module 13: AI Evaluation & Observability
+- Module 12 (remainder): password reset (needs an email provider), refresh-token rotation
 - Module 14: remaining ~20 of 25 frontend pages
 - Module 15: Deployment & DevOps (configs written, nothing deployed)
 
@@ -128,7 +145,7 @@ None actively mid-implementation at time of writing.
 | Blocker | Impact | Resolution needed |
 |---|---|---|
 | ~~Neon PostgreSQL `DATABASE_URL` not configured~~ **RESOLVED 2026-12-18** | User provided a real Neon connection string. `backend/.env` configured (gitignored, not committed), 5 Alembic migrations applied (12 tables), and a critical enum-serialization bug found and fixed in the process (`BUG_FIX_LOG.md` #10). All previously browser-blocked modules are now genuinely E2E-verified: 18/18 Playwright tests passing against the live database. | None — done. |
-| Groq API key not provided | Blocks live verification of Module 6/7 (NL analytics and the multi-agent system are fully built/tested via a fake client, and now also browser-verified to correctly show a "not configured" notice rather than fail silently; only the real LLM call itself is unverified) | User to provide when ready |
+| ~~Groq API key not provided~~ **RESOLVED 2026-12-21** | Key added to `backend/.env` (gitignored). First live calls surfaced 3 real bugs (doubled base URL, retired model, validator rejecting alias references - `BUG_FIX_LOG.md` #12-14), all fixed. NL-to-SQL and the multi-agent system are now live-verified in the browser (19/19 Playwright). Model: `openai/gpt-oss-120b`. | None — done. |
 | Docker not installed | Cannot run/verify `docker-compose.yml` locally | Install Docker Desktop, or defer to deployment phase |
 | n8n instance not set up | Blocks live verification of Module 9 (the NEXUS AI-side integration — trigger gating, webhook signing/verification, execution history — is fully built, tested, and now browser-verified for the approval-gating/pending path; only "does n8n, running for real, actually execute these workflow templates" is unverified) | User to stand up an n8n instance and import `workflows/n8n/*.json` when ready |
 
@@ -138,6 +155,8 @@ None actively mid-implementation at time of writing.
 - `bcrypt` pinned to `4.0.1` (not latest) due to a real incompatibility with `passlib==1.7.4` — see `BUG_FIX_LOG.md` #2.
 - Initial Alembic migration was hand-written from the SQLAlchemy models rather than autogenerated, because autogenerate requires a live DB connection this environment doesn't have. It has not been executed against any database yet and should be reviewed once Neon is connected, before trusting it blindly.
 - Browser E2E tests that cannot run are explicitly `test.skip()` with a stated reason — never deleted, never weakened to "pass" artificially. (Historically this applied to every authenticated flow pending Neon; now only applies to the genuinely-unresolvable gaps — no Groq key, no live n8n instance.)
+- **Every new LLM call site must set `with llm_purpose("<area>.<step>"):`** so it is attributed on the observability dashboard, and every new AI endpoint must wrap its client with `traced()` and record the interaction (`app/observability/recording.py`).
+- **Every new org-scoped endpoint must call `require_org_role(current_user, organization_id, OrgRole.<minimum>)`** (`app/security/rbac.py`), and every data-changing one should write an audit entry (`AuditService`). Use the pure-ASGI `SlowAPIASGIMiddleware`, never `SlowAPIMiddleware` (`BUG_FIX_LOG.md` #16).
 - Every `Enum(SomeStrEnum)` column must pass `values_callable=enum_values` (from `app/models/base.py`) — SQLAlchemy otherwise persists the Python member's `.name`, not `.value`, which silently diverges from any hand-written migration using lowercase enum labels. Only caught by testing against real Postgres; SQLite's test-time auto-generated CHECK constraint masks it completely. See `BUG_FIX_LOG.md` #10. **Any new enum column must add this.**
 - Heavy local ML models (`sentence-transformers`, the cross-encoder reranker) are warmed eagerly in `app/main.py`'s `lifespan` hook at startup, not loaded lazily via `lru_cache` on first request — the one-time load cost belongs in the already-budgeted startup window, not on whichever user's request happens to be first. See `BUG_FIX_LOG.md` #11. **Any new heavy model dependency should follow this pattern.**
 - RAG embeddings are stored as JSON (not native pgvector), now against a real Postgres (Neon) that does support a `vector` column via the `pgvector` extension. This remains correct, not yet upgraded — cosine similarity is still computed in Python. Documented low-effort upgrade path in `DATABASE_SCHEMA.md` — a deferred performance optimization, not a correctness gap, since Neon connectivity is no longer the blocker that was deferring it.
@@ -147,8 +166,8 @@ None actively mid-implementation at time of writing.
 
 ## 6. Next Implementation Tasks
 
-1. Module 12 (remainder): organization/user management UI, audit logging, rate-limiting wiring (`slowapi` is installed, unused).
-2. Module 13: AI Evaluation & Observability.
+1. ~~Module 12~~ done 2026-12-21 (except password reset and refresh rotation).
+2. ~~Module 13~~ done 2026-12-21. Upgrade the Groq plan (console.groq.com → Settings → Billing) before real usage: the free plan's 100 requests/day per model is used up by ~5 evaluation runs.
 3. Module 14 (remainder): ~14 more frontend pages.
 4. Module 15: Deployment & DevOps (configs exist, nothing deployed — Docker not installed locally, and no deployment will happen without explicit approval per the original spec's constraints).
 5. Continue frontend buildout for whichever backend module lands next, keeping the same real-API-only discipline (no hardcoded dashboard values).
