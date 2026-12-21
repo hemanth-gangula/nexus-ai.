@@ -20,15 +20,11 @@ from app.schemas.alerts import (
     UpdateAlertRuleRequest,
 )
 from app.services.alert_service import AlertService
+from app.models.membership import OrgRole
+from app.security.rbac import require_org_role
+from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
-
-
-def _require_membership(current_user: User, organization_id: uuid.UUID):
-    if not any(m.organization_id == organization_id for m in current_user.memberships):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
-        )
 
 
 async def _load_dataset_df(session: AsyncSession, dataset_id: uuid.UUID, organization_id: uuid.UUID) -> pd.DataFrame:
@@ -49,8 +45,9 @@ async def create_alert_rule(
     body: CreateAlertRuleRequest,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
 
     dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
     if dataset is None:
@@ -58,6 +55,10 @@ async def create_alert_rule(
 
     service = AlertService(session)
     rule = await service.create_rule(organization_id, current_user.id, dataset_id, body.model_dump())
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.ALERT_RULE_CREATED, current_user, "alert_rule", rule.id,
+        {"name": rule.name, "dataset_id": str(dataset_id)}, meta,
+    )
     return AlertRuleOut.model_validate(rule)
 
 
@@ -68,7 +69,7 @@ async def list_alert_rules(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     rules = await AlertRuleRepository(session).list_for_org(organization_id, dataset_id)
     return [AlertRuleOut.model_validate(r) for r in rules]
 
@@ -80,14 +81,19 @@ async def update_alert_rule(
     body: UpdateAlertRuleRequest,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
     rule = await AlertRuleRepository(session).get_by_id_for_org(rule_id, organization_id)
     if rule is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert rule not found")
 
     service = AlertService(session)
     rule = await service.update_rule(rule, body.model_dump())
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.ALERT_RULE_UPDATED, current_user, "alert_rule", rule.id,
+        {"name": rule.name, "changes": body.model_dump(mode="json", exclude_unset=True)}, meta,
+    )
     return AlertRuleOut.model_validate(rule)
 
 
@@ -97,13 +103,19 @@ async def delete_alert_rule(
     organization_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
     rule = await AlertRuleRepository(session).get_by_id_for_org(rule_id, organization_id)
     if rule is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert rule not found")
 
+    rule_name = rule.name
     await AlertService(session).delete_rule(rule)
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.ALERT_RULE_DELETED, current_user, "alert_rule", rule_id,
+        {"name": rule_name}, meta,
+    )
 
 
 @router.post("/rules/{rule_id}/evaluate", response_model=EvaluateAlertResponse)
@@ -113,7 +125,7 @@ async def evaluate_alert_rule(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
     rule = await AlertRuleRepository(session).get_by_id_for_org(rule_id, organization_id)
     if rule is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert rule not found")
@@ -142,7 +154,7 @@ async def list_alert_events(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     events = await AlertEventRepository(session).list_for_org(organization_id, status_filter, alert_rule_id)
     return [AlertEventOut.model_validate(e) for e in events]
 
@@ -155,7 +167,7 @@ async def update_alert_event_status(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
     event = await AlertEventRepository(session).get_by_id_for_org(event_id, organization_id)
     if event is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert event not found")

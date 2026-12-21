@@ -39,7 +39,11 @@ export const useAuthStore = create<AuthState>()(
       setUser: (user) =>
         set((state) => ({
           user,
-          activeOrganizationId: state.activeOrganizationId ?? user.memberships[0]?.organization_id ?? null,
+          // Keep the selected org only while the user is still a member of it
+          // (they may have been removed, or just left).
+          activeOrganizationId: user.memberships.some((m) => m.organization_id === state.activeOrganizationId)
+            ? state.activeOrganizationId
+            : (user.memberships[0]?.organization_id ?? null),
         })),
       setActiveOrganization: (organizationId) => set({ activeOrganizationId: organizationId }),
       logout: () => set({ accessToken: null, refreshToken: null, user: null, activeOrganizationId: null }),

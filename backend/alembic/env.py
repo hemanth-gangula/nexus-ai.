@@ -6,7 +6,18 @@ from sqlalchemy import engine_from_config, pool
 from app.core.config import get_settings
 from app.core.database import Base
 # Import all model modules so they register on Base.metadata before autogenerate runs.
-from app.models import alert, dataset, document, membership, organization, report, user, workflow  # noqa: F401
+from app.models import (  # noqa: F401
+    alert,
+    audit_log,
+    dataset,
+    document,
+    invitation,
+    membership,
+    organization,
+    report,
+    user,
+    workflow,
+)
 
 config = context.config
 

@@ -14,6 +14,9 @@ from app.repositories.dataset_repository import DatasetRepository
 from app.repositories.report_repository import ReportRepository
 from app.schemas.reports import GenerateReportRequest, ReportOut
 from app.services.report_service import ReportService
+from app.models.membership import OrgRole
+from app.security.rbac import require_org_role
+from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -25,13 +28,6 @@ _MEDIA_TYPES = {
 }
 
 
-def _require_membership(current_user: User, organization_id: uuid.UUID):
-    if not any(m.organization_id == organization_id for m in current_user.memberships):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
-        )
-
-
 @router.post("/datasets/{dataset_id}/generate", response_model=ReportOut, status_code=status.HTTP_201_CREATED)
 async def generate_report(
     dataset_id: uuid.UUID,
@@ -39,8 +35,9 @@ async def generate_report(
     body: GenerateReportRequest,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
 
     dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
     if dataset is None:
@@ -67,6 +64,10 @@ async def generate_report(
         body.date_column,
         body.include_forecast,
     )
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.REPORT_GENERATED, current_user, "report", report.id,
+        {"dataset_id": str(dataset_id), "format": body.format.value}, meta,
+    )
     return ReportOut.model_validate(report)
 
 
@@ -76,7 +77,7 @@ async def list_reports(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     reports = await ReportRepository(session).list_for_org(organization_id)
     return [ReportOut.model_validate(r) for r in reports]
 
@@ -88,7 +89,7 @@ async def download_report(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     report = await ReportRepository(session).get_by_id_for_org(report_id, organization_id)
     if report is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")

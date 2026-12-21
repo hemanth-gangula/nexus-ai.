@@ -4,12 +4,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { DatasetUploadDropzone } from "@/components/dataset-upload-dropzone";
+import { roleAtLeast, useActiveMembership } from "@/lib/roles";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type { DatasetOut, ImportResultOut } from "@/types/dataset";
 
 export default function DatasetsPage() {
   const organizationId = useAuthStore((s) => s.activeOrganizationId);
+  const membership = useActiveMembership();
   const queryClient = useQueryClient();
 
   const datasetsQuery = useQuery({
@@ -38,7 +40,13 @@ export default function DatasetsPage() {
         <p className="text-sm text-foreground/60">Upload a CSV or Excel file to get started.</p>
       </div>
 
-      <DatasetUploadDropzone organizationId={organizationId} onUploaded={handleUploaded} />
+      {roleAtLeast(membership?.role, "analyst") ? (
+        <DatasetUploadDropzone organizationId={organizationId} onUploaded={handleUploaded} />
+      ) : (
+        <p className="rounded-md border border-white/10 p-4 text-sm text-foreground/60" data-testid="upload-not-permitted">
+          Your role (viewer) can browse and analyze datasets, but uploading needs the analyst role or higher.
+        </p>
+      )}
 
       <div>
         <h2 className="mb-2 text-sm font-medium text-foreground/70">Imported datasets</h2>

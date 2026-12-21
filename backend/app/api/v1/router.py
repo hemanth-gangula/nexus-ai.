@@ -10,6 +10,8 @@ from app.api.v1.etl import router as etl_router
 from app.api.v1.health import router as health_router
 from app.api.v1.ingestion import router as ingestion_router
 from app.api.v1.ml import router as ml_router
+from app.api.v1.organizations import invitations_router
+from app.api.v1.organizations import router as organizations_router
 from app.api.v1.profiling import router as profiling_router
 from app.api.v1.rag import router as rag_router
 from app.api.v1.reports import router as reports_router
@@ -17,6 +19,8 @@ from app.api.v1.reports import router as reports_router
 api_router = APIRouter()
 api_router.include_router(health_router)
 api_router.include_router(auth_router)
+api_router.include_router(organizations_router)
+api_router.include_router(invitations_router)
 api_router.include_router(ingestion_router)
 api_router.include_router(etl_router)
 api_router.include_router(profiling_router)

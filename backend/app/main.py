@@ -3,10 +3,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIASGIMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import DatabaseNotConfiguredError
+from app.security.rate_limit import limiter
 
 settings = get_settings()
 
@@ -37,6 +40,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.state.limiter = limiter
+# Applies the default per-user limit to every route; tighter per-endpoint
+# limits are declared with @limiter.limit(...) on the route itself.
+# The pure-ASGI variant on purpose: SlowAPIMiddleware is built on
+# BaseHTTPMiddleware, which wedged a later request after the browser aborted
+# earlier ones (found by the Playwright analytics test - BUG_FIX_LOG #16).
+app.add_middleware(SlowAPIASGIMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
@@ -53,6 +64,15 @@ async def database_not_configured_handler(request: Request, exc: DatabaseNotConf
     return JSONResponse(
         status_code=503,
         content={"detail": str(exc), "blocked_reason": "database_not_configured"},
+    )
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
+    return JSONResponse(
+        status_code=429,
+        content={"detail": f"Too many requests - limit is {exc.detail}. Please wait a moment and try again."},
+        headers={"Retry-After": "60"},
     )
 
 

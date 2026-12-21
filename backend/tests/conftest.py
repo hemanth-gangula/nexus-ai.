@@ -7,7 +7,18 @@ from app.core.database import Base, get_db
 from app.main import app
 
 # Imported so every model registers on Base.metadata before create_all runs.
-from app.models import alert, dataset, document, membership, organization, report, user, workflow  # noqa: F401
+from app.models import (  # noqa: F401
+    alert,
+    audit_log,
+    dataset,
+    document,
+    invitation,
+    membership,
+    organization,
+    report,
+    user,
+    workflow,
+)
 
 
 @pytest.fixture()
@@ -38,3 +49,27 @@ async def async_client(db_session):
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _rate_limits_off_by_default():
+    # Every test client shares one "IP", so the auth limit (10/min) would
+    # throttle ordinary tests that register several accounts. Tests that
+    # exercise rate limiting turn it back on via the `rate_limits_on` fixture.
+    from app.security.rate_limit import limiter
+
+    previous = limiter.enabled
+    limiter.enabled = False
+    limiter.reset()
+    yield
+    limiter.enabled = previous
+    limiter.reset()
+
+
+@pytest.fixture()
+def rate_limits_on():
+    from app.security.rate_limit import limiter
+
+    limiter.enabled = True
+    limiter.reset()
+    yield limiter

@@ -25,15 +25,10 @@ from app.schemas.ml import (
     SegmentationRequest,
     SegmentationResultOut,
 )
+from app.models.membership import OrgRole
+from app.security.rbac import require_org_role
 
 router = APIRouter(prefix="/ml", tags=["ml"])
-
-
-def _require_membership(current_user: User, organization_id: uuid.UUID):
-    if not any(m.organization_id == organization_id for m in current_user.memberships):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
-        )
 
 
 async def _load_dataset_df(session: AsyncSession, dataset_id: uuid.UUID, organization_id: uuid.UUID) -> pd.DataFrame:
@@ -55,7 +50,7 @@ async def forecast_dataset(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     df = await _load_dataset_df(session, dataset_id, organization_id)
     try:
         return forecast(df, body.date_column, body.metric_column, body.periods_ahead)
@@ -73,7 +68,7 @@ async def detect_dataset_anomalies(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     df = await _load_dataset_df(session, dataset_id, organization_id)
     try:
         return detect_anomalies(df, body.columns, body.contamination)
@@ -91,7 +86,7 @@ async def segment_dataset(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     df = await _load_dataset_df(session, dataset_id, organization_id)
     try:
         result = segment(df, body.columns, body.n_clusters)

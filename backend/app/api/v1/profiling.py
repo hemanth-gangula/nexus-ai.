@@ -10,18 +10,10 @@ from app.models.user import User
 from app.profiling.profiler import profile_dataset
 from app.repositories.dataset_repository import DatasetRepository
 from app.schemas.profiling import DatasetProfileOut
+from app.models.membership import OrgRole
+from app.security.rbac import require_org_role
 
 router = APIRouter(prefix="/profiling", tags=["profiling"])
-
-
-def _require_membership(current_user: User, organization_id: uuid.UUID):
-    membership = next(
-        (m for m in current_user.memberships if m.organization_id == organization_id), None
-    )
-    if membership is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
-        )
 
 
 @router.get("/datasets/{dataset_id}", response_model=DatasetProfileOut)
@@ -31,7 +23,7 @@ async def profile_dataset_endpoint(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
 
     dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
     if dataset is None:

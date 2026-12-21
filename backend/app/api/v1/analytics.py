@@ -12,18 +12,10 @@ from app.core.database import get_db
 from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
 from app.schemas.analytics import ChartOut, ChartRequest, DatasetSummaryOut, KpiRequest, KpiResultOut
+from app.models.membership import OrgRole
+from app.security.rbac import require_org_role
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
-
-
-def _require_membership(current_user: User, organization_id: uuid.UUID):
-    membership = next(
-        (m for m in current_user.memberships if m.organization_id == organization_id), None
-    )
-    if membership is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
-        )
 
 
 async def _load_dataset_df(session: AsyncSession, dataset_id: uuid.UUID, organization_id: uuid.UUID) -> pd.DataFrame:
@@ -44,7 +36,7 @@ async def dataset_summary(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     df = await _load_dataset_df(session, dataset_id, organization_id)
     return DatasetSummaryOut(
         dataset_id=str(dataset_id),
@@ -61,7 +53,7 @@ async def dataset_kpi(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     df = await _load_dataset_df(session, dataset_id, organization_id)
 
     try:
@@ -85,7 +77,7 @@ async def dataset_chart(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     df = await _load_dataset_df(session, dataset_id, organization_id)
 
     try:

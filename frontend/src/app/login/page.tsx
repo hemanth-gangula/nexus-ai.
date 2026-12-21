@@ -39,7 +39,10 @@ export default function LoginPage() {
       });
       setUser(me.data);
 
-      router.push("/dashboard");
+      // Return to where the user came from (e.g. an invite link), but only to
+      // a same-site path - never an absolute or protocol-relative URL.
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
     } catch (error) {
       toast.error(extractErrorMessage(error));
     }

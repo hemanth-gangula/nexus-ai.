@@ -18,15 +18,11 @@ from app.schemas.etl import (
 )
 from app.schemas.ingestion import DatasetOut
 from app.services.etl_service import EtlService
+from app.models.membership import OrgRole
+from app.security.rbac import require_org_role
+from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
 router = APIRouter(prefix="/etl", tags=["etl"])
-
-
-def _require_membership(current_user: User, organization_id: uuid.UUID):
-    if not any(m.organization_id == organization_id for m in current_user.memberships):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
-        )
 
 
 async def _get_dataset_or_404(session, dataset_id, organization_id):
@@ -44,7 +40,7 @@ async def preview_transformation(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     dataset = await _get_dataset_or_404(session, dataset_id, organization_id)
 
     service = EtlService(session)
@@ -61,8 +57,9 @@ async def apply_transformation(
     body: ApplyRequest,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
     dataset = await _get_dataset_or_404(session, dataset_id, organization_id)
 
     service = EtlService(session)
@@ -77,6 +74,15 @@ async def apply_transformation(
     except InvalidTransformationError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.TRANSFORMATION_APPLIED, current_user, "dataset", new_dataset.id,
+        {
+            "source_dataset_id": str(dataset_id),
+            "steps": [s.type for s in body.steps],
+            "rows_before": history.row_count_before,
+            "rows_after": history.row_count_after,
+        }, meta,
+    )
     return ApplyResponseOut(
         dataset=DatasetOut.model_validate(new_dataset),
         transformation_history_id=history.id,
@@ -91,7 +97,7 @@ async def transformation_history(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     await _get_dataset_or_404(session, dataset_id, organization_id)
     records = await TransformationRepository(session).list_for_dataset(dataset_id, organization_id)
     return [TransformationHistoryOut.model_validate(r) for r in records]

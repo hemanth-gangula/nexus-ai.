@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.models.membership import Membership, OrgRole
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
+from app.security.rbac import require_org_role
 from app.security.jwt import TokenError, decode_token
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
@@ -36,29 +37,15 @@ async def get_current_user(
     return user
 
 
-def require_role(*allowed_roles: OrgRole):
-    """Dependency factory enforcing that the current user holds one of
-    `allowed_roles` within the organization identified by the `organization_id`
-    path/query parameter - the sole tenant-isolation checkpoint for
-    role-gated endpoints."""
+def require_role(minimum: OrgRole):
+    """Dependency factory for endpoints whose `organization_id` is a
+    path/query parameter: enforces membership plus at least `minimum` role
+    (roles are hierarchical - see app/security/rbac.py)."""
 
     async def _check(
         organization_id: uuid.UUID,
         current_user: User = Depends(get_current_user),
     ) -> Membership:
-        membership = next(
-            (m for m in current_user.memberships if m.organization_id == organization_id), None
-        )
-        if membership is None:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You are not a member of this organization",
-            )
-        if membership.role not in allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Role '{membership.role.value}' is not permitted to perform this action",
-            )
-        return membership
+        return require_org_role(current_user, organization_id, minimum)
 
     return _check

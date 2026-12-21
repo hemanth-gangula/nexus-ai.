@@ -1,6 +1,6 @@
 import uuid
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 from app.models.membership import OrgRole
 
@@ -9,7 +9,21 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=255)
-    organization_name: str = Field(min_length=1, max_length=255)
+    # Required when creating a new organization; omitted when joining an
+    # existing one through an invitation link (invite_token).
+    organization_name: str | None = Field(default=None, min_length=1, max_length=255)
+    invite_token: str | None = Field(default=None, min_length=10, max_length=200)
+
+    @model_validator(mode="after")
+    def _org_or_invite(self) -> "RegisterRequest":
+        if not self.invite_token and not self.organization_name:
+            raise ValueError("organization_name is required unless registering through an invitation")
+        return self
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class LoginRequest(BaseModel):

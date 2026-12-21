@@ -7,10 +7,12 @@ import { toast } from "sonner";
 
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { roleAtLeast, useActiveMembership } from "@/lib/roles";
 import type { DocumentOut, SearchResponseOut } from "@/types/rag";
 
 export default function DocumentsPage() {
   const organizationId = useAuthStore((s) => s.activeOrganizationId);
+  const membership = useActiveMembership();
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
 
@@ -82,16 +84,22 @@ export default function DocumentsPage() {
         </p>
       </div>
 
-      <div
-        {...getRootProps()}
-        data-testid="document-dropzone"
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-10 text-center text-sm transition-colors ${
-          isDragActive ? "border-white/60 bg-white/5" : "border-white/20"
-        }`}
-      >
-        <input {...getInputProps()} data-testid="document-file-input" />
-        {uploadMutation.isPending ? "Indexing…" : "Drag and drop a document here, or click to browse"}
-      </div>
+      {roleAtLeast(membership?.role, "analyst") ? (
+        <div
+          {...getRootProps()}
+          data-testid="document-dropzone"
+          className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-10 text-center text-sm transition-colors ${
+            isDragActive ? "border-white/60 bg-white/5" : "border-white/20"
+          }`}
+        >
+          <input {...getInputProps()} data-testid="document-file-input" />
+          {uploadMutation.isPending ? "Indexing…" : "Drag and drop a document here, or click to browse"}
+        </div>
+      ) : (
+        <p className="rounded-md border border-white/10 p-4 text-sm text-foreground/60" data-testid="upload-not-permitted">
+          Your role (viewer) can browse and analyze documents, but uploading needs the analyst role or higher.
+        </p>
+      )}
 
       <div>
         <h2 className="mb-2 text-sm font-medium text-foreground/70">Documents</h2>

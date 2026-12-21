@@ -47,7 +47,13 @@ class Settings(BaseSettings):
     # real against a live upload (see BUG_FIX_LOG.md).
     upload_storage_path: str = Field(default="./app/uploads", alias="UPLOAD_STORAGE_PATH")
 
-    rate_limit_per_minute: int = Field(default=60, alias="RATE_LIMIT_PER_MINUTE")
+    rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
+    # Default for every endpoint, per signed-in user (or per IP when anonymous).
+    rate_limit_per_minute: int = Field(default=120, alias="RATE_LIMIT_PER_MINUTE")
+    # Login/register, per IP - the brute-force/credential-stuffing surface.
+    auth_rate_limit_per_minute: int = Field(default=10, alias="AUTH_RATE_LIMIT_PER_MINUTE")
+    # Endpoints that call the LLM (Groq), per user - protects the API quota.
+    ai_rate_limit_per_minute: int = Field(default=20, alias="AI_RATE_LIMIT_PER_MINUTE")
 
     @property
     def cors_origins_list(self) -> list[str]:

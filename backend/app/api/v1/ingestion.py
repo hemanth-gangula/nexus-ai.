@@ -11,20 +11,11 @@ from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
 from app.schemas.ingestion import DatasetOut, DatasetPreviewOut, ImportRecordOut, ImportResultOut
 from app.services.ingestion_service import IngestionService
+from app.security.rbac import require_org_role
+from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
 router = APIRouter(prefix="/ingestion", tags=["ingestion"])
 settings = get_settings()
-
-
-def _require_membership(current_user: User, organization_id: uuid.UUID):
-    membership = next(
-        (m for m in current_user.memberships if m.organization_id == organization_id), None
-    )
-    if membership is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
-        )
-    return membership
 
 
 @router.post("/upload", response_model=ImportResultOut, status_code=status.HTTP_201_CREATED)
@@ -35,8 +26,9 @@ async def upload_dataset(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
 
     raw_bytes = await file.read()
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
@@ -56,6 +48,11 @@ async def upload_dataset(
         sheet_name=sheet_name,
     )
 
+    if dataset is not None:
+        await AuditService(session).record_and_commit(
+            organization_id, AuditAction.DATASET_UPLOADED, current_user, "dataset", dataset.id,
+            {"name": dataset.name, "filename": file.filename, "rows": dataset.row_count}, meta,
+        )
     return ImportResultOut(
         dataset=DatasetOut.model_validate(dataset) if dataset else None,
         import_record=ImportRecordOut.model_validate(record),
@@ -69,7 +66,7 @@ async def list_datasets(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     datasets = await DatasetRepository(session).list_for_org(organization_id)
     return [DatasetOut.model_validate(d) for d in datasets]
 
@@ -81,7 +78,7 @@ async def get_dataset(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
     if dataset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
@@ -95,7 +92,7 @@ async def preview_dataset(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
     if dataset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
@@ -111,6 +108,6 @@ async def import_history(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     records = await DatasetRepository(session).list_import_history_for_org(organization_id)
     return [ImportRecordOut.model_validate(r) for r in records]

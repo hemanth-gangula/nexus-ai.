@@ -12,16 +12,12 @@ from app.models.user import User
 from app.repositories.workflow_repository import WorkflowRepository
 from app.schemas.automation import TriggerWorkflowRequest, WorkflowExecutionOut
 from app.services.automation_service import AutomationService, InvalidWebhookSignatureError
+from app.models.membership import OrgRole
+from app.security.rbac import require_org_role
+from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
 router = APIRouter(prefix="/automation", tags=["automation"])
 settings = get_settings()
-
-
-def _require_membership(current_user: User, organization_id: uuid.UUID):
-    if not any(m.organization_id == organization_id for m in current_user.memberships):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this organization"
-        )
 
 
 def _get_n8n_poster_dependency() -> HttpPoster | None:
@@ -34,12 +30,21 @@ async def trigger_workflow(
     body: TriggerWorkflowRequest,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
     poster: HttpPoster | None = Depends(_get_n8n_poster_dependency),
 ):
-    _require_membership(current_user, organization_id)
+    # Requesting a trigger only records it as pending_approval (analyst);
+    # actually approving it sends a real request to an external system,
+    # which is an admin decision.
+    require_org_role(current_user, organization_id, OrgRole.ADMIN if body.approved else OrgRole.ANALYST)
     service = AutomationService(session, poster)
     execution = await service.trigger_outbound(
         organization_id, current_user.id, body.workflow_name, body.workflow_path, body.payload, body.approved
+    )
+    action = AuditAction.WORKFLOW_TRIGGERED if body.approved else AuditAction.WORKFLOW_TRIGGER_REQUESTED
+    await AuditService(session).record_and_commit(
+        organization_id, action, current_user, "workflow_execution", execution.id,
+        {"workflow_name": body.workflow_name, "status": execution.status.value}, meta,
     )
     return WorkflowExecutionOut.model_validate(execution)
 
@@ -50,7 +55,7 @@ async def workflow_history(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    _require_membership(current_user, organization_id)
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
     executions = await WorkflowRepository(session).list_for_org(organization_id)
     return [WorkflowExecutionOut.model_validate(e) for e in executions]
 

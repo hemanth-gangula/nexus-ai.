@@ -1,0 +1,93 @@
+"""Audit trail for security-relevant and data-changing actions.
+
+Entries are written with `record()` (added to the caller's session, so it
+commits atomically with the action when the caller commits) or
+`record_and_commit()` (for endpoints whose service layer has already
+committed the action itself). An audit write never runs before the action
+succeeds, so the log never claims something happened that didn't."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.audit_log import AuditLog
+from app.models.user import User
+
+
+class AuditAction:
+    LOGIN_SUCCEEDED = "auth.login_succeeded"
+    LOGIN_FAILED = "auth.login_failed"
+    PASSWORD_CHANGED = "auth.password_changed"
+    ORG_CREATED = "organization.created"
+    ORG_UPDATED = "organization.updated"
+    MEMBER_JOINED = "member.joined"
+    MEMBER_ROLE_CHANGED = "member.role_changed"
+    MEMBER_REMOVED = "member.removed"
+    MEMBER_LEFT = "member.left"
+    INVITATION_CREATED = "invitation.created"
+    INVITATION_REVOKED = "invitation.revoked"
+    DATASET_UPLOADED = "dataset.uploaded"
+    TRANSFORMATION_APPLIED = "dataset.transformation_applied"
+    REPORT_GENERATED = "report.generated"
+    ALERT_RULE_CREATED = "alert_rule.created"
+    ALERT_RULE_UPDATED = "alert_rule.updated"
+    ALERT_RULE_DELETED = "alert_rule.deleted"
+    DOCUMENT_UPLOADED = "document.uploaded"
+    DOCUMENT_DELETED = "document.deleted"
+    WORKFLOW_TRIGGER_REQUESTED = "workflow.trigger_requested"
+    WORKFLOW_TRIGGERED = "workflow.triggered"
+
+
+@dataclass(frozen=True)
+class RequestMeta:
+    ip_address: str | None = None
+    user_agent: str | None = None
+
+
+def get_request_meta(request: Request) -> RequestMeta:
+    """FastAPI dependency: who/where a request came from, for the audit row."""
+    return RequestMeta(
+        ip_address=request.client.host if request.client else None,
+        user_agent=(request.headers.get("user-agent") or "")[:512] or None,
+    )
+
+
+class AuditService:
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    def record(
+        self,
+        organization_id: uuid.UUID,
+        action: str,
+        actor: User | None,
+        resource_type: str | None = None,
+        resource_id: uuid.UUID | str | None = None,
+        details: dict | None = None,
+        meta: RequestMeta | None = None,
+    ) -> AuditLog:
+        entry = AuditLog(
+            # Set in Python (microsecond precision) rather than relying on the
+            # server default, which is the *transaction* start time in Postgres
+            # and second-resolution in SQLite - both would tie on ordering.
+            created_at=datetime.now(UTC),
+            organization_id=organization_id,
+            actor_user_id=actor.id if actor else None,
+            actor_email=actor.email if actor else None,
+            action=action,
+            resource_type=resource_type,
+            resource_id=str(resource_id) if resource_id is not None else None,
+            details=details or {},
+            ip_address=meta.ip_address if meta else None,
+            user_agent=meta.user_agent if meta else None,
+        )
+        self.session.add(entry)
+        return entry
+
+    async def record_and_commit(self, *args, **kwargs) -> AuditLog:
+        entry = self.record(*args, **kwargs)
+        await self.session.commit()
+        return entry
