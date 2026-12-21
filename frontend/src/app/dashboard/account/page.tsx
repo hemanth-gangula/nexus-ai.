@@ -5,6 +5,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { useState } from "react";
+
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 
@@ -23,6 +25,21 @@ type FormValues = z.infer<typeof schema>;
 
 export default function AccountPage() {
   const user = useAuthStore((s) => s.user);
+  const setTokens = useAuthStore((s) => s.setTokens);
+  const logout = useAuthStore((s) => s.logout);
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOutEverywhere() {
+    if (!window.confirm("Sign out on every device, including this one?")) return;
+    setSigningOut(true);
+    try {
+      await apiClient.post("/auth/logout-all");
+      logout();
+    } catch (error) {
+      toast.error(extractErrorMessage(error));
+      setSigningOut(false);
+    }
+  }
   const {
     register,
     handleSubmit,
@@ -32,11 +49,13 @@ export default function AccountPage() {
 
   async function onSubmit(values: FormValues) {
     try {
-      await apiClient.post("/auth/change-password", {
+      const { data } = await apiClient.post<{ access_token: string; refresh_token: string }>("/auth/change-password", {
         current_password: values.current_password,
         new_password: values.new_password,
       });
-      toast.success("Password changed");
+      // Every other session was signed out; this one continues with fresh tokens.
+      setTokens(data.access_token, data.refresh_token);
+      toast.success("Password changed", { description: "You were signed out on your other devices." });
       reset();
     } catch (error) {
       toast.error(extractErrorMessage(error));
@@ -93,6 +112,22 @@ export default function AccountPage() {
           {isSubmitting ? "Saving…" : "Change password"}
         </button>
       </form>
+
+      <section className="card-pad flex flex-col gap-3">
+        <h2 className="text-sm font-semibold">Sessions</h2>
+        <p className="text-sm text-muted-foreground">
+          Lost a device or signed in on a shared computer? End every session at once. You will need to sign in again.
+        </p>
+        <button
+          type="button"
+          onClick={signOutEverywhere}
+          disabled={signingOut}
+          data-testid="logout-all-button"
+          className="btn-secondary self-start"
+        >
+          {signingOut ? "Signing out…" : "Sign out of all devices"}
+        </button>
+      </section>
     </div>
   );
 }

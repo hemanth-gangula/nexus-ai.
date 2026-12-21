@@ -76,6 +76,31 @@ class Settings(BaseSettings):
     def groq_configured(self) -> bool:
         return bool(self.groq_api_key)
 
+    # Seconds between automatic evaluations of every active alert rule.
+    # 0 turns the background scheduler off (tests, single-shot scripts).
+    alert_check_interval_seconds: int = Field(default=900, alias="ALERT_CHECK_INTERVAL_SECONDS")
+    log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.lower() in ("production", "prod")
+
+    @model_validator(mode="after")
+    def _production_requirements(self) -> "Settings":
+        # Fail fast at startup instead of running a production server with
+        # an ephemeral signing key or a wildcard CORS policy.
+        if self.is_production:
+            problems = []
+            if len(self.jwt_secret_key) < 32:
+                problems.append("JWT_SECRET_KEY must be set to a random value of at least 32 characters")
+            if "*" in self.cors_origins_list:
+                problems.append("CORS_ALLOWED_ORIGINS must list exact origins, not '*'")
+            if not self.database_url:
+                problems.append("DATABASE_URL must be set")
+            if problems:
+                raise ValueError("Unsafe production configuration: " + "; ".join(problems))
+        return self
+
     @model_validator(mode="after")
     def _ensure_jwt_secret(self) -> "Settings":
         # Never sign tokens with an empty key. If JWT_SECRET_KEY wasn't set in

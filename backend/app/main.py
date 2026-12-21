@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -9,9 +11,13 @@ from slowapi.middleware import SlowAPIASGIMiddleware
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import DatabaseNotConfiguredError
+from app.core.logging_config import configure_logging
+from app.core.middleware import RequestContextMiddleware
 from app.security.rate_limit import limiter
 
 settings = get_settings()
+configure_logging(json_output=settings.is_production, level=settings.log_level)
+logger = logging.getLogger("nexus.app")
 
 
 @asynccontextmanager
@@ -39,15 +45,25 @@ async def lifespan(app: FastAPI):
     from app.core.database import warm_up_database
 
     await warm_up_database()
-    yield
+
+    from app.alerts.scheduler import AlertScheduler
+
+    scheduler = AlertScheduler(settings.alert_check_interval_seconds)
+    scheduler.start()
+    try:
+        yield
+    finally:
+        await scheduler.stop()
 
 
 app = FastAPI(
     title="NEXUS AI",
     description="Enterprise Autonomous Business Intelligence & AI Operations Platform",
     version="0.1.0",
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    # The interactive docs describe every endpoint; keep them off the public
+    # internet in production.
+    docs_url=None if settings.is_production else "/api/docs",
+    openapi_url=None if settings.is_production else "/api/openapi.json",
     lifespan=lifespan,
 )
 
@@ -65,7 +81,11 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
+# Added last, so it runs first: every response (CORS preflights and 429s
+# included) gets a request ID and the security headers.
+app.add_middleware(RequestContextMiddleware, hsts=settings.is_production)
 
 
 @app.exception_handler(DatabaseNotConfiguredError)
@@ -84,6 +104,19 @@ async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
         status_code=429,
         content={"detail": f"Too many requests - limit is {exc.detail}. Please wait a moment and try again."},
         headers={"Retry-After": "60"},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    # Log the full error server-side; give the client only an ID to quote,
+    # never a stack trace or internal message.
+    request_id = getattr(request.state, "request_id", None)
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path, extra={"request_id": request_id})
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Something went wrong on our side. Please try again.", "request_id": request_id},
+        headers={"X-Request-ID": request_id} if request_id else None,
     )
 
 

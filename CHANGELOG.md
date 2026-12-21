@@ -116,3 +116,15 @@
 - New `GET /api/v1/overview/activity`: workspace AI requests, answered rate, tokens and files added for a 24h/7d/30d window and the window before it, with time buckets, a split by request type and the latest AI requests (no question text).
 - Overview rebuilt: workspace card with a 30-day answered ring, API access card with copy buttons, a Live activity section (refreshes every 15 s) with range switch, metric cards showing change vs the previous period and sparklines, usage-over-time chart (Requests / Tokens / Files), requests-by-type donut, recent AI requests table, recent datasets and quick links. A warning strip appears when no AI model is configured.
 - Dashboard shell: breadcrumbs (including the dataset name and tab), Ctrl K search over pages, datasets and documents, dataset/document counts in the sidebar, an "AI answered · 7d" meter, and an Upload button in the header.
+
+## 2026-12-21 — Production hardening
+
+- Sessions: refresh tokens are stored server-side, rotate on every use and are revoked on reuse, sign-out, "sign out of all devices" and password change. New `POST /auth/logout`, `POST /auth/logout-all`; `POST /auth/change-password` now returns fresh tokens (200). Migration `0009_sessions_notifications`.
+- Fixed: users were signed out every 30 minutes because the app never used its refresh token. The app now refreshes silently and retries.
+- Production safety: the API refuses to start in production without a strong `JWT_SECRET_KEY`, a database URL and exact CORS origins; API docs are off in production.
+- Security headers on every API response and a Content-Security-Policy on the frontend.
+- Request IDs on every response, JSON logs in production, generic 500 responses with a reference ID, `GET /health/ready` for load balancers.
+- In-app notifications with a bell in the header: alert triggered (all members), teammate joined (the inviter). Mark one or all as read.
+- Alert rules are now checked automatically every 15 minutes (`ALERT_CHECK_INTERVAL_SECONDS`), without repeating an alert nobody has acknowledged yet.
+- 404 page, error pages that keep the app shell, and a "Sign out of all devices" option on the Account page.
+- Production Dockerfiles (non-root, Next.js standalone, migrations on start), a compose file with persistent volumes, and a GitHub Actions CI pipeline.

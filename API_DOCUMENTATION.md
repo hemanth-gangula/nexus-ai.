@@ -10,10 +10,12 @@ Interactive docs are always available at `/api/docs` once the backend is running
 ### Auth (`/api/v1/auth`)
 - `POST /auth/register` — body `{email, password, full_name, organization_name}` → creates a new org (caller becomes OWNER) + user, returns `{access_token, refresh_token}`. 409 on duplicate email.
 - `POST /auth/login` — body `{email, password}` → tokens. 401 on bad credentials.
-- `POST /auth/refresh` — body `{refresh_token}` → new access token.
+- `POST /auth/refresh` — body `{refresh_token}` → a new `{access_token, refresh_token}` pair. Each refresh token works once; reusing one returns 401 and ends that whole session. 30/min per IP.
+- `POST /auth/logout` — body `{refresh_token}` → `204` (always); the session can't be refreshed afterwards.
+- `POST /auth/logout-all` (signed in) → `204`; every access and refresh token of the user stops working.
 - `GET /auth/me` — bearer auth required → current user + memberships (org id/name/role).
 
-- `POST /auth/change-password` (signed in) — body `{current_password, new_password}` → `204`; `400` if the current password is wrong. Audited.
+- `POST /auth/change-password` (signed in) — body `{current_password, new_password}` → `200` with fresh tokens for this session; every other session is signed out. `400` if the current password is wrong. Audited.
 - `POST /auth/register` also accepts `invite_token` (then `organization_name` is optional) — see Invitations.
 
 ### Ingestion (`/api/v1/ingestion`)
@@ -91,6 +93,18 @@ All take `organization_id`.
 - `POST /eval-runs` (admin+, 5/hour): runs the golden suite against the live model (~20 model requests). Returns 503 if Groq isn't configured.
 
 `POST /ai/datasets/{id}/ask` and `POST /agents/ask` now also return `interaction_id`, `checks` and `grounding`. When every configured model is rate-limited, they return `429` with a "try again in …" message and a `Retry-After` header.
+
+### Notifications (`/api/v1/notifications`)
+Both take `organization_id`; any member, own notifications only.
+- `GET /notifications` → `{items: [{id, kind, title, body, link, read_at, created_at}], unread}` (latest 30).
+- `POST /notifications/read` — body `{ids?: [...]}` → `204`. Without `ids`, marks all as read.
+Created when an alert rule triggers (every member) and when an invited person joins (the inviter).
+
+### Health
+- `GET /health` → status and which integrations are configured.
+- `GET /health/ready` → `200 {status: "ready"}` when the database answers within 5 s, else `503`. For load balancers.
+
+Every response carries `X-Request-ID`. Unhandled errors return `500 {detail, request_id}` without internal details.
 
 ### Overview (`/api/v1/overview`)
 - `GET /activity?organization_id=&days=7` (any member; `days` 1-90): AI requests, answered rate, tokens and files added (datasets + documents) for the window and for the window before it (`metrics.*.current` / `previous`); `by_kind` counts (`nl_sql`, `agents`, `rag`); `series` buckets (hourly when `days=1`, else daily) with per-kind counts, tokens, answered and uploads; `recent`: the latest 8 AI requests with kind, outcome, latency, tokens, dataset name and `mine`. No question or answer text, since any member can read it.

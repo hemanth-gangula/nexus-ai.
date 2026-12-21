@@ -1,11 +1,13 @@
 import uuid
 
 import pandas as pd
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.alerts.evaluator import evaluate_anomaly_rule, evaluate_threshold_rule
 from app.models.alert import AlertEvent, AlertEventStatus, AlertMetricType, AlertRule
 from app.repositories.alert_repository import AlertEventRepository, AlertRuleRepository
+from app.services.notification_service import NotificationService
 
 
 class AlertService:
@@ -42,8 +44,16 @@ class AlertService:
         await self.rules.delete(rule)
         await self.session.commit()
 
+    async def has_open_event(self, rule: AlertRule) -> bool:
+        result = await self.session.execute(
+            select(AlertEvent.id)
+            .where(AlertEvent.alert_rule_id == rule.id, AlertEvent.status == AlertEventStatus.TRIGGERED)
+            .limit(1)
+        )
+        return result.first() is not None
+
     async def evaluate_rule(
-        self, rule: AlertRule, df: pd.DataFrame
+        self, rule: AlertRule, df: pd.DataFrame, *, skip_if_open: bool = False
     ) -> tuple[bool, str, float | None, AlertEvent | None]:
         """Evaluates against the dataset's current data - never a cached
         value. Raises AlertEvaluationError (propagated from app.alerts.
@@ -58,6 +68,9 @@ class AlertService:
 
         if not result["triggered"]:
             return False, result["message"], result["observed_value"], None
+        # Scheduled checks don't repeat an alert nobody has acknowledged yet.
+        if skip_if_open and await self.has_open_event(rule):
+            return True, result["message"], result["observed_value"], None
 
         event = AlertEvent(
             alert_rule_id=rule.id,
@@ -69,6 +82,13 @@ class AlertService:
             details=result["details"],
         )
         self.events.add(event)
+        await NotificationService(self.session).notify_members(
+            rule.organization_id,
+            kind="alert.triggered",
+            title=f"Alert: {rule.name}",
+            body=result["message"],
+            link=f"/dashboard/datasets/{rule.dataset_id}/alerts",
+        )
         await self.session.commit()
         return True, result["message"], result["observed_value"], event
 

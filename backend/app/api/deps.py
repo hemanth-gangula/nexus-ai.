@@ -10,7 +10,7 @@ from app.models.membership import Membership, OrgRole
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.security.rbac import require_org_role
-from app.security.jwt import TokenError, decode_token
+from app.security.jwt import TokenError, decode_claims
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
 
@@ -27,12 +27,14 @@ async def get_current_user(
     if token is None:
         raise credentials_error
     try:
-        user_id = decode_token(token, expected_type="access")
+        claims = decode_claims(token, expected_type="access")
     except TokenError as exc:
         raise credentials_error from exc
 
-    user = await UserRepository(session).get_by_id(user_id)
-    if user is None or not user.is_active:
+    user = await UserRepository(session).get_by_id(claims["sub"])
+    # A version mismatch means the user signed out everywhere or changed
+    # their password after this token was issued.
+    if user is None or not user.is_active or claims.get("ver", 0) != user.token_version:
         raise credentials_error
     return user
 

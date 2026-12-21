@@ -17,3 +17,16 @@ Status: **not deployed**. Nothing in this file describes a live deployment — i
 - [ ] Backend health check passing on Render
 - [ ] Frontend build passing on Vercel with `NEXT_PUBLIC_API_BASE_URL` pointed at Render
 - [ ] Full regression test suite passing
+
+## Production images (added 2026-12-21)
+
+- `infrastructure/docker/backend.Dockerfile`: Python 3.12 slim, runs as a non-root user, applies `alembic upgrade head` on start, then uvicorn with `WEB_CONCURRENCY` workers. Health check on `/api/v1/health`; use `/api/v1/health/ready` for load-balancer readiness.
+- `infrastructure/docker/frontend.Dockerfile`: multi-stage Next.js `standalone` build, non-root. `NEXT_PUBLIC_API_BASE_URL` is a build argument (it is baked into the client bundle).
+- `docker-compose.yml`: production-like local stack with persistent volumes for uploads and the embedding-model cache; n8n behind the `automation` profile.
+- `.github/workflows/ci.yml`: backend tests, frontend lint/types/build, then both Docker image builds, on every push to `main` and every pull request.
+
+Required production settings (the API refuses to start otherwise): `APP_ENV=production`, `JWT_SECRET_KEY` (≥32 random characters), `DATABASE_URL`, exact `CORS_ALLOWED_ORIGINS`.
+
+Not verified locally: Docker is not installed on the development machine, so the images were not built here. CI builds them.
+
+Uploaded files live on local disk (`UPLOAD_STORAGE_PATH`). With more than one backend instance, or on a host with an ephemeral disk (Render's free tier), mount persistent storage or move uploads to object storage first.

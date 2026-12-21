@@ -8,10 +8,10 @@ from app.repositories.membership_repository import MembershipRepository
 from app.repositories.organization_repository import OrganizationRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import RegisterRequest
-from app.security.jwt import create_access_token, create_refresh_token
 from app.security.password import hash_password, verify_password
 from app.services.audit_service import AuditAction, AuditService, RequestMeta
 from app.services.organization_service import OrganizationService
+from app.services.token_service import TokenService
 
 
 class AuthService:
@@ -108,9 +108,10 @@ class AuthService:
         if not verify_password(current_password, user.hashed_password):
             raise InvalidCredentialsError("Current password is incorrect")
         user.hashed_password = hash_password(new_password)
+        # Every other session (another browser, a stolen token) ends now.
+        await TokenService(self.session).revoke_all(user)
         self._record_for_all_orgs(user, AuditAction.PASSWORD_CHANGED)
         await self.session.commit()
 
-    @staticmethod
-    def issue_tokens(user: User) -> tuple[str, str]:
-        return create_access_token(user.id), create_refresh_token(user.id)
+    async def issue_tokens(self, user: User) -> tuple[str, str]:
+        return await TokenService(self.session).issue(user, user_agent=self.meta.user_agent if self.meta else None)

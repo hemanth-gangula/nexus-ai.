@@ -8,7 +8,7 @@ Status: 10 of ~20 planned entities implemented, reflecting `backend/app/models/`
 `id` UUID PK, `name`, `slug` (unique), timestamps.
 
 ### users
-`id` UUID PK, `email` (unique), `hashed_password`, `full_name`, `is_active`, timestamps.
+`id` UUID PK, `email` (unique), `hashed_password`, `full_name`, `is_active`, `token_version` (int, migration 0009: bumped to sign out everywhere), timestamps.
 
 ### memberships
 `id` UUID PK, `user_id` FK, `organization_id` FK, `role` enum (owner/admin/analyst/viewer), unique on (user_id, organization_id), timestamps. This is the tenant-isolation boundary — see `SECURITY.md`.
@@ -51,6 +51,12 @@ One row per model call: `organization_id`, `interaction_id` **or** `eval_run_id`
 ### ai_eval_runs / ai_eval_results (migration 0008)
 A run: `suite`, `model`, `status`, `case_count`, `passed_count`, `metrics` (JSON), `triggered_by_user_id`, `completed_at`. Its results: `position`, `case_id`, `category` (accuracy | safety), `question`, `passed`, `reason`, `generated_sql`, `actual_rows_preview`, `expected` (JSON), `groundedness_score`, `latency_ms`, `total_tokens`.
 
+### refresh_tokens (migration 0009)
+`id` (the token's `jti`), `user_id`, `family_id` (one per sign-in), `expires_at`, `revoked_at`, `user_agent`, timestamps. A row is revoked when the token is exchanged, signed out, or its family is revoked after reuse.
+
+### notifications (migration 0009)
+One row per recipient: `organization_id`, `user_id`, `kind` (`alert.triggered`, `member.joined`), `title`, `body`, `link`, `read_at`, timestamps.
+
 ## Planned (not yet modeled)
 
-profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions, reports, notifications.
+profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions.

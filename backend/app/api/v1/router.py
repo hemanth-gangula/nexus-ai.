@@ -11,6 +11,7 @@ from app.api.v1.etl import router as etl_router
 from app.api.v1.health import router as health_router
 from app.api.v1.ingestion import router as ingestion_router
 from app.api.v1.ml import router as ml_router
+from app.api.v1.notifications import router as notifications_router
 from app.api.v1.organizations import invitations_router
 from app.api.v1.organizations import router as organizations_router
 from app.api.v1.overview import router as overview_router
@@ -36,6 +37,7 @@ api_router.include_router(automation_router)
 api_router.include_router(reports_router)
 api_router.include_router(alerts_router)
 api_router.include_router(overview_router)
+api_router.include_router(notifications_router)
 
 # Additional routers (auth, organizations, datasets, ingestion, etl, profiling,
 # analytics, ml, ai, agents, rag, automation, reporting, notifications, audit)

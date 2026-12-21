@@ -26,8 +26,9 @@ import { useEffect, useState } from "react";
 
 import { CommandMenu } from "@/components/command-menu";
 import { DATASET_LINKS } from "@/components/dataset-tabs";
+import { NotificationBell } from "@/components/notification-bell";
 import { Logo } from "@/components/ui/logo";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, signOut } from "@/lib/api-client";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useAuthStore } from "@/lib/auth-store";
 import { useOverviewActivity } from "@/lib/overview";
@@ -88,7 +89,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const user = useAuthStore((s) => s.user);
   const activeOrganizationId = useAuthStore((s) => s.activeOrganizationId);
   const setActiveOrganization = useAuthStore((s) => s.setActiveOrganization);
-  const logout = useAuthStore((s) => s.logout);
   const membership = useActiveMembership();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -291,7 +291,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               {user?.email}
             </div>
           </div>
-          <button onClick={logout} data-testid="logout" className="btn-ghost h-8 w-8 px-0" title="Sign out" aria-label="Sign out">
+          <button onClick={() => void signOut()} data-testid="logout" className="btn-ghost h-8 w-8 px-0" title="Sign out" aria-label="Sign out">
             <LogOut className="h-4 w-4" />
           </button>
         </div>
@@ -363,6 +363,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 {health.data.groq_configured ? "AI online" : "AI offline"}
               </span>
             )}
+            <NotificationBell organizationId={activeOrganizationId} />
             <ThemeToggle />
             <Link href="/dashboard/datasets" className="btn-primary btn-sm hidden sm:inline-flex">
               Upload data

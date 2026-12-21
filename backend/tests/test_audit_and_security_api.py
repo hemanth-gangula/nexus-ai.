@@ -99,7 +99,10 @@ async def test_change_password(async_client):
         headers=auth(owner),
         json={"current_password": PASSWORD, "new_password": "a-brand-new-password"},
     )
-    assert ok.status_code == 204
+    assert ok.status_code == 200
+    # The old token is signed out; the fresh one returned keeps this session going.
+    assert (await async_client.get("/api/v1/auth/me", headers=auth(owner))).status_code == 401
+    owner = ok.json()["access_token"]
     old = await async_client.post("/api/v1/auth/login", json={"email": "pw@example.com", "password": PASSWORD})
     assert old.status_code == 401
     new = await async_client.post(

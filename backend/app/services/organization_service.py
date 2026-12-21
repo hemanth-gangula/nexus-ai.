@@ -265,6 +265,19 @@ class OrganizationService:
             invitation.organization_id, AuditAction.MEMBER_JOINED, user, "user", user.id,
             {"email": user.email, "role": invitation.role.value, "invitation_id": str(invitation.id)}, self.meta,
         )
+        if invitation.invited_by_user_id and invitation.invited_by_user_id != user.id:
+            from app.models.notification import Notification
+
+            self.session.add(
+                Notification(
+                    organization_id=invitation.organization_id,
+                    user_id=invitation.invited_by_user_id,
+                    kind="member.joined",
+                    title=f"{user.full_name or user.email} joined your organization",
+                    body=f"{user.email} accepted your invitation as {invitation.role.value}.",
+                    link="/dashboard/team",
+                )
+            )
         return membership
 
     async def accept_invitation(self, user: User, token: str) -> Membership:

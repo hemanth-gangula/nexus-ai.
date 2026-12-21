@@ -1,0 +1,14 @@
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/.next
+**/__pycache__
+**/.pytest_cache
+backend/.venv
+backend/app/uploads
+frontend/test-results
+frontend/playwright-report
+browser-test-artifacts
+.git
+.claude

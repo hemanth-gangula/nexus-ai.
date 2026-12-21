@@ -48,9 +48,18 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 - Evaluation runs spend shared Groq quota, so they are admin-only, limited to 5/hour, and audited (`ai.evaluation_run`).
 - The Groq API key is never stored in the database or in traces. Only model names are recorded.
 
+### Production hardening (2026-12-21)
+
+- **Sessions**: every refresh token is recorded server-side (`refresh_tokens`) and works once. Refreshing rotates it; presenting an already-used token is treated as theft and revokes that whole sign-in "family". `POST /auth/logout` revokes the session; `POST /auth/logout-all` and a password change bump `users.token_version`, which invalidates every outstanding access token immediately (checked on each request) and revokes all refresh tokens. The password-change response carries fresh tokens so the current session continues.
+- **Frontend**: a 401 triggers one shared refresh attempt and a retry instead of an immediate sign-out (users were previously logged out every 30 minutes). Sign-out calls the server.
+- **Production guard**: with `APP_ENV=production` the API refuses to start without a ≥32-character `JWT_SECRET_KEY`, a `DATABASE_URL`, and exact CORS origins (no `*`). The interactive API docs are disabled in production.
+- **Headers**: the API sets `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and (production) HSTS on every response. The frontend sends a Content-Security-Policy (scripts/styles from the app only; network calls only to the app and the API; no framing), plus the same headers.
+- **Errors**: unhandled exceptions return a generic message and a request ID; the stack trace goes only to the server log. Every response carries `X-Request-ID`; production logs are JSON lines with the request ID, status and duration.
+
 ## Planned (tracked in MASTER_PROGRESS.md)
 
-- Password reset flow (needs an email provider) and refresh-token rotation on use (needs a server-side token store/denylist).
-- Session revocation: removing a member takes effect immediately (each request re-reads memberships), but their existing access token stays valid for non-org endpoints like `/auth/me` until it expires.
+- Password reset flow (needs an email provider).
+- Tokens are kept in `localStorage`, so an XSS bug could read them. The CSP reduces that risk; moving the refresh token to an `HttpOnly` cookie would remove it.
+- The CSP still allows `'unsafe-inline'` and `'unsafe-eval'` scripts (Next.js bootstrapping and Plotly). Nonce-based CSP is the next step.
 - A retention window (e.g. 90 days) for `ai_interactions` / `ai_llm_calls`.
 - No secrets or tokens written to logs — true today by inspection, not yet covered by an automated test.
