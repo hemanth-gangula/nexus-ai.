@@ -5,10 +5,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { registerNewAccount, uniqueEmail } from "./helpers";
 
 // As of 2026-12-18, backend/.env holds a real Neon DATABASE_URL, so these
-// flows run against a live database instead of being BLOCKED. Still
-// BLOCKED independently: GROQ_API_KEY (AI assistant, multi-agent) and a
-// live n8n instance (automation's *approved* trigger path) - those specific
-// assertions check the honest "not configured" notice, not a faked success.
+// flows run against a live database instead of being BLOCKED. As of
+// 2026-12-21 it also holds a real GROQ_API_KEY, so the AI assistant and
+// multi-agent tests make real LLM calls and assert on real answers. Still
+// BLOCKED: a live n8n instance (automation's *approved* trigger path) - that
+// assertion checks the honest pending/not-configured state, not a faked
+// success. (The no-key "blocked" path is covered by backend tests, which
+// force it explicitly.)
 //
 // Tests run in serial mode sharing one page/dataset, since most of them
 // depend on a dataset that was uploaded by an earlier test in this file -
@@ -81,11 +84,18 @@ test.describe("dataset-driven workflows against the real database", () => {
     await page.goBack();
   });
 
-  test("asking the AI assistant a question shows the not-configured notice (no GROQ_API_KEY in this env)", async () => {
+  test("asking the AI assistant a question returns a real, query-grounded answer (live Groq)", async () => {
+    test.setTimeout(120_000);
     await page.getByTestId("view-ai-link").first().click();
-    await page.getByTestId("ai-question-input").fill("Which region has the most revenue?");
+    await page.getByTestId("ai-question-input").fill("What is the total revenue for each region?");
     await page.getByTestId("ai-ask-button").click();
-    await expect(page.getByTestId("ai-blocked-notice")).toBeVisible();
+    // Real LLM round trip (generate SQL -> validate -> DuckDB -> explain).
+    const result = page.getByTestId("ai-result");
+    await expect(result).toBeVisible({ timeout: 60_000 });
+    // East's revenue in fixtures/sample-sales.csv sums to 5401.25 - this
+    // comes from the executed query's rows, not from the model's prose.
+    await expect(result.locator("table")).toContainText("East");
+    await expect(result.locator("table")).toContainText("5401.25");
     await page.goBack();
   });
 
@@ -128,14 +138,28 @@ test.describe("document and agent workflows against the real database", () => {
     await expect(page.getByTestId("search-results")).toBeVisible();
   });
 
-  test("asking the multi-agent team a question shows the not-configured notice (no GROQ_API_KEY in this env)", async ({ page }) => {
+  test("asking the multi-agent team about a dataset runs agents and returns a synthesized answer (live Groq)", async ({ page }) => {
+    test.setTimeout(150_000);
     await registerNewAccount(page, uniqueEmail("e2e-agent-flow"));
     await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
 
+    await page.goto("/dashboard/datasets");
+    await page.getByTestId("dataset-file-input").setInputFiles(path.join(__dirname, "fixtures", "sample-sales.csv"));
+    await expect(page.getByText(/Imported \d+ rows/i)).toBeVisible({ timeout: 15_000 });
+
     await page.goto("/dashboard/agents");
-    await page.getByTestId("agent-question-input").fill("Why did revenue decrease this month?");
+    const select = page.getByTestId("agent-dataset-select");
+    await expect(select.locator("option")).toHaveCount(2);
+    await select.selectOption({ index: 1 });
+    await page.getByTestId("agent-question-input").fill("Which region has the highest total revenue?");
     await page.getByTestId("agent-ask-button").click();
-    await expect(page.getByTestId("agent-blocked-notice")).toBeVisible();
+
+    const log = page.getByTestId("agent-execution-log");
+    await expect(log).toBeVisible({ timeout: 90_000 });
+    await expect(log).toContainText("supervisor");
+    await expect(log).toContainText("reporting");
+    await expect(log.locator("li", { hasText: /^error / })).toHaveCount(0);
+    await expect(page.getByTestId("agent-final-answer")).toContainText("East", { timeout: 10_000 });
   });
 
   test("requesting a workflow trigger without approval is recorded as pending", async ({ page }) => {

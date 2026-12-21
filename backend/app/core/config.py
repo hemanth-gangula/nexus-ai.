@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_days: int = Field(default=7, alias="JWT_REFRESH_TOKEN_EXPIRE_DAYS")
 
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
-    groq_model: str = Field(default="llama-3.3-70b-versatile", alias="GROQ_MODEL")
-    groq_api_base: str = Field(default="https://api.groq.com/openai/v1", alias="GROQ_API_BASE")
+    groq_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_MODEL")
+    groq_api_base: str = Field(default="https://api.groq.com", alias="GROQ_API_BASE")
 
     embedding_provider: str = Field(default="", alias="EMBEDDING_PROVIDER")
     embedding_model: str = Field(default="", alias="EMBEDDING_MODEL")

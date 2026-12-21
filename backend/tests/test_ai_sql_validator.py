@@ -78,3 +78,28 @@ def test_rejects_empty_query():
 def test_rejects_unparseable_sql():
     with pytest.raises(UnsafeSQLError):
         validate_select_only_sql("SELEKT * FORM dataset WAT")
+
+
+def test_accepts_order_by_a_projection_alias():
+    # Real query shape Groq produced live (2026-12-21), previously rejected
+    # because the alias was checked against the dataset's column allowlist.
+    result = validate_select_only_sql(
+        "SELECT region, SUM(revenue) AS total_revenue FROM dataset GROUP BY region ORDER BY total_revenue DESC",
+        allowed_columns=["region", "revenue"],
+    )
+    assert "total_revenue" in result.sql
+
+
+def test_accepts_alias_defined_in_a_cte_and_referenced_outside_it():
+    validate_select_only_sql(
+        "WITH t AS (SELECT region, SUM(revenue) AS tot FROM dataset GROUP BY region) SELECT region, tot FROM t",
+        allowed_columns=["region", "revenue"],
+    )
+
+
+def test_alias_support_does_not_let_unknown_source_columns_through():
+    with pytest.raises(UnsafeSQLError):
+        validate_select_only_sql(
+            "SELECT region, SUM(salary) AS total FROM dataset GROUP BY region ORDER BY total",
+            allowed_columns=["region", "revenue"],
+        )

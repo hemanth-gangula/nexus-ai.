@@ -46,17 +46,22 @@ async def _setup_dataset(async_client, email, tmp_path, monkeypatch):
 @pytest.mark.asyncio
 async def test_agents_ask_reports_blocked_when_groq_not_configured(async_client, tmp_path, monkeypatch):
     token, org_id, dataset_id = await _setup_dataset(async_client, "agentapi1@example.com", tmp_path, monkeypatch)
-
-    response = await async_client.post(
-        "/api/v1/agents/ask",
-        headers={"Authorization": f"Bearer {token}"},
-        params={"organization_id": org_id},
-        json={"question": "How is the business doing?", "dataset_id": dataset_id},
-    )
-    assert response.status_code == 200
-    body = response.json()
-    assert body["blocked"] is True
-    assert body["blocked_reason"] == "groq_not_configured"
+    # Force the no-key state explicitly rather than relying on the ambient
+    # environment, which now has a real GROQ_API_KEY in backend/.env.
+    app.dependency_overrides[_get_chat_client_dependency] = lambda: None
+    try:
+        response = await async_client.post(
+            "/api/v1/agents/ask",
+            headers={"Authorization": f"Bearer {token}"},
+            params={"organization_id": org_id},
+            json={"question": "How is the business doing?", "dataset_id": dataset_id},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["blocked"] is True
+        assert body["blocked_reason"] == "groq_not_configured"
+    finally:
+        del app.dependency_overrides[_get_chat_client_dependency]
 
 
 @pytest.mark.asyncio

@@ -83,10 +83,18 @@ def validate_select_only_sql(raw_sql: str, allowed_columns: list[str] | None = N
 
     if allowed_columns is not None:
         allowed_lower = {c.lower() for c in allowed_columns}
+        # Names the query itself defines are legitimate references too:
+        # projection aliases (`SUM(revenue) AS total_revenue ... ORDER BY
+        # total_revenue`) and derived-table column lists (`AS t(a, b)`).
+        # This never widens access: DuckDB only ever sees the one dataset
+        # view, so an alias can only name something computed from it.
+        # (Found live: Groq routinely writes ORDER BY <alias>, which was
+        # being rejected as an unknown column.)
+        defined_names = {a.alias.lower() for a in tree.find_all(exp.Alias) if a.alias}
+        for table_alias in tree.find_all(exp.TableAlias):
+            defined_names.update(c.name.lower() for c in table_alias.columns)
+        allowed_lower |= defined_names
         for column in tree.find_all(exp.Column):
-            # Skip "*" and columns that are clearly aliases of computed
-            # expressions (e.g. COUNT(*) AS total) - only check columns
-            # that look like direct source-table references.
             col_name = column.name.lower()
             if col_name and col_name != "*" and col_name not in allowed_lower:
                 raise UnsafeSQLError(f"Column '{col_name}' is not in the dataset's schema")
