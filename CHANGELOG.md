@@ -92,3 +92,11 @@
 - Backend: org-slug generation now uses one query instead of one per candidate, so registration went from ~13s back to 2-3s (`BUG_FIX_LOG.md` #18).
 - Backend: the first chart in a process no longer freezes the server. Plotly is warmed at startup and charts are built off the event loop (`BUG_FIX_LOG.md` #20).
 - E2E: `e2e/global-setup.ts` compiles every route before the tests run, and the backend startup timeout is now 240s (`BUG_FIX_LOG.md` #19).
+
+## 2026-12-21 — Ask your documents (Module 8)
+
+- `POST /rag/ask`: answers a question using only the organization's documents. It retrieves excerpts (hybrid search + rerank), numbers them, and has Groq answer with `[n]` citations. The model is never called when there is nothing to retrieve.
+- Automatic checks on each answer: it cites its sources, every citation points at a retrieved excerpt (fabricated numbers are flagged), and every number traces to the excerpt text. Answers are recorded in AI observability as `kind: "rag"`, with a "Document Q&A" filter.
+- `/dashboard/documents`: new "Ask your documents" box. Citation markers in the answer jump to and highlight their source excerpt; sources are marked cited or not cited; quality checks and thumbs up/down use the shared panel.
+- Model-native citations (`【1】` from gpt-oss) are normalized to `[n]` (`BUG_FIX_LOG.md` #22).
+- Backend: the first database connection is opened at startup, so the first request after a restart no longer hits the UI's 15s timeout (`BUG_FIX_LOG.md` #21).

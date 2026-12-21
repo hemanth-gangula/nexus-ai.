@@ -14,6 +14,8 @@ const CHECK_LABELS: Record<string, string> = {
   numbers_traceable: "Numbers trace back to the data",
   agents_succeeded: "All agents succeeded",
   separates_facts_from_predictions: "Facts kept separate from predictions",
+  cites_sources: "Answer cites its sources",
+  citations_valid: "Citations point at real excerpts",
 };
 
 /** The automatic quality checks for one AI answer, plus thumbs up/down.

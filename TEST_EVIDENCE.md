@@ -2,6 +2,20 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
+## 2026-12-21 — Ask your documents (`POST /rag/ask`) and first-connection fix
+
+### Backend — `pytest -q`
+**327 passed**, 0 failed (309 → 327). New: `test_rag_answering.py` (8: blocked without Groq, model not called with no excerpts, excerpts only in the user message, real vs fabricated citations, checks pass/fail, native-citation normalization), 4 in `test_rag_context_assembly.py` (numbered excerpts, citation parsing, normalizing the real live gpt-oss answer), 4 in `test_rag_api.py` (cited answer recorded as `kind: "rag"`, empty library, no Groq key, tenant isolation incl. 403), `test_database_warm_up.py` (2).
+
+### Frontend
+`tsc --noEmit` clean, `next lint` clean.
+
+### Browser (Playwright/Chromium) — live Neon and live Groq
+- New test: upload `sample-report.txt`, ask "How much revenue did the company make?", get an answer with a citation marker, the cited source is `sample-report.txt`, and 3 quality checks are shown.
+- First live run: the new test failed on `cites_sources`. gpt-oss cited as `【1】`, not `[1]` (`BUG_FIX_LOG.md` #22, fixed).
+- Two full runs: 28 passed, 1 failed, 1 did not run. Separately, one targeted run of the two document tests failed the same way. In each case the first registration of the run was aborted by the UI's 15s timeout (`BUG_FIX_LOG.md` #21). Measured on a fresh backend: first DB request 3.3s, then 0.8-1.0s; after the fix, 1.1s.
+- After both fixes: **30/30 passed** (6.6 min).
+
 ## 2026-12-21 — UI redesign verification (plus chart freeze fix)
 
 ### Backend — `pytest -q`

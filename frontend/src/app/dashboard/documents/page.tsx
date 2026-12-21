@@ -2,20 +2,22 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { UploadCloud } from "lucide-react";
+import { MessageSquareText, UploadCloud } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
 
+import { AnswerQuality } from "@/components/answer-quality";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { roleAtLeast, useActiveMembership } from "@/lib/roles";
-import type { DocumentOut, SearchResponseOut } from "@/types/rag";
+import type { AskDocumentsResponseOut, DocumentOut, SearchResponseOut } from "@/types/rag";
 
 export default function DocumentsPage() {
   const organizationId = useAuthStore((s) => s.activeOrganizationId);
   const membership = useActiveMembership();
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
+  const [question, setQuestion] = useState("");
 
   const documentsQuery = useQuery({
     queryKey: ["rag-documents", organizationId],
@@ -61,6 +63,18 @@ export default function DocumentsPage() {
     onError: (error) => toast.error(extractErrorMessage(error)),
   });
 
+  const askMutation = useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post<AskDocumentsResponseOut>(
+        "/rag/ask",
+        { question, top_k: 5 },
+        { params: { organization_id: organizationId } }
+      );
+      return data;
+    },
+    onError: (error) => toast.error(extractErrorMessage(error)),
+  });
+
   const onDrop = useCallback(
     (acceptedFiles: File[]) => {
       const file = acceptedFiles[0];
@@ -80,8 +94,8 @@ export default function DocumentsPage() {
       <div>
         <h1 className="mb-1 text-2xl font-semibold">Document Library</h1>
         <p className="text-sm text-muted-foreground">
-          Upload PDF, DOCX, TXT, or CSV files. Search retrieves grounded excerpts with citations — never an
-          ungrounded answer.
+          Upload PDF, DOCX, TXT, or CSV files, then ask questions. Answers come only from your documents and
+          cite the excerpts they use.
         </p>
       </div>
 
@@ -142,7 +156,39 @@ export default function DocumentsPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold">Search</h2>
+        <h2 className="mb-2 text-sm font-semibold">Ask your documents</h2>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            askMutation.mutate();
+          }}
+          className="card-pad flex gap-3"
+        >
+          <input
+            className="input flex-1"
+            data-testid="document-ask-input"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="e.g. What was total revenue in Q3?"
+            maxLength={2000}
+          />
+          <button
+            type="submit"
+            data-testid="document-ask-button"
+            disabled={!question.trim() || askMutation.isPending}
+            className="btn-primary"
+          >
+            {askMutation.isPending ? "Reading…" : "Ask"}
+          </button>
+        </form>
+
+        {askMutation.data && organizationId && (
+          <AskResult result={askMutation.data} organizationId={organizationId} />
+        )}
+      </div>
+
+      <div>
+        <h2 className="mb-2 text-sm font-semibold">Search excerpts</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -184,6 +230,121 @@ export default function DocumentsPage() {
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Splits an answer into text and [n] citation markers. */
+function splitCitations(answer: string): (string | number)[] {
+  return answer.split(/\[(\d+)\]/).map((part, i) => (i % 2 === 1 ? Number(part) : part));
+}
+
+/** Renders **bold** spans from the model's markdown; everything else stays plain text. */
+function renderBold(text: string) {
+  return text.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part));
+}
+
+function AskResult({ result, organizationId }: { result: AskDocumentsResponseOut; organizationId: string }) {
+  const [highlighted, setHighlighted] = useState<number | null>(null);
+
+  if (result.blocked) {
+    return (
+      <div data-testid="document-ask-blocked" className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm">
+        Answering needs the AI service, which isn&apos;t configured on this deployment (no Groq API key set). You can
+        still search excerpts below.
+      </div>
+    );
+  }
+
+  if (result.no_excerpts) {
+    return (
+      <div data-testid="document-ask-no-excerpts" className="mt-4 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground shadow-card">
+        There are no indexed documents to answer from yet. Upload a document first, then ask again.
+      </div>
+    );
+  }
+
+  const cited = new Set(result.cited_excerpts);
+  const showExcerpt = (n: number) => {
+    setHighlighted(n);
+    document.getElementById(`excerpt-${n}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  return (
+    <div className="mt-4 flex flex-col gap-3" data-testid="document-ask-result">
+      <div className="rounded-lg border border-border bg-card p-4 shadow-card">
+        <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          <MessageSquareText className="h-3.5 w-3.5" aria-hidden />
+          Answer
+        </div>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed" data-testid="document-ask-answer">
+          {splitCitations(result.answer ?? "").map((part, i) =>
+            typeof part === "string" ? (
+              <span key={i}>{renderBold(part)}</span>
+            ) : part >= 1 && part <= result.excerpts.length ? (
+              <button
+                key={i}
+                type="button"
+                onClick={() => showExcerpt(part)}
+                data-testid="citation-marker"
+                aria-label={`Show source ${part}: ${result.excerpts[part - 1].document_name}`}
+                className="mx-0.5 inline-flex h-4 min-w-4 -translate-y-1 items-center justify-center rounded bg-primary/10 px-1 align-baseline text-[10px] font-semibold text-primary hover:bg-primary/20"
+              >
+                {part}
+              </button>
+            ) : (
+              <span
+                key={i}
+                title="This citation points at no retrieved excerpt"
+                className="mx-0.5 rounded bg-warning/15 px-1 text-[10px] font-semibold text-foreground"
+              >
+                [{part}?]
+              </span>
+            )
+          )}
+        </p>
+      </div>
+
+      <div>
+        <h3 className="mb-2 text-xs font-medium text-muted-foreground">
+          Sources ({result.cited_excerpts.length} of {result.excerpts.length} retrieved excerpts cited)
+        </h3>
+        <ol className="flex flex-col gap-2" data-testid="document-ask-sources">
+          {result.excerpts.map((e, idx) => {
+            const n = idx + 1;
+            return (
+              <li
+                key={n}
+                id={`excerpt-${n}`}
+                data-testid="document-ask-source"
+                data-cited={String(cited.has(n))}
+                className={`rounded-lg border bg-card p-3 text-sm shadow-card transition-colors ${
+                  highlighted === n ? "border-primary/60 ring-2 ring-primary/20" : "border-border"
+                } ${cited.has(n) ? "" : "opacity-70"}`}
+              >
+                <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 font-semibold text-foreground/80">
+                    {n}
+                  </span>
+                  <span>
+                    {e.document_name}
+                    {e.page_number ? `, page ${e.page_number}` : ""}
+                  </span>
+                  <span className="ml-auto">{cited.has(n) ? "Cited" : "Not cited"}</span>
+                </div>
+                <p className="line-clamp-4 text-foreground/90">{e.text}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <AnswerQuality
+        key={result.interaction_id ?? "none"}
+        organizationId={organizationId}
+        interactionId={result.interaction_id}
+        checks={result.checks}
+      />
     </div>
   );
 }

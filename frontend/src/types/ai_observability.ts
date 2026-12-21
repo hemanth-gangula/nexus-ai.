@@ -36,7 +36,7 @@ export interface LLMCallOut {
 export interface InteractionOut {
   id: string;
   user_id: string | null;
-  kind: "nl_sql" | "agents";
+  kind: "nl_sql" | "agents" | "rag";
   dataset_id: string | null;
   question: string;
   outcome: string;

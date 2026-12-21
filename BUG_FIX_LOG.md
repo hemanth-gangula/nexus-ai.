@@ -172,6 +172,22 @@ A verification pass (triggered before continuing further work) found that Module
 
 **Fix**: (1) `warm_up_charts()` builds every chart type once at startup, in `lifespan` next to the RAG model warm-up (#11). (2) The chart endpoint runs `build_chart` via `run_in_threadpool`, so a slow chart, such as a big dataset, can't block other requests. Tests: `test_warm_up_builds_every_chart_type`, and `test_chart_building_does_not_block_the_event_loop`, which was checked to fail without the fix (1 tick vs. at least 10). Full E2E: 29/29 after the fix.
 
+### 21. The first registration after a backend start was aborted by the UI timeout
+
+**Found by**: full Playwright runs while adding "ask your documents" (2026-12-21). In 2 of 3 runs, the first test of the run stayed on `/register`. The browser trace showed the register `POST` ending in `net::ERR_ABORTED` after ~14s, from the frontend's 15s axios timeout (`src/lib/api-client.ts`). There was no error on the page.
+
+**Root cause**: the backend never touched the database at startup, so the first request opened the pool's first connection to remote Neon: TLS handshake, asyncpg's setup queries, and a compute wake-up if Neon had suspended. Measured on a fresh backend: first DB request (a failed login) 3.3s, then 0.8-1.0s. Under E2E load (Next.js compiling every route in parallel, Neon possibly suspended) that one-time cost, plus bcrypt and registration's own round trips, went past 15s.
+
+**Fix**: `warm_up_database()` (`app/core/database.py`) opens a connection with `SELECT 1` in `lifespan`, next to the model and chart warm-ups (#11, #20). Best effort: if the database is down at startup it logs a warning and the app starts as before. After the fix the first request took 1.1s, in line with later ones. Tests: `tests/test_database_warm_up.py` (the connection stays pooled; a failure doesn't raise).
+
+### 22. Document answers from gpt-oss were flagged as uncited
+
+**Found by**: the new live Playwright test for `POST /rag/ask`. The answer was correct and cited, but the `cites_sources` check failed.
+
+**Root cause**: the prompt asks for `[n]` citations, but `openai/gpt-oss-120b` used its native style, `【1】` (lenticular brackets; sometimes with a `†L4-L9` locator). The parser only knew `[n]`.
+
+**Fix**: `normalize_citations()` rewrites lenticular and full-width-bracket citations to `[n]` before the citation check and the UI see the answer. The real live answer is now a unit test. The check did its job: it caught a mismatch between what was asked and what the model did.
+
 ### Process note: Playwright cold-start timeouts are environmental, not app bugs
 
 Running a single test via `-g` when no servers are up makes Playwright start `npm run dev` cold, and Next.js dev compiles each route on first visit - registration/automation tests then hit the 30s test timeout. With the backend and frontend already running (`reuseExistingServer: true`), the same test passes in ~19s and the full suite passes 19/19. If a single-test run times out at `goto`/`toHaveURL`, start both servers first before treating it as a bug. Also: `npm run build` writes the same `.next` directory the running `next dev` uses and breaks it (500s). Stop the dev server, `rm -rf .next`, and restart after a production build.

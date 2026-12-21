@@ -34,6 +34,11 @@ async def lifespan(app: FastAPI):
     from app.analytics.charts import warm_up_charts
 
     warm_up_charts()
+
+    # And the first database connection (BUG_FIX_LOG #21).
+    from app.core.database import warm_up_database
+
+    await warm_up_database()
     yield
 
 

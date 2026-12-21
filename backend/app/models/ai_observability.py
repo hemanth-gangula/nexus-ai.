@@ -31,7 +31,7 @@ class AIInteraction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False, index=True
     )
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
-    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # nl_sql | agents
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # nl_sql | agents | rag
     dataset_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("datasets.id"))
     question: Mapped[str] = mapped_column(Text, nullable=False)
     # answered | blocked | sql_rejected | execution_failed | error

@@ -154,3 +154,130 @@ async def test_rag_endpoints_require_membership(async_client, tmp_path, monkeypa
         params={"organization_id": other_org_id},
     )
     assert response.status_code == 403
+
+
+class _FakeChatClient:
+    def __init__(self, reply: str):
+        self.reply = reply
+        self.user_prompts: list[str] = []
+
+    def complete(self, system_prompt: str, user_prompt: str) -> str:
+        self.user_prompts.append(user_prompt)
+        return self.reply
+
+
+@pytest.mark.asyncio
+async def test_ask_answers_from_retrieved_excerpts_with_citations_and_records_it(
+    async_client, tmp_path, monkeypatch
+):
+    from app.api.v1.rag import _get_chat_client_dependency
+    from app.main import app
+
+    token, org_id = await _setup(async_client, "rag-ask1@example.com", tmp_path, monkeypatch)
+    headers = {"Authorization": f"Bearer {token}"}
+    for name, content in (("revenue.txt", DOC_A), ("handbook.txt", DOC_B)):
+        await async_client.post(
+            "/api/v1/rag/documents/upload", headers=headers, params={"organization_id": org_id},
+            files={"file": (name, content, "text/plain")},
+        )
+
+    fake = _FakeChatClient("Q3 revenue was $5.2 million, up 12% over Q2 [1].")
+    app.dependency_overrides[_get_chat_client_dependency] = lambda: fake
+    try:
+        response = await async_client.post(
+            "/api/v1/rag/ask", headers=headers, params={"organization_id": org_id},
+            json={"question": "What was total revenue in Q3?", "top_k": 2},
+        )
+    finally:
+        del app.dependency_overrides[_get_chat_client_dependency]
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["blocked"] is False and body["no_excerpts"] is False
+    assert body["answer"].startswith("Q3 revenue")
+    assert body["excerpts"][0]["document_name"] == "revenue.txt"  # excerpt [1] is the relevant one
+    assert body["cited_excerpts"] == [1] and body["invalid_citations"] == []
+    assert {c["name"]: c["passed"] for c in body["checks"]} == {
+        "cites_sources": True, "citations_valid": True, "numbers_traceable": True,
+    }
+    # Document text reached the model only as delimited excerpts.
+    assert '<excerpt number="1" source="revenue.txt, page 1">' in fake.user_prompts[0]
+
+    detail = await async_client.get(
+        f"/api/v1/ai-observability/interactions/{body['interaction_id']}", headers=headers,
+        params={"organization_id": org_id},
+    )
+    assert detail.status_code == 200
+    assert detail.json()["kind"] == "rag"
+    assert detail.json()["outcome"] == "answered"
+
+
+@pytest.mark.asyncio
+async def test_ask_with_no_documents_does_not_call_the_model(async_client, tmp_path, monkeypatch):
+    from app.api.v1.rag import _get_chat_client_dependency
+    from app.main import app
+
+    token, org_id = await _setup(async_client, "rag-ask2@example.com", tmp_path, monkeypatch)
+    fake = _FakeChatClient("invented")
+    app.dependency_overrides[_get_chat_client_dependency] = lambda: fake
+    try:
+        response = await async_client.post(
+            "/api/v1/rag/ask", headers={"Authorization": f"Bearer {token}"}, params={"organization_id": org_id},
+            json={"question": "What is our vacation policy?"},
+        )
+    finally:
+        del app.dependency_overrides[_get_chat_client_dependency]
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["no_excerpts"] is True and body["answer"] is None
+    assert fake.user_prompts == []
+
+
+@pytest.mark.asyncio
+async def test_ask_reports_blocked_when_groq_not_configured(async_client, tmp_path, monkeypatch):
+    from app.api.v1.rag import _get_chat_client_dependency
+    from app.main import app
+
+    token, org_id = await _setup(async_client, "rag-ask3@example.com", tmp_path, monkeypatch)
+    app.dependency_overrides[_get_chat_client_dependency] = lambda: None
+    try:
+        response = await async_client.post(
+            "/api/v1/rag/ask", headers={"Authorization": f"Bearer {token}"}, params={"organization_id": org_id},
+            json={"question": "Anything?"},
+        )
+    finally:
+        del app.dependency_overrides[_get_chat_client_dependency]
+    assert response.status_code == 200
+    assert response.json()["blocked"] is True
+    assert response.json()["blocked_reason"] == "groq_not_configured"
+
+
+@pytest.mark.asyncio
+async def test_ask_cannot_read_another_organizations_documents(async_client, tmp_path, monkeypatch):
+    from app.api.v1.rag import _get_chat_client_dependency
+    from app.main import app
+
+    token_a, org_a = await _setup(async_client, "rag-ask4a@example.com", tmp_path, monkeypatch)
+    await async_client.post(
+        "/api/v1/rag/documents/upload", headers={"Authorization": f"Bearer {token_a}"},
+        params={"organization_id": org_a}, files={"file": ("revenue.txt", DOC_A, "text/plain")},
+    )
+    token_b, org_b = await _setup(async_client, "rag-ask4b@example.com", tmp_path, monkeypatch)
+
+    fake = _FakeChatClient("x")
+    app.dependency_overrides[_get_chat_client_dependency] = lambda: fake
+    try:
+        own = await async_client.post(
+            "/api/v1/rag/ask", headers={"Authorization": f"Bearer {token_b}"}, params={"organization_id": org_b},
+            json={"question": "What was revenue?"},
+        )
+        other = await async_client.post(
+            "/api/v1/rag/ask", headers={"Authorization": f"Bearer {token_b}"}, params={"organization_id": org_a},
+            json={"question": "What was revenue?"},
+        )
+    finally:
+        del app.dependency_overrides[_get_chat_client_dependency]
+    assert own.json()["no_excerpts"] is True  # org A's document is invisible to org B
+    assert other.status_code == 403
+    assert fake.user_prompts == []

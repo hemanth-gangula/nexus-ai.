@@ -1,7 +1,8 @@
 import uuid
+from typing import Any
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.document import DocumentStatus
 
@@ -48,3 +49,26 @@ class SearchResponseOut(BaseModel):
     results: list[SearchResultChunkOut]
     citations: list[CitationOut]
     reranked: bool
+
+
+class AskDocumentsRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    document_ids: list[uuid.UUID] | None = None
+    top_k: int = Field(default=5, ge=1, le=10)
+
+
+class AskDocumentsResponseOut(BaseModel):
+    question: str
+    blocked: bool
+    blocked_reason: str | None = None
+    # True when no document text could be retrieved; the model is not called.
+    no_excerpts: bool
+    answer: str | None = None
+    # Numbered 1..n in the order the model saw them; the answer cites them as [n].
+    excerpts: list[SearchResultChunkOut]
+    cited_excerpts: list[int]
+    invalid_citations: list[int]
+    reranked: bool = False
+    interaction_id: uuid.UUID | None = None
+    checks: list[dict[str, Any]] = []
+    grounding: dict[str, Any] | None = None

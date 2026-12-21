@@ -307,6 +307,7 @@ function PurposeTable({ summary }: { summary: ObservabilitySummary }) {
     "nl_sql.explain": "Explain result",
     "agents.plan": "Agent planning",
     "agents.report": "Agent final report",
+    "rag.answer": "Answer from documents",
   };
   return (
     <section>
@@ -347,7 +348,7 @@ function PurposeTable({ summary }: { summary: ObservabilitySummary }) {
 }
 
 function Interactions({ organizationId }: { organizationId: string | null }) {
-  const [filter, setFilter] = useState<"all" | "flagged" | "nl_sql" | "agents">(
+  const [filter, setFilter] = useState<"all" | "flagged" | "nl_sql" | "agents" | "rag">(
     "all",
   );
   const [offset, setOffset] = useState(0);
@@ -364,7 +365,7 @@ function Interactions({ organizationId }: { organizationId: string | null }) {
               organization_id: organizationId,
               flagged: filter === "flagged" || undefined,
               kind:
-                filter === "nl_sql" || filter === "agents" ? filter : undefined,
+                filter === "nl_sql" || filter === "agents" || filter === "rag" ? filter : undefined,
               limit: PAGE_SIZE,
               offset,
             },
@@ -392,6 +393,7 @@ function Interactions({ organizationId }: { organizationId: string | null }) {
           <option value="flagged">Needs review</option>
           <option value="nl_sql">Dataset assistant</option>
           <option value="agents">Agent team</option>
+          <option value="rag">Document Q&amp;A</option>
         </select>
       </div>
       {page.data?.items.length === 0 && (
@@ -411,9 +413,9 @@ function Interactions({ organizationId }: { organizationId: string | null }) {
             >
               <span className="min-w-0 truncate">{i.question}</span>
               <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-                <span>{i.kind === "agents" ? "agents" : "assistant"}</span>
+                <span>{i.kind === "agents" ? "agents" : i.kind === "rag" ? "documents" : "assistant"}</span>
                 <span data-testid="interaction-outcome">
-                  {i.outcome.replace("_", " ")}
+                  {i.outcome.replaceAll("_", " ")}
                 </span>
                 <span>
                   {i.checks_passed === false

@@ -4,6 +4,8 @@ from app.rag.context_assembly import (
     build_grounded_user_prompt,
     extract_citations,
     format_excerpt,
+    normalize_citations,
+    parse_cited_excerpts,
 )
 
 
@@ -59,3 +61,32 @@ def test_extract_citations_preserves_provenance():
     ]
     citations = extract_citations(chunks)
     assert citations == [{"document_id": "d1", "document_name": "a.pdf", "page_number": 1, "chunk_index": 0}]
+
+
+def test_excerpts_are_numbered_in_order_so_the_answer_can_cite_them():
+    chunks = [
+        {"text": "first", "document_name": "a.pdf", "page_number": 1},
+        {"text": "second", "document_name": "b.pdf", "page_number": None},
+    ]
+    context = assemble_context(chunks)
+    assert context.index('number="1"') < context.index("first") < context.index('number="2"') < context.index("second")
+
+
+def test_parse_cited_excerpts_separates_real_from_fabricated_citations():
+    valid, invalid = parse_cited_excerpts("Revenue grew [1][3]. Churn was flat [2]. See also [9] and [1].", 3)
+    assert valid == [1, 2, 3]
+    assert invalid == [9]
+
+
+def test_parse_cited_excerpts_treats_zero_as_invalid_and_handles_none():
+    assert parse_cited_excerpts("Something [0].", 2) == ([], [0])
+    assert parse_cited_excerpts(None, 2) == ([], [])
+
+
+def test_model_native_citation_markers_are_normalized_to_square_brackets():
+    # Real output from openai/gpt-oss-120b on 2026-12-21, which ignored the
+    # requested [n] style and so failed the cites_sources check.
+    live = "The company made **$5.2\u202fmillion** in revenue for Q3\u202f2026\u30101\u3011."
+    assert normalize_citations(live).endswith("Q3\u202f2026[1].")
+    assert normalize_citations("A \u30102\u2020L4-L9\u3011 and B \uff3b3\uff3d.") == "A [2] and B [3]."
+    assert normalize_citations("Plain [1] stays.") == "Plain [1] stays."

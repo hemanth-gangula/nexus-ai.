@@ -140,6 +140,27 @@ test.describe("document and agent workflows against the real database", () => {
     await expect(page.getByTestId("search-results")).toBeVisible();
   });
 
+  test("asking a question about uploaded documents returns a cited answer (live Groq)", async ({ page }) => {
+    test.setTimeout(150_000);
+    await registerNewAccount(page, uniqueEmail("e2e-rag-ask"));
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
+
+    await page.goto("/dashboard/documents");
+    await page.getByTestId("document-file-input").setInputFiles(path.join(__dirname, "fixtures", "sample-report.txt"));
+    await expect(page.getByTestId("document-row")).toHaveCount(1, { timeout: 30_000 });
+
+    await page.getByTestId("document-ask-input").fill("How much revenue did the company make?");
+    await page.getByTestId("document-ask-button").click();
+    await expect(page.getByTestId("document-ask-result")).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId("document-ask-answer")).not.toBeEmpty();
+    // The answer cites the uploaded report, and the cited excerpt is listed as a source.
+    await expect(page.getByTestId("citation-marker").first()).toBeVisible();
+    await expect(page.locator('[data-testid="document-ask-source"][data-cited="true"]').first()).toContainText(
+      "sample-report.txt"
+    );
+    await expect(page.getByTestId("quality-check")).toHaveCount(3);
+  });
+
   test("asking the multi-agent team about a dataset runs agents and returns a synthesized answer (live Groq)", async ({ page }) => {
     test.setTimeout(150_000);
     await registerNewAccount(page, uniqueEmail("e2e-agent-flow"));

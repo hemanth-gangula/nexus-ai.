@@ -103,6 +103,37 @@ def evaluate_agents(result: dict, question: str) -> tuple[list[dict], dict | Non
     return checks, g.as_dict()
 
 
+def evaluate_rag(result: dict) -> tuple[list[dict], dict | None]:
+    """Checks for a document answer: it cites its sources, every citation
+    points at an excerpt the model was actually given, and every number it
+    states appears in those excerpts."""
+    if result.get("blocked") or result.get("no_excerpts"):
+        return [], None
+    answer = result.get("answer") or ""
+    cited = result.get("cited_excerpts") or []
+    invalid = result.get("invalid_citations") or []
+    checks = [
+        _check(
+            "cites_sources",
+            bool(cited),
+            f"Cites {len(cited)} of {len(result.get('excerpts') or [])} retrieved excerpt(s)"
+            if cited
+            else "The answer cites no excerpt, so its claims can't be traced to a document",
+        ),
+        _check(
+            "citations_valid",
+            not invalid,
+            "Every citation points at a retrieved excerpt"
+            if not invalid
+            else f"Cites excerpt number(s) that were never retrieved: {', '.join(str(n) for n in invalid)}",
+        ),
+    ]
+    excerpt_texts = [e.get("text") for e in result.get("excerpts") or []]
+    grounding_check, g = _grounding_check(answer, excerpt_texts, result.get("question", ""))
+    checks.append(grounding_check)
+    return checks, g.as_dict()
+
+
 def overall_passed(checks: list[dict]) -> bool | None:
     applicable = [c["passed"] for c in checks if c["passed"] is not None]
     return None if not applicable else all(applicable)

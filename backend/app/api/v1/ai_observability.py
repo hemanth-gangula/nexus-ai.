@@ -61,7 +61,7 @@ async def summary(
 @router.get("/interactions", response_model=InteractionPageOut)
 async def list_interactions(
     organization_id: uuid.UUID,
-    kind: str | None = Query(None, pattern="^(nl_sql|agents)$"),
+    kind: str | None = Query(None, pattern="^(nl_sql|agents|rag)$"),
     outcome: str | None = Query(None, max_length=30),
     flagged: bool = False,
     limit: int = Query(25, ge=1, le=100),
