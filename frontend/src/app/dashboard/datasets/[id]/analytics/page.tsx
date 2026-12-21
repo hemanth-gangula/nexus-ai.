@@ -67,7 +67,7 @@ export default function DatasetAnalyticsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-lg font-semibold">Analytics</h1>
+        <h1 className="mb-1 text-xl font-semibold">Analytics</h1>
         <p className="text-sm text-muted-foreground">Compute real KPIs from this dataset&apos;s actual values.</p>
       </div>
 
@@ -153,7 +153,7 @@ export default function DatasetAnalyticsPage() {
 
       {kpiResult?.top_contributors_to_change && kpiResult.top_contributors_to_change.length > 0 && (
         <div>
-          <h2 className="mb-2 text-sm font-semibold">
+          <h2 className="eyebrow-plain mb-3 text-foreground/70">
             Biggest contributors to the change (correlation only — not a causal claim)
           </h2>
           <ul className="flex flex-col gap-1 text-sm" data-testid="contributors-list">

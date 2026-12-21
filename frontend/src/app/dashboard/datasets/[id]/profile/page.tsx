@@ -36,7 +36,7 @@ export default function DatasetProfilePage() {
   return (
     <div className="flex flex-col gap-6" data-testid="dataset-profile">
       <div>
-        <h1 className="mb-1 text-lg font-semibold">Data Quality Profile</h1>
+        <h1 className="mb-1 text-xl font-semibold">Data Quality Profile</h1>
         <p className="text-sm text-muted-foreground">
           {profile.row_count} rows · {profile.column_count} columns · {profile.duplicate_row_count} duplicate rows
         </p>

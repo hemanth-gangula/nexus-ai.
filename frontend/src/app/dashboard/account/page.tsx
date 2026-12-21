@@ -46,14 +46,15 @@ export default function AccountPage() {
   return (
     <div className="flex max-w-md flex-col gap-8">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Account</h1>
-        <p className="text-sm text-muted-foreground">
+        <div className="eyebrow mb-3">Settings</div>
+        <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">Account</h1>
+        <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
           {user?.full_name} · {user?.email}
         </p>
       </div>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold">Organizations</h2>
+        <h2 className="eyebrow-plain mb-3 text-foreground/70">Organizations</h2>
         <ul className="flex flex-col gap-1 text-sm">
           {user?.memberships.map((m) => (
             <li key={m.organization_id} className="flex justify-between rounded-md bg-muted/60 px-3 py-2">

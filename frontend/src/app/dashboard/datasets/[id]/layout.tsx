@@ -30,15 +30,15 @@ export default function DatasetLayout({ children }: { children: React.ReactNode 
           <ChevronLeft className="h-3.5 w-3.5" /> All datasets
         </Link>
         <div className="mb-4 flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary shadow-[0_0_24px_-6px_rgb(var(--primary)/0.5)]">
             <FileSpreadsheet className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <div className="truncate text-lg font-semibold" data-testid="dataset-title">
+            <div className="truncate text-2xl font-semibold tracking-tight" data-testid="dataset-title">
               {dataset?.name ?? (datasets.isLoading ? "Loading…" : "Dataset")}
             </div>
             {dataset && (
-              <div className="text-xs text-muted-foreground">
+              <div className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                 {dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · {dataset.source_type.toUpperCase()}
               </div>
             )}

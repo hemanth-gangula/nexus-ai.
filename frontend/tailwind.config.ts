@@ -11,7 +11,8 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        serif: ["var(--font-serif)", "ui-serif", "Georgia", "serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       colors: {
         background: token("background"),
@@ -27,11 +28,13 @@ const config: Config = {
         warning: token("warning"),
         danger: token("danger"),
         sidebar: token("sidebar"),
+        teal: token("teal"),
+        sky: token("sky"),
       },
       borderColor: { DEFAULT: token("border") },
       boxShadow: {
         card: "0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.04)",
-        pop: "0 10px 30px -10px rgb(15 23 42 / 0.25)",
+        pop: "0 20px 50px -20px rgb(0 0 0 / 0.45)",
       },
     },
   },

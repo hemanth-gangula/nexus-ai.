@@ -66,8 +66,9 @@ export default function AiObservabilityPage() {
     <div className="flex flex-col gap-8">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="mb-1 text-2xl font-semibold">AI Observability</h1>
-          <p className="text-sm text-muted-foreground">
+          <div className="eyebrow mb-3">AI &amp; automation</div>
+          <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">AI <em className="accent-word">observability</em></h1>
+          <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
             How the AI assistant and agent team are performing: answer quality,
             speed, usage, and evaluations.
           </p>
@@ -198,7 +199,7 @@ function ModelStatus({ summary }: { summary: ObservabilitySummary }) {
   }
   return (
     <section>
-      <h2 className="mb-2 text-sm font-semibold">
+      <h2 className="eyebrow-plain mb-3 text-foreground/70">
         Models (tried in this order)
       </h2>
       <ul className="flex flex-wrap gap-2 text-xs" data-testid="model-status">
@@ -311,7 +312,7 @@ function PurposeTable({ summary }: { summary: ObservabilitySummary }) {
   };
   return (
     <section>
-      <h2 className="mb-2 text-sm font-semibold">Model calls by step</h2>
+      <h2 className="eyebrow-plain mb-3 text-foreground/70">Model calls by step</h2>
       <div className="card overflow-x-auto">
         <table className="data-table" data-testid="purpose-table">
           <thead>

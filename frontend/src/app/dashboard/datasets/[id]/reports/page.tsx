@@ -89,7 +89,7 @@ export default function DatasetReportsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-lg font-semibold">Reports</h1>
+        <h1 className="mb-1 text-xl font-semibold">Reports</h1>
         <p className="text-sm text-muted-foreground">
           Every report separates facts, predictions, assumptions, and recommendations — nothing is presented as
           certain unless it&apos;s directly observed in the data.
@@ -155,7 +155,7 @@ export default function DatasetReportsPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold">Generated reports</h2>
+        <h2 className="eyebrow-plain mb-3 text-foreground/70">Generated reports</h2>
         {reportsQuery.data?.length === 0 && (
           <p className="text-sm text-muted-foreground" data-testid="reports-empty-state">
             No reports yet for this dataset.

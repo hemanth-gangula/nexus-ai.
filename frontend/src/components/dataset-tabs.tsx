@@ -17,7 +17,7 @@ export const DATASET_LINKS: { path: string; label: string; testId: string; icon:
 export function DatasetTabs({ datasetId }: { datasetId: string }) {
   const pathname = usePathname();
   return (
-    <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Dataset sections">
+    <nav className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Dataset sections">
       {DATASET_LINKS.map(({ path, label, icon: Icon }) => {
         const href = `/dashboard/datasets/${datasetId}/${path}`;
         const active = pathname === href;
@@ -28,7 +28,7 @@ export function DatasetTabs({ datasetId }: { datasetId: string }) {
             aria-current={active ? "page" : undefined}
             className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm transition-colors ${
               active
-                ? "border-primary font-medium text-primary"
+                ? "border-primary font-medium text-foreground"
                 : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
             }`}
           >

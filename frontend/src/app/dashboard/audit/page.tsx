@@ -56,8 +56,9 @@ export default function AuditLogPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="mb-1 text-2xl font-semibold">Audit log</h1>
-          <p className="text-sm text-muted-foreground">Who did what in this organization, newest first.</p>
+          <div className="eyebrow mb-3">Organization</div>
+          <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">Audit log</h1>
+          <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">Who did what in this organization, newest first.</p>
         </div>
         <select
           aria-label="Filter activity"

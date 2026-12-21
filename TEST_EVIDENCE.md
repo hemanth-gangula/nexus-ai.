@@ -2,6 +2,15 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
+## 2026-12-21 — Visual redesign v2 (dark-first)
+
+### Frontend
+`tsc --noEmit` clean, `next lint` clean.
+
+### Browser
+- Manual pass in the in-app browser against the live backend: landing (dark, light, 375px mobile), login (incl. the new persistent error on a wrong password), register, Overview (empty and with data), dataset profile and analytics (KPI chart), documents with a live cited answer, light-mode dashboard. Fixed along the way: hidden lock icon on the password field, a bright default scrollbar under the dataset tabs, truncated stat labels, crowded mobile header.
+- Playwright/Chromium, live Neon and Groq: **30/30 passed** (6.0 min).
+
 ## 2026-12-21 — Ask your documents (`POST /rag/ask`) and first-connection fix
 
 ### Backend — `pytest -q`

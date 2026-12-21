@@ -56,8 +56,9 @@ export default function AutomationPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Workflow Automation</h1>
-        <p className="text-sm text-muted-foreground">
+        <div className="eyebrow mb-3">AI &amp; automation</div>
+        <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">Workflow <em className="accent-word">automation</em></h1>
+        <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
           Triggers an n8n workflow. Sensitive actions require explicit approval before anything is actually sent.
         </p>
       </div>
@@ -92,7 +93,7 @@ export default function AutomationPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold">Execution history</h2>
+        <h2 className="eyebrow-plain mb-3 text-foreground/70">Execution history</h2>
         {historyQuery.data?.length === 0 && (
           <p className="text-sm text-muted-foreground" data-testid="automation-history-empty">
             No workflow executions yet.

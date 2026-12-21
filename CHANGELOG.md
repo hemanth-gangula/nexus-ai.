@@ -100,3 +100,13 @@
 - `/dashboard/documents`: new "Ask your documents" box. Citation markers in the answer jump to and highlight their source excerpt; sources are marked cited or not cited; quality checks and thumbs up/down use the shared panel.
 - Model-native citations (`【1】` from gpt-oss) are normalized to `[n]` (`BUG_FIX_LOG.md` #22).
 - Backend: the first database connection is opened at startup, so the first request after a restart no longer hits the UI's 15s timeout (`BUG_FIX_LOG.md` #21).
+
+## 2026-12-21 — Visual redesign v2 (dark-first)
+
+- Dark is now the default theme (light still available from the toggle). New tokens: near-black canvas, violet accent with sky/teal support, hairline borders, soft glow backdrops, dot and grid textures.
+- New type system: Geist (UI), Geist Mono (labels, code, numbers), Instrument Serif italic for gradient accent words.
+- New shared pieces in `globals.css`: `eyebrow` labels, `accent-word`, `pill`, `chip`, `window` (terminal-style panels), `status-dot`, `btn-primary` as an inverse button with a glow, `btn-lg`, `card-hover`, marquee and fade-up animations (off with reduced motion).
+- Landing page rebuilt: hero with an example agent run, stack marquee, bento platform grid with product visuals, how-it-works, trust principles, CTA.
+- Login/register/invite: form left, product panel right; inputs with icons, password show/hide, and a persistent in-form error instead of a toast that disappeared after a few seconds (a failed sign-up used to look like nothing happened).
+- Dashboard: new sidebar (active indicator, org avatar), header pill showing real AI service status from `/health`, glow backdrop, redesigned stat tiles and empty states, first-run "Get started" checklist from real workspace counts, consistent page headers on every page.
+- Charts use the new fonts and surfaces. No API changes; all test ids kept.

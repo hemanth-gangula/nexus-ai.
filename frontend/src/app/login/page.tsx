@@ -1,13 +1,13 @@
 "use client";
 
+import { ArrowRight, Lock, Mail } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 
-import { AuthShell, Field } from "@/components/auth-shell";
+import { AuthShell, Field, FormError, PasswordInput } from "@/components/auth-shell";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type { TokenResponse, UserOut } from "@/types/auth";
@@ -28,6 +28,7 @@ export default function LoginPage() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
+    setError,
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   async function onSubmit(values: FormValues) {
@@ -45,14 +46,15 @@ export default function LoginPage() {
       const next = new URLSearchParams(window.location.search).get("next");
       router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
     } catch (error) {
-      toast.error(extractErrorMessage(error));
+      setError("root.server", { message: extractErrorMessage(error) });
     }
   }
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to your NEXUS AI workspace."
+      badge={<>👋 Good to see you again</>}
+      title="Sign in to NEXUS AI"
+      subtitle="Pick up your datasets, documents and agent runs where you left off."
       footer={
         <>
           No account yet?{" "}
@@ -63,27 +65,32 @@ export default function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-        <Field label="Email" error={errors.email?.message}>
+        <Field label="Email" error={errors.email?.message} icon={Mail}>
           <input
             {...register("email")}
             data-testid="email"
             type="email"
             autoComplete="email"
             placeholder="you@company.com"
-            className="input"
+            className="input h-11 w-full"
           />
         </Field>
-        <Field label="Password" error={errors.password?.message}>
-          <input
+        <Field label="Password" error={errors.password?.message} icon={Lock}>
+          <PasswordInput
             {...register("password")}
             data-testid="password"
-            type="password"
             autoComplete="current-password"
-            className="input"
+            placeholder="••••••••"
+            className="input h-11 w-full"
           />
         </Field>
-        <button type="submit" disabled={isSubmitting} data-testid="submit" className="btn-primary mt-2 h-10 w-full">
-          {isSubmitting ? "Signing in…" : "Sign in"}
+        <FormError message={errors.root?.server?.message} />
+        <button type="submit" disabled={isSubmitting} data-testid="submit" className="btn-primary btn-lg mt-2 w-full">
+          {isSubmitting ? "Signing in…" : (
+            <>
+              Sign in <ArrowRight className="h-4 w-4" />
+            </>
+          )}
         </button>
       </form>
     </AuthShell>

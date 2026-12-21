@@ -91,8 +91,9 @@ export default function TeamPage() {
   return (
     <div className="flex max-w-4xl flex-col gap-8">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Team</h1>
-        <p className="text-sm text-muted-foreground">
+        <div className="eyebrow mb-3">Organization</div>
+        <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">Team</h1>
+        <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
           People in <span className="text-foreground/80">{orgQuery.data?.name ?? "this organization"}</span> and what
           they can do.
         </p>
@@ -101,7 +102,7 @@ export default function TeamPage() {
       {canManage && orgQuery.data && <RenameOrg organizationId={organizationId!} currentName={orgQuery.data.name} />}
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold">
+        <h2 className="eyebrow-plain mb-3 text-foreground/70">
           Members {membersQuery.data && `(${membersQuery.data.length})`}
         </h2>
         {membersQuery.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
@@ -170,7 +171,7 @@ export default function TeamPage() {
           <InviteForm organizationId={organizationId!} grantable={grantable} onInvited={invalidate} />
 
           <section>
-            <h2 className="mb-3 text-sm font-semibold">Invitations</h2>
+            <h2 className="eyebrow-plain mb-3 text-foreground/70">Invitations</h2>
             {invitationsQuery.data?.length === 0 && (
               <p className="text-sm text-muted-foreground">No invitations yet.</p>
             )}
@@ -287,7 +288,7 @@ function InviteForm({
 
   return (
     <section className="card-pad">
-      <h2 className="mb-3 text-sm font-semibold">Invite someone</h2>
+      <h2 className="eyebrow-plain mb-3 text-foreground/70">Invite someone</h2>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {

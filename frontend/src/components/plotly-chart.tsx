@@ -62,9 +62,9 @@ export function PlotlyChart({
   const [theme] = useTheme();
   const dark = theme === "dark";
   const palette = SERIES[theme];
-  const text = dark ? "#cbd5e1" : "#334155";
-  const muted = dark ? "#94a3b8" : "#64748b";
-  const grid = dark ? "rgba(148,163,184,0.12)" : "rgba(15,23,42,0.07)";
+  const text = dark ? "#d4d4e0" : "#2a2a3a";
+  const muted = dark ? "#9294a8" : "#626476";
+  const grid = dark ? "rgba(255,255,255,0.07)" : "rgba(12,12,20,0.07)";
   const layout = figure.layout ?? {};
 
   const axis = (own: unknown) => ({
@@ -86,9 +86,9 @@ export function PlotlyChart({
         ...layout,
         paper_bgcolor: "rgba(0,0,0,0)",
         plot_bgcolor: "rgba(0,0,0,0)",
-        font: { family: "Inter, ui-sans-serif, system-ui, sans-serif", color: text, size: 12 },
+        font: { family: "var(--font-sans), ui-sans-serif, system-ui, sans-serif", color: text, size: 12 },
         colorway: palette,
-        hoverlabel: { bgcolor: dark ? "#111621" : "#ffffff", bordercolor: grid, font: { color: text } },
+        hoverlabel: { bgcolor: dark ? "#0e0e15" : "#ffffff", bordercolor: grid, font: { color: text } },
         legend: { orientation: "h", y: -0.2, font: { color: muted }, ...((layout.legend as object) ?? {}) },
         xaxis: axis(layout.xaxis),
         yaxis: axis(layout.yaxis),

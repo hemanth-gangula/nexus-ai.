@@ -43,8 +43,9 @@ export default function AgentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Multi-Agent Activity</h1>
-        <p className="text-sm text-muted-foreground">
+        <div className="eyebrow mb-3">AI &amp; automation</div>
+        <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">Multi-agent <em className="accent-word">activity</em></h1>
+        <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
           A supervisor routes your question to specialist agents (data engineer, SQL analyst, business analyst,
           forecasting, document research) and synthesizes a final answer with facts, predictions, assumptions, and
           recommendations clearly separated.
@@ -104,7 +105,7 @@ export default function AgentsPage() {
       {result && !result.blocked && (
         <div className="flex flex-col gap-4">
           <div>
-            <h2 className="mb-2 text-sm font-semibold">Execution trace</h2>
+            <h2 className="eyebrow-plain mb-3 text-foreground/70">Execution trace</h2>
             <ul className="flex flex-col gap-1 text-xs" data-testid="agent-execution-log">
               {result.execution_log.map((entry, i) => (
                 <li key={i} className="flex justify-between rounded-md bg-muted/60 px-3 py-2">

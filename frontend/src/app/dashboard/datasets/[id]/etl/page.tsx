@@ -103,7 +103,7 @@ export default function DatasetEtlPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-lg font-semibold">Clean &amp; Transform</h1>
+        <h1 className="mb-1 text-xl font-semibold">Clean &amp; Transform</h1>
         <p className="text-sm text-muted-foreground">
           Preview is non-destructive. Applying creates a brand-new versioned dataset — the original is never modified.
         </p>
@@ -191,7 +191,7 @@ export default function DatasetEtlPage() {
 
       {historyQuery.data && historyQuery.data.length > 0 && (
         <div>
-          <h2 className="mb-2 text-sm font-semibold">Transformation history</h2>
+          <h2 className="eyebrow-plain mb-3 text-foreground/70">Transformation history</h2>
           <ul className="flex flex-col gap-1 text-xs text-muted-foreground" data-testid="etl-history-list">
             {historyQuery.data.map((h) => (
               <li key={h.id}>

@@ -92,8 +92,9 @@ export default function DocumentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-2xl font-semibold">Document Library</h1>
-        <p className="text-sm text-muted-foreground">
+        <div className="eyebrow mb-3">Workspace</div>
+        <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">Document <em className="accent-word">library</em></h1>
+        <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
           Upload PDF, DOCX, TXT, or CSV files, then ask questions. Answers come only from your documents and
           cite the excerpts they use.
         </p>
@@ -133,7 +134,7 @@ export default function DocumentsPage() {
       )}
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold">Documents</h2>
+        <h2 className="eyebrow-plain mb-3 text-foreground/70">Documents</h2>
         {documentsQuery.data?.length === 0 && (
           <p className="text-sm text-muted-foreground" data-testid="documents-empty-state">
             No documents yet.
@@ -156,7 +157,7 @@ export default function DocumentsPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold">Ask your documents</h2>
+        <h2 className="eyebrow-plain mb-3 text-foreground/70">Ask your documents</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -188,7 +189,7 @@ export default function DocumentsPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-semibold">Search excerpts</h2>
+        <h2 className="eyebrow-plain mb-3 text-foreground/70">Search excerpts</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();

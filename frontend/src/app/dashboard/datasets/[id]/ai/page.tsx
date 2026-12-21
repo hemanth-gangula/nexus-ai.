@@ -33,7 +33,7 @@ export default function DatasetAiPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="mb-1 text-lg font-semibold">Ask NEXUS AI</h1>
+        <h1 className="mb-1 text-xl font-semibold">Ask NEXUS AI</h1>
         <p className="text-sm text-muted-foreground">
           Ask a question in plain English. Every answer is grounded in this dataset&apos;s actual values via a
           validated, read-only query — never a guess.

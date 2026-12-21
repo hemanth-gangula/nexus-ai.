@@ -178,7 +178,7 @@ export default function DatasetAlertsPage() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="mb-1 text-lg font-semibold">Alerts &amp; Monitoring</h1>
+        <h1 className="mb-1 text-xl font-semibold">Alerts &amp; Monitoring</h1>
         <p className="text-sm text-muted-foreground">
           Threshold rules reuse the same aggregation logic as Analytics &amp; BI; anomaly rules reuse the same Local
           Outlier Factor detector as Machine Learning. Evaluating a rule always re-reads the dataset&apos;s current

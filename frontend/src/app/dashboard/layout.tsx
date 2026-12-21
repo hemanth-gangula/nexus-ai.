@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Bot,
@@ -22,6 +22,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Logo } from "@/components/ui/logo";
+import { apiClient } from "@/lib/api-client";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useAuthStore } from "@/lib/auth-store";
 import { refreshCurrentUser, roleAtLeast, useActiveMembership } from "@/lib/roles";
@@ -80,6 +81,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const logout = useAuthStore((s) => s.logout);
   const membership = useActiveMembership();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Real service status for the header pill (not a decoration).
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: async () => (await apiClient.get<{ groq_configured: boolean; database_configured: boolean }>("/health")).data,
+    enabled: !!accessToken,
+    staleTime: 60_000,
+  });
 
   useEffect(() => {
     if (hasHydrated && !accessToken) {
@@ -115,7 +123,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center justify-between px-5">
+      <div className="flex h-16 items-center justify-between px-4">
         <Link href="/dashboard">
           <Logo subtitle />
         </Link>
@@ -125,8 +133,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </div>
 
       <div className="px-3 pb-3">
-        <div className="rounded-lg border border-border bg-background/60 p-2.5">
-          <div className="mb-1 flex items-center justify-between px-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        <div className="card p-2.5">
+          <div className="mb-1.5 flex items-center justify-between px-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
             Organization
             {membership && (
               <span className="badge-primary px-1.5 py-0 text-[10px] normal-case tracking-normal" data-testid="current-role">
@@ -156,8 +164,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-2 h-4 w-4 text-muted-foreground" />
             </div>
           ) : (
-            <div className="truncate px-0.5 text-sm font-medium" data-testid="org-name">
-              {membership?.organization_name}
+            <div className="flex items-center gap-2 px-0.5">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-primary/80 to-teal/70 text-[11px] font-semibold text-white">
+                {(membership?.organization_name ?? "?").slice(0, 1).toUpperCase()}
+              </span>
+              <span className="truncate text-sm font-medium" data-testid="org-name">
+                {membership?.organization_name}
+              </span>
             </div>
           )}
         </div>
@@ -169,7 +182,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           if (items.length === 0) return null;
           return (
             <div key={section.title}>
-              <div className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+              <div className="mb-1.5 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/80">
                 {section.title}
               </div>
               <div className="space-y-0.5">
@@ -182,12 +195,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       href={item.href}
                       data-testid={`nav-${item.href.split("/").pop()}`}
                       aria-current={active ? "page" : undefined}
-                      className={`group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
+                      className={`group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
                         active
-                          ? "bg-primary/10 font-medium text-primary"
-                          : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                          ? "bg-accent font-medium text-foreground shadow-[inset_0_0_0_1px_rgb(var(--border))]"
+                          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                       }`}
                     >
+                      {active && <span aria-hidden className="absolute -left-3 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r bg-primary shadow-[0_0_12px_rgb(var(--primary))]" />}
                       <Icon className={`h-4 w-4 ${active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`} />
                       {item.label}
                     </Link>
@@ -201,7 +215,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <div className="border-t border-border p-3">
         <div className="flex items-center gap-3 rounded-md px-2 py-2">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-gradient-to-br from-primary/25 to-teal/20 text-xs font-semibold text-foreground">
             {initials(user?.full_name, user?.email)}
           </span>
           <div className="min-w-0 flex-1">
@@ -219,7 +233,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative min-h-screen bg-background">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border bg-sidebar lg:block">{sidebar}</aside>
 
@@ -232,7 +246,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       )}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur sm:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border/70 bg-background/70 px-4 backdrop-blur-xl sm:px-8">
           <button className="btn-ghost h-9 w-9 px-0 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <Menu className="h-5 w-5" />
           </button>
@@ -240,17 +254,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <span className="hidden truncate text-muted-foreground sm:inline">{membership?.organization_name}</span>
             {current && (
               <>
-                <span className="hidden text-muted-foreground/50 sm:inline">/</span>
+                <span className="hidden text-muted-foreground/40 sm:inline">/</span>
                 <span className="truncate font-medium">{current.label}</span>
               </>
             )}
           </div>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-2">
+            {health.data && (
+              <span
+                className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-[11px] text-muted-foreground sm:inline-flex"
+                data-testid="service-status"
+                title={health.data.groq_configured ? "Database and AI model are connected" : "AI model not configured: AI answers are disabled"}
+              >
+                {health.data.groq_configured ? <span className="status-dot" /> : <span className="h-2 w-2 rounded-full bg-warning" />}
+                {health.data.groq_configured ? "AI online" : "AI offline"}
+              </span>
+            )}
             <ThemeToggle />
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8">
+        <div aria-hidden className="glow-backdrop pointer-events-none fixed inset-x-0 top-0 -z-0 h-[420px] lg:left-64" />
+        <main className="relative mx-auto w-full max-w-7xl px-4 py-8 sm:px-8">
           {user && memberships.length === 0 ? (
             <div className="card-pad max-w-lg text-sm text-muted-foreground" data-testid="no-organization">
               You are not a member of any organization anymore. Ask an admin for a new invitation link.

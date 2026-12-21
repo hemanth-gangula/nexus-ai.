@@ -31,7 +31,7 @@ export default function DatasetMlPage() {
   return (
     <div className="flex flex-col gap-10">
       <div>
-        <h1 className="mb-1 text-lg font-semibold">Machine Learning</h1>
+        <h1 className="mb-1 text-xl font-semibold">Machine Learning</h1>
         <p className="text-sm text-muted-foreground">
           Forecasting, anomaly detection, and segmentation - computed from this dataset&apos;s real values.
         </p>
