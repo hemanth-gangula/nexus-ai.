@@ -2,6 +2,15 @@
 
 Every entry below corresponds to a command that was actually run on this machine. No fabricated or assumed results. Most recent regression first.
 
+## 2026-12-21 — Dashboard Overview v2
+
+### Backend
+`pytest`: **331 passed** (4 new in `tests/test_overview_api.py`: empty workspace, counts and recent list without question text, membership and range validation, previous-window counting).
+
+### Browser
+- Manual pass in the in-app browser against the live backend, Neon and Groq: seeded a fresh workspace (1 dataset, 1 document, 2 data questions, 2 document questions); Overview showed 4 requests, 75% answered, 1.8K tokens, 2 files, split 2/0/2 by type, matching `GET /overview/activity`. Checked 24h range, Ctrl K search to a dataset, breadcrumbs inside a dataset, light mode and 375px mobile. Fixed along the way: fractional y-axis ticks for whole-number counts.
+- `tsc --noEmit` and `next lint` clean.
+
 ## 2026-12-21 — Visual redesign v2 (dark-first)
 
 ### Frontend

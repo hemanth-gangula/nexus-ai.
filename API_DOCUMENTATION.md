@@ -92,6 +92,9 @@ All take `organization_id`.
 
 `POST /ai/datasets/{id}/ask` and `POST /agents/ask` now also return `interaction_id`, `checks` and `grounding`. When every configured model is rate-limited, they return `429` with a "try again in …" message and a `Retry-After` header.
 
+### Overview (`/api/v1/overview`)
+- `GET /activity?organization_id=&days=7` (any member; `days` 1-90): AI requests, answered rate, tokens and files added (datasets + documents) for the window and for the window before it (`metrics.*.current` / `previous`); `by_kind` counts (`nl_sql`, `agents`, `rag`); `series` buckets (hourly when `days=1`, else daily) with per-kind counts, tokens, answered and uploads; `recent`: the latest 8 AI requests with kind, outcome, latency, tokens, dataset name and `mine`. No question or answer text, since any member can read it.
+
 ### Rate limits (`429` with `Retry-After: 60`)
 - Every endpoint: `RATE_LIMIT_PER_MINUTE` (120) per signed-in user, or per IP when anonymous. `/health` is exempt.
 - `/auth/login`, `/auth/register`, `/auth/change-password`: `AUTH_RATE_LIMIT_PER_MINUTE` (10) per IP, counted per route.

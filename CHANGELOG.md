@@ -110,3 +110,9 @@
 - Login/register/invite: form left, product panel right; inputs with icons, password show/hide, and a persistent in-form error instead of a toast that disappeared after a few seconds (a failed sign-up used to look like nothing happened).
 - Dashboard: new sidebar (active indicator, org avatar), header pill showing real AI service status from `/health`, glow backdrop, redesigned stat tiles and empty states, first-run "Get started" checklist from real workspace counts, consistent page headers on every page.
 - Charts use the new fonts and surfaces. No API changes; all test ids kept.
+
+## 2026-12-21 — Dashboard Overview v2
+
+- New `GET /api/v1/overview/activity`: workspace AI requests, answered rate, tokens and files added for a 24h/7d/30d window and the window before it, with time buckets, a split by request type and the latest AI requests (no question text).
+- Overview rebuilt: workspace card with a 30-day answered ring, API access card with copy buttons, a Live activity section (refreshes every 15 s) with range switch, metric cards showing change vs the previous period and sparklines, usage-over-time chart (Requests / Tokens / Files), requests-by-type donut, recent AI requests table, recent datasets and quick links. A warning strip appears when no AI model is configured.
+- Dashboard shell: breadcrumbs (including the dataset name and tab), Ctrl K search over pages, datasets and documents, dataset/document counts in the sidebar, an "AI answered · 7d" meter, and an Upload button in the header.
