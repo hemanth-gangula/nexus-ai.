@@ -97,7 +97,8 @@ test.describe("dataset-driven workflows against the real database", () => {
     // East's revenue in fixtures/sample-sales.csv sums to 5401.25 - this
     // comes from the executed query's rows, not from the model's prose.
     await expect(result.locator("table")).toContainText("East");
-    await expect(result.locator("table")).toContainText("5401.25");
+    // The chat formats numbers with thousands separators.
+    await expect(result.locator("table")).toContainText("5,401.25");
     await page.goBack();
   });
 

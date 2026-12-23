@@ -54,12 +54,14 @@ test.describe("AI observability", () => {
     await expect(owner.getByTestId("tile-questions-value")).toHaveText("1", { timeout: 20_000 });
     await expect(owner.getByTestId("tile-feedback-value")).toHaveText("100%");
     await expect(owner.getByTestId("purpose-table")).toContainText("nl_sql.generate_sql");
+    await expect(owner.getByTestId("purpose-table")).toContainText("chat.plan");
 
     const row = owner.getByTestId("interaction-row");
     await expect(row).toHaveCount(1);
     await expect(row.getByTestId("interaction-outcome")).toHaveText("answered");
     await row.getByRole("button").first().click();
-    await expect(owner.getByTestId("llm-call-row")).toHaveCount(2);
+    // The chat plans the message (question or change), then writes and explains the SQL.
+    await expect(owner.getByTestId("llm-call-row")).toHaveCount(3);
 
     await owner.getByRole("button", { name: "Show as table" }).click();
     await expect(owner.getByTestId("daily-table")).toBeVisible();
