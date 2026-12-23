@@ -39,7 +39,7 @@ async def test_viewer_can_read_but_not_write(async_client, uploads_to_tmp):
         "/api/v1/automation/trigger",
         headers=auth(viewer),
         params={"organization_id": org},
-        json={"workflow_name": "x", "workflow_path": "x"},
+        json={"workflow_name": "revenue_threshold_alert"},
     )
     assert request_trigger.status_code == 403
 
@@ -55,7 +55,7 @@ async def test_analyst_can_write_but_cannot_approve_external_automation(async_cl
         "/api/v1/automation/trigger",
         headers=auth(analyst),
         params={"organization_id": org},
-        json={"workflow_name": "x", "workflow_path": "x"},
+        json={"workflow_name": "revenue_threshold_alert"},
     )
     assert requested.status_code == 201
     assert requested.json()["status"] == "pending_approval"
@@ -64,7 +64,7 @@ async def test_analyst_can_write_but_cannot_approve_external_automation(async_cl
         "/api/v1/automation/trigger",
         headers=auth(analyst),
         params={"organization_id": org},
-        json={"workflow_name": "x", "workflow_path": "x", "approved": True},
+        json={"workflow_name": "revenue_threshold_alert", "approved": True},
     )
     assert approved.status_code == 403
     assert "requires the 'admin' role" in approved.json()["detail"]
@@ -78,7 +78,7 @@ async def test_admin_can_approve_automation(async_client):
         "/api/v1/automation/trigger",
         headers=auth(admin),
         params={"organization_id": org},
-        json={"workflow_name": "x", "workflow_path": "x", "approved": True},
+        json={"workflow_name": "revenue_threshold_alert", "approved": True},
     )
     # Allowed through RBAC; no n8n is reachable in tests, so the execution is
     # honestly recorded as failed (or success if a poster were injected).

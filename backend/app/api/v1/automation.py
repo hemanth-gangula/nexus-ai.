@@ -5,15 +5,21 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
-from app.automation.n8n_client import HttpPoster, get_n8n_poster
+from app.automation.catalog import WORKFLOWS
+from app.automation.n8n_client import HttpPoster, check_n8n, get_n8n_poster
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.user import User
 from app.repositories.workflow_repository import WorkflowRepository
-from app.schemas.automation import TriggerWorkflowRequest, WorkflowExecutionOut
+from app.schemas.automation import (
+    N8nStatusOut,
+    TriggerWorkflowRequest,
+    WorkflowDefinitionOut,
+    WorkflowExecutionOut,
+)
 from app.services.automation_service import AutomationService, InvalidWebhookSignatureError
 from app.models.membership import OrgRole
-from app.security.rbac import require_org_role
+from app.security.rbac import require_org_role, role_at_least
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
 router = APIRouter(prefix="/automation", tags=["automation"])
@@ -22,6 +28,23 @@ settings = get_settings()
 
 def _get_n8n_poster_dependency() -> HttpPoster | None:
     return get_n8n_poster()
+
+
+@router.get("/workflows", response_model=list[WorkflowDefinitionOut])
+async def list_workflows(organization_id: uuid.UUID, current_user: User = Depends(get_current_user)):
+    """The workflows this server can start, each tied to a template in workflows/n8n/."""
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    return [WorkflowDefinitionOut(**w.__dict__) for w in WORKFLOWS.values()]
+
+
+@router.get("/status", response_model=N8nStatusOut)
+async def n8n_status(organization_id: uuid.UUID, current_user: User = Depends(get_current_user)):
+    """Whether n8n is reachable right now. The address is shown to admins only."""
+    membership = require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    result = await check_n8n()
+    if not role_at_least(membership.role, OrgRole.ADMIN):
+        result["detail"] = "Connected to n8n." if result["reachable"] else "n8n isn't reachable. Ask an admin to check it."
+    return N8nStatusOut(**result)
 
 
 @router.post("/trigger", response_model=WorkflowExecutionOut, status_code=status.HTTP_201_CREATED)
@@ -37,9 +60,15 @@ async def trigger_workflow(
     # actually approving it sends a real request to an external system,
     # which is an admin decision.
     require_org_role(current_user, organization_id, OrgRole.ADMIN if body.approved else OrgRole.ANALYST)
+    workflow = WORKFLOWS.get(body.workflow_name)
+    if workflow is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unknown workflow '{body.workflow_name}'. Choose one of: {', '.join(WORKFLOWS)}.",
+        )
     service = AutomationService(session, poster)
     execution = await service.trigger_outbound(
-        organization_id, current_user.id, body.workflow_name, body.workflow_path, body.payload, body.approved
+        organization_id, current_user.id, workflow.name, workflow.path, body.payload, body.approved
     )
     action = AuditAction.WORKFLOW_TRIGGERED if body.approved else AuditAction.WORKFLOW_TRIGGER_REQUESTED
     await AuditService(session).record_and_commit(

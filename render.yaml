@@ -1,0 +1,44 @@
+# Render Blueprint for the NEXUS AI backend (https://render.com/docs/blueprint-spec).
+# Nothing is deployed until someone connects this repository in Render and
+# approves the plan. Secrets marked `sync: false` are entered in Render's UI.
+services:
+  - type: web
+    name: nexus-ai-api
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/backend.Dockerfile
+    dockerContext: .
+    # A persistent disk needs a paid instance type; uploads would be lost on
+    # every deploy without one.
+    plan: standard
+    healthCheckPath: /api/v1/health/ready
+    disk:
+      name: uploads
+      mountPath: /app/app/uploads
+      sizeGB: 10
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: UPLOAD_STORAGE_PATH
+        value: /app/app/uploads
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: APP_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_SYNC
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false  # the frontend's exact URL, e.g. https://nexus-ai.vercel.app
+      - key: FRONTEND_BASE_URL
+        sync: false  # same URL; used in password-reset emails
+      - key: GROQ_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false  # e.g. "NEXUS AI <no-reply@yourdomain.com>" on a domain verified in Resend

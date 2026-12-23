@@ -1,54 +1,85 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Play, RefreshCw, Send, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
-import type { WorkflowExecutionOut } from "@/types/automation";
+import { timeAgo } from "@/lib/overview";
+import { roleAtLeast, useActiveMembership } from "@/lib/roles";
+import type { N8nStatus, WorkflowDefinition, WorkflowExecutionOut } from "@/types/automation";
 
-const WORKFLOW_PRESETS = [
-  { name: "scheduled_dataset_analysis", path: "scheduled-dataset-analysis" },
-  { name: "revenue_threshold_alert", path: "revenue-alert" },
-  { name: "scheduled_report", path: "scheduled-report" },
-];
+const STATUS_LABEL: Record<WorkflowExecutionOut["status"], string> = {
+  pending_approval: "Needs approval",
+  success: "Sent to n8n",
+  failed: "Failed",
+};
+
+const STATUS_STYLE: Record<WorkflowExecutionOut["status"], string> = {
+  pending_approval: "bg-warning/10 text-warning",
+  success: "bg-success/10 text-success",
+  failed: "bg-danger/10 text-danger",
+};
 
 export default function AutomationPage() {
   const organizationId = useAuthStore((s) => s.activeOrganizationId);
+  const role = useActiveMembership()?.role;
+  const canRequest = roleAtLeast(role, "analyst");
+  const canRun = roleAtLeast(role, "admin");
   const queryClient = useQueryClient();
-  const [workflowName, setWorkflowName] = useState(WORKFLOW_PRESETS[0].name);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const workflowsQuery = useQuery({
+    queryKey: ["automation-workflows", organizationId],
+    queryFn: async () =>
+      (await apiClient.get<WorkflowDefinition[]>("/automation/workflows", { params: { organization_id: organizationId } }))
+        .data,
+    enabled: !!organizationId,
+    staleTime: Infinity,
+  });
+
+  const statusQuery = useQuery({
+    queryKey: ["automation-status", organizationId],
+    queryFn: async () =>
+      (await apiClient.get<N8nStatus>("/automation/status", { params: { organization_id: organizationId } })).data,
+    enabled: !!organizationId,
+    refetchInterval: 30_000,
+  });
 
   const historyQuery = useQuery({
     queryKey: ["automation-history", organizationId],
-    queryFn: async () => {
-      const { data } = await apiClient.get<WorkflowExecutionOut[]>("/automation/history", {
-        params: { organization_id: organizationId },
-      });
-      return data;
-    },
+    queryFn: async () =>
+      (await apiClient.get<WorkflowExecutionOut[]>("/automation/history", { params: { organization_id: organizationId } }))
+        .data,
     enabled: !!organizationId,
   });
 
+  const workflows = workflowsQuery.data ?? [];
+  const current = workflows.find((w) => w.name === selected) ?? workflows[0];
+  const titleOf = (name: string) => workflows.find((w) => w.name === name)?.title ?? name;
+  const n8nDown = statusQuery.data ? !statusQuery.data.reachable : false;
+
   const triggerMutation = useMutation({
-    mutationFn: async (approved: boolean) => {
-      const preset = WORKFLOW_PRESETS.find((p) => p.name === workflowName)!;
-      const { data } = await apiClient.post<WorkflowExecutionOut>(
-        "/automation/trigger",
-        { workflow_name: preset.name, workflow_path: preset.path, payload: {}, approved },
-        { params: { organization_id: organizationId } }
-      );
-      return data;
-    },
+    mutationFn: async ({ name, approved }: { name: string; approved: boolean }) =>
+      (
+        await apiClient.post<WorkflowExecutionOut>(
+          "/automation/trigger",
+          { workflow_name: name, payload: {}, approved },
+          { params: { organization_id: organizationId } }
+        )
+      ).data,
     onSuccess: (data) => {
       if (data.status === "pending_approval") {
-        toast.message("Requires approval — click “Trigger (approved)” to actually run it");
+        toast.message("Requested. An admin can approve and run it from the history below.");
       } else if (data.status === "success") {
-        toast.success("Workflow triggered successfully");
+        toast.success("Sent to n8n");
       } else {
-        toast.error(data.error_message || "Workflow trigger failed");
+        toast.error(data.error_message || "The workflow could not be started");
       }
       queryClient.invalidateQueries({ queryKey: ["automation-history", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["automation-status", organizationId] });
     },
     onError: (error) => toast.error(extractErrorMessage(error)),
   });
@@ -57,46 +88,84 @@ export default function AutomationPage() {
     <div className="flex flex-col gap-6">
       <div>
         <div className="eyebrow mb-3">AI &amp; automation</div>
-        <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">Workflow <em className="accent-word">automation</em></h1>
+        <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">
+          Workflow <em className="accent-word">automation</em>
+        </h1>
         <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
-          Triggers an n8n workflow. Sensitive actions require explicit approval before anything is actually sent.
+          Start n8n workflows from NEXUS AI. Anyone with analyst access can request a run; only admins can send it to
+          n8n.
         </p>
       </div>
 
-      <div className="card-pad flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="label">Workflow</span>
-          <select className="input" value={workflowName} onChange={(e) => setWorkflowName(e.target.value)}>
-            {WORKFLOW_PRESETS.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          onClick={() => triggerMutation.mutate(false)}
-          data-testid="trigger-workflow-button"
-          disabled={triggerMutation.isPending}
-          className="btn-secondary"
-        >
-          Request trigger
-        </button>
-        <button
-          onClick={() => triggerMutation.mutate(true)}
-          data-testid="approve-trigger-button"
-          disabled={triggerMutation.isPending}
-          className="btn-primary"
-        >
-          Trigger (approved)
-        </button>
+      <N8nStatusBanner
+        status={statusQuery.data}
+        loading={statusQuery.isLoading}
+        failed={statusQuery.isError}
+        checking={statusQuery.isFetching}
+        onRecheck={() => statusQuery.refetch()}
+      />
+
+      <div className="card-pad flex flex-col gap-4">
+        <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Workflow">
+          {workflows.map((w) => {
+            const active = current?.name === w.name;
+            return (
+              <button
+                key={w.name}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-testid="workflow-option"
+                onClick={() => setSelected(w.name)}
+                className={`rounded-lg border p-4 text-left transition-colors ${
+                  active ? "border-primary bg-primary/5" : "border-border hover:border-foreground/20"
+                }`}
+              >
+                <div className="font-medium">{w.title}</div>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{w.description}</p>
+                <code className="mt-2 block text-[11px] text-muted-foreground">/webhook/{w.path}</code>
+              </button>
+            );
+          })}
+          {workflowsQuery.isLoading &&
+            [0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-lg bg-muted/40" />)}
+        </div>
+
+        {canRequest ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => current && triggerMutation.mutate({ name: current.name, approved: false })}
+              data-testid="trigger-workflow-button"
+              disabled={!current || triggerMutation.isPending}
+              className="btn-secondary"
+            >
+              <Send className="h-4 w-4" /> Request run
+            </button>
+            {canRun && (
+              <button
+                onClick={() => current && triggerMutation.mutate({ name: current.name, approved: true })}
+                data-testid="approve-trigger-button"
+                disabled={!current || triggerMutation.isPending || n8nDown}
+                title={n8nDown ? "n8n isn't reachable, so the run would fail" : undefined}
+                className="btn-primary"
+              >
+                <Play className="h-4 w-4" /> Run now
+              </button>
+            )}
+            {canRun && n8nDown && (
+              <span className="text-xs text-muted-foreground">&ldquo;Run now&rdquo; is off until n8n is reachable.</span>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Viewers can see the history. Analysts and admins can start runs.</p>
+        )}
       </div>
 
       <div>
-        <h2 className="eyebrow-plain mb-3 text-foreground/70">Execution history</h2>
+        <h2 className="eyebrow-plain mb-3 text-foreground/70">History</h2>
         {historyQuery.data?.length === 0 && (
           <p className="text-sm text-muted-foreground" data-testid="automation-history-empty">
-            No workflow executions yet.
+            No runs yet.
           </p>
         )}
         <ul className="flex flex-col gap-2" data-testid="automation-history-list">
@@ -104,29 +173,95 @@ export default function AutomationPage() {
             <li
               key={exec.id}
               data-testid="automation-history-row"
-              className="flex items-center justify-between rounded-lg border border-border bg-card shadow-card px-4 py-3 text-sm"
+              data-status={exec.status}
+              className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3 text-sm shadow-card"
             >
-              <div>
-                <div className="font-medium">{exec.workflow_name}</div>
-                <div className="text-xs text-muted-foreground">
-                  {exec.direction} · {exec.error_message || "—"}
+              <div className="min-w-0">
+                <div className="font-medium">
+                  {titleOf(exec.workflow_name)}
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">
+                    {exec.direction === "inbound" ? "received from n8n" : "to n8n"} · {timeAgo(exec.created_at)}
+                  </span>
                 </div>
+                {exec.status === "failed" && exec.error_message && (
+                  <div className="mt-0.5 text-xs text-danger/90">{exec.error_message}</div>
+                )}
               </div>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs ${
-                  exec.status === "success"
-                    ? "bg-success/10 text-success"
-                    : exec.status === "failed"
-                      ? "bg-danger/10 text-danger"
-                      : "bg-warning/10 text-warning"
-                }`}
-              >
-                {exec.status}
-              </span>
+              <div className="flex shrink-0 items-center gap-2">
+                {exec.status === "pending_approval" && canRun && exec.direction === "outbound" && (
+                  <button
+                    className="btn-secondary btn-sm"
+                    data-testid="approve-pending-button"
+                    disabled={triggerMutation.isPending || n8nDown}
+                    title={n8nDown ? "n8n isn't reachable, so the run would fail" : undefined}
+                    onClick={() => triggerMutation.mutate({ name: exec.workflow_name, approved: true })}
+                  >
+                    Approve &amp; run
+                  </button>
+                )}
+                <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[exec.status]}`}>
+                  {STATUS_LABEL[exec.status]}
+                </span>
+              </div>
             </li>
           ))}
         </ul>
       </div>
+    </div>
+  );
+}
+
+function N8nStatusBanner({
+  status,
+  loading,
+  failed,
+  checking,
+  onRecheck,
+}: {
+  status?: N8nStatus;
+  loading: boolean;
+  failed: boolean;
+  checking: boolean;
+  onRecheck: () => void;
+}) {
+  if (failed && !status) {
+    status = { configured: false, reachable: false, detail: "Couldn't check n8n: the NEXUS AI server didn't answer." };
+  }
+  if (loading || !status) return <div className="h-14 animate-pulse rounded-xl bg-muted/40" />;
+  if (status.reachable) {
+    return (
+      <div
+        className="flex items-center gap-2.5 rounded-xl border border-success/25 bg-success/5 px-4 py-3 text-sm"
+        data-testid="n8n-status"
+        data-reachable="true"
+      >
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+        {status.detail}
+      </div>
+    );
+  }
+  return (
+    <div
+      className="flex flex-col gap-2 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm sm:flex-row sm:items-start sm:justify-between"
+      data-testid="n8n-status"
+      data-reachable="false"
+      role="status"
+    >
+      <div className="flex gap-2.5">
+        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+        <div>
+          <div className="font-medium">{status.detail}</div>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            Runs will fail until n8n is running. Start it with{" "}
+            <code className="text-foreground">docker compose --profile automation up n8n</code>, import the workflows
+            from <code className="text-foreground">workflows/n8n/</code> and switch them to Active. Requests are still
+            recorded.
+          </p>
+        </div>
+      </div>
+      <button type="button" onClick={onRecheck} disabled={checking} className="btn-secondary btn-sm shrink-0">
+        <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} /> Check again
+      </button>
     </div>
   );
 }

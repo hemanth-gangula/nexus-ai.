@@ -9,9 +9,25 @@ from app.models.workflow import WorkflowDirection, WorkflowStatus
 
 class TriggerWorkflowRequest(BaseModel):
     workflow_name: str
-    workflow_path: str
+    # Ignored: the server decides the n8n webhook path for each workflow
+    # (app/automation/catalog.py). Still accepted so older clients don't break.
+    workflow_path: str | None = None
     payload: dict[str, Any] = {}
     approved: bool = False
+
+
+class WorkflowDefinitionOut(BaseModel):
+    name: str
+    title: str
+    description: str
+    path: str
+    template: str
+
+
+class N8nStatusOut(BaseModel):
+    configured: bool
+    reachable: bool
+    detail: str
 
 
 class InboundWebhookRequest(BaseModel):

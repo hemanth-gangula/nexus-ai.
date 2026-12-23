@@ -11,6 +11,9 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `POST /auth/register` — body `{email, password, full_name, organization_name}` → creates a new org (caller becomes OWNER) + user, returns `{access_token, refresh_token}`. 409 on duplicate email.
 - `POST /auth/login` — body `{email, password}` → tokens. 401 on bad credentials.
 - `POST /auth/refresh` — body `{refresh_token}` → a new `{access_token, refresh_token}` pair. Each refresh token works once; reusing one returns 401 and ends that whole session. 30/min per IP.
+- `POST /auth/forgot-password` — body `{email}` → `202` whether or not the email has an account (no account discovery). Emails a one-time link to `FRONTEND_BASE_URL/reset-password?token=…`, valid `PASSWORD_RESET_EXPIRE_MINUTES` (60). A new request cancels older links. 5/min per IP.
+- `POST /auth/reset-password/check` — body `{token}` → `204` if the link is still usable, `400` otherwise.
+- `POST /auth/reset-password` — body `{token, new_password}` → `204`; signs out every session. `400` for a used, expired or unknown link. Audited.
 - `POST /auth/logout` — body `{refresh_token}` → `204` (always); the session can't be refreshed afterwards.
 - `POST /auth/logout-all` (signed in) → `204`; every access and refresh token of the user stops working.
 - `GET /auth/me` — bearer auth required → current user + memberships (org id/name/role).
@@ -56,8 +59,21 @@ Interactive docs are always available at `/api/docs` once the backend is running
 ### Agents (`/api/v1/agents`)
 - `POST /agents/ask?organization_id=` — body `{question, dataset_id?}`. Runs the full LangGraph multi-agent pipeline: a Supervisor (LLM-driven) decides which specialist agents to invoke and in what order, each runs against the real analytics/ML/NL-to-SQL/RAG modules already built, and a Reporting agent synthesizes a final answer with facts/predictions/assumptions/recommendations clearly separated. Returns `blocked`/`blocked_reason` (same pattern as `/ai/ask` — true if no `GROQ_API_KEY`), `plan` (the agents actually chosen), `execution_log` (per-agent status/duration/detail, for the "Multi-Agent Activity" UI), each specialist's raw result (only present for agents actually in the plan), and `final_answer`. `dataset_id` is optional — the Data Engineer/SQL Analyst/Business Analyst/Forecasting agents degrade gracefully with a clear note when no dataset is selected; RAG Research and Automation don't need one.
 
+### Dataset chat (`/api/v1/chat`)
+All take `organization_id`. Conversations are private to the person who started them (others get 404).
+- `POST /chat/datasets/{dataset_id}/messages` — body `{message, conversation_id?}` (no `conversation_id` starts a new chat). Viewer. AI rate limit. Returns `{conversation, messages: [user, assistant]}`. The assistant message `kind` is:
+  - `answer` — read-only NL-to-SQL result: `data` has `question` (the follow-up rewritten to stand alone), `sql`, `columns`, `rows` (up to 200), `row_count`, `checks`.
+  - `change` — a proposed clean-up, `status: "proposed"`: `data` has `steps` (from `drop_duplicate_rows`, `filter_rows`, `fill_missing`, `convert_type`, `rename_columns`, `standardize_text`), `step_summaries`, row/column counts before and after, and 8 preview rows. Nothing is changed.
+  - `reply` (greeting, help, unsupported request) or `error` (unsafe SQL, failed query, AI limit, AI not configured).
+- `POST /chat/messages/{message_id}/apply` — analyst. Applies a proposed change as a NEW dataset named `"<name> (cleaned)"`; the original is unchanged. `{message, dataset}`; 409 if already applied or cancelled. Audited (`dataset.transformation_applied`, `via: chat`).
+- `POST /chat/messages/{message_id}/cancel` — 409 if already applied or cancelled.
+- `GET /chat/datasets/{dataset_id}/conversations`, `GET /chat/conversations/{id}/messages`, `DELETE /chat/conversations/{id}`.
+- `GET /chat/datasets/{dataset_id}/suggestions` — up to 6 starter prompts built from the dataset's real columns (duplicates, missing values, numeric and category columns). No AI call.
+
 ### Automation (`/api/v1/automation`)
-- `POST /automation/trigger?organization_id=` — body `{workflow_name, workflow_path, payload, approved}`. Outbound trigger to n8n. **`approved` defaults to `false`** — an unapproved call records a `pending_approval` execution and sends nothing; only `approved: true` actually POSTs `payload` to `{N8N_BASE_URL}/webhook/{workflow_path}`. Always returns 201 with a `WorkflowExecution`, whose `status` is `pending_approval`/`success`/`failed` — a failed n8n connection is recorded honestly, never presented as success.
+- `GET /automation/workflows?organization_id=` — the workflows this server can start: `[{name, title, description, path, template}]` (`scheduled_dataset_analysis`, `revenue_threshold_alert`, `webhook_triggered_task`). Each matches a template in `workflows/n8n/`.
+- `GET /automation/status?organization_id=` — `{configured, reachable, detail}` from n8n's `/healthz` (3 s timeout). The n8n address appears in `detail` for admins only.
+- `POST /automation/trigger?organization_id=` — body `{workflow_name, payload, approved}`. `workflow_name` must be one from `/automation/workflows` (else 422); the server picks the webhook path, and a `workflow_path` sent by the client is ignored. **`approved` defaults to `false`** — an unapproved call records a `pending_approval` execution and sends nothing; only `approved: true` actually POSTs `payload` to `{N8N_BASE_URL}/webhook/{path}`. Errors say what to do: n8n not reachable, or no active workflow on that path (404). Always returns 201 with a `WorkflowExecution`, whose `status` is `pending_approval`/`success`/`failed` — a failed n8n connection is recorded honestly, never presented as success.
 - `GET /automation/history?organization_id=` — full execution audit trail, both directions.
 - `POST /automation/webhooks/{organization_id}` — inbound, **no bearer auth**. Authenticates via `X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_body))`. 401 on a missing/invalid/unconfigured-secret signature (fails closed). Body `{workflow_name, payload}`; a verified request is recorded and acknowledged. See `workflows/n8n/README.md` for the full contract and importable workflow templates.
 

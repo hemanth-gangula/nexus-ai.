@@ -4,14 +4,38 @@
     {
       "parameters": {
         "rule": {
-          "interval": [{ "field": "hours", "hoursInterval": 24 }]
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
         }
       },
       "name": "Daily Schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [240, 300],
+      "position": [
+        240,
+        300
+      ],
       "id": "schedule-trigger-1"
+    },
+    {
+      "parameters": {
+        "path": "scheduled-dataset-analysis",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      },
+      "name": "Run Now (from NEXUS AI)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        480
+      ],
+      "id": "webhook-scheduled-dataset-analysis",
+      "webhookId": "scheduled-dataset-analysis"
     },
     {
       "parameters": {
@@ -19,7 +43,12 @@
         "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/profiling/datasets/{{$env.NEXUS_DATASET_ID}}",
         "sendQuery": true,
         "queryParameters": {
-          "parameters": [{ "name": "organization_id", "value": "={{$env.NEXUS_ORGANIZATION_ID}}" }]
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "={{$env.NEXUS_ORGANIZATION_ID}}"
+            }
+          ]
         },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth"
@@ -27,21 +56,31 @@
       "name": "Run Profiling",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 300],
+      "position": [
+        460,
+        300
+      ],
       "id": "http-request-1"
     },
     {
       "parameters": {
         "conditions": {
           "number": [
-            { "value1": "={{$json.quality_score.overall_score}}", "operation": "smaller", "value2": 70 }
+            {
+              "value1": "={{$json.quality_score.overall_score}}",
+              "operation": "smaller",
+              "value2": 70
+            }
           ]
         }
       },
       "name": "Quality Score Below Threshold?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [680, 300],
+      "position": [
+        680,
+        300
+      ],
       "id": "if-1"
     },
     {
@@ -50,7 +89,12 @@
         "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/automation/webhooks/{{$env.NEXUS_ORGANIZATION_ID}}",
         "sendHeaders": true,
         "headerParameters": {
-          "parameters": [{ "name": "X-Webhook-Signature", "value": "={{$env.NEXUS_WEBHOOK_SIGNATURE}}" }]
+          "parameters": [
+            {
+              "name": "X-Webhook-Signature",
+              "value": "={{$env.NEXUS_WEBHOOK_SIGNATURE}}"
+            }
+          ]
         },
         "jsonParameters": true,
         "bodyParametersJson": "={{ { \"workflow_name\": \"data_quality_notification\", \"payload\": { \"dataset_id\": $env.NEXUS_DATASET_ID, \"quality_score\": $json.quality_score.overall_score } } }}"
@@ -58,17 +102,62 @@
       "name": "Notify NEXUS AI",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [900, 220],
+      "position": [
+        900,
+        220
+      ],
       "id": "http-request-2"
     }
   ],
   "connections": {
-    "Daily Schedule": { "main": [[{ "node": "Run Profiling", "type": "main", "index": 0 }]] },
-    "Run Profiling": { "main": [[{ "node": "Quality Score Below Threshold?", "type": "main", "index": 0 }]] },
+    "Daily Schedule": {
+      "main": [
+        [
+          {
+            "node": "Run Profiling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Profiling": {
+      "main": [
+        [
+          {
+            "node": "Quality Score Below Threshold?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Quality Score Below Threshold?": {
-      "main": [[{ "node": "Notify NEXUS AI", "type": "main", "index": 0 }], []]
+      "main": [
+        [
+          {
+            "node": "Notify NEXUS AI",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Run Now (from NEXUS AI)": {
+      "main": [
+        [
+          {
+            "node": "Run Profiling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" }
+  "settings": {
+    "executionOrder": "v1"
+  }
 }

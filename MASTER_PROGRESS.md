@@ -127,6 +127,22 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - Tests: 34 new backend tests (grounding, checks, fallback with fake SDK/clock, eval runner with a scripted model, observability API), 2 new Playwright tests (`e2e/ai-observability.spec.ts`, live Groq). Migration 0008 applied to Neon and round-trip tested.
 - **Not done yet**: data retention for stored questions/answers, scheduled evaluation runs, LLM-as-judge for non-numeric claims.
 
+### Dataset AI chat (completed 2026-12-23)
+- The dataset "Ask AI" tab is now a chat with saved conversations (sidebar; a picker on mobile) and starter prompts built from the dataset's real columns.
+- Each message is planned by the LLM as a question, a change or a reply. Questions use the existing read-only NL-to-SQL path (validated SELECT, quality checks, feedback) with follow-up context ("now only Widget A"). Changes become steps from a fixed list of ETL operations, are previewed on a copy (rows before/after, sample rows) and are applied only when an analyst clicks Apply, as a new dataset; the original is kept. Unknown steps or columns never become proposals.
+- Migration `0011_dataset_chat` applied to Neon. `tests/test_chat_api.py` (10). Verified live with Groq in the browser: question, follow-up, duplicate removal applied, fill-missing proposed and cancelled, reopening a saved chat, mobile layout.
+- Note: a dataset's header shows "valid rows" (duplicates excluded at upload), while the chat's change card counts every row in the file, so the two can differ (10 vs 12 in the test file).
+
+### Automation fixes (completed 2026-12-21)
+- Why runs showed "failed": no n8n was running at `N8N_BASE_URL` (localhost:5678). Separately, even with n8n running every run would have failed: the app sent to webhook paths none of the templates listened on (two templates had only schedule triggers, and "scheduled_report" had no template).
+- Fixed: the server owns the list of workflows and their webhook paths (`app/automation/catalog.py`, `GET /automation/workflows`); the client can no longer choose an arbitrary n8n path. Templates gained matching webhook triggers (a test checks each path exists in its template). `GET /automation/status` checks n8n; the page shows whether n8n is reachable and how to start it, turns "Run now" off while it isn't, adds "Approve & run" on pending requests, and shows readable statuses and error messages.
+- Still open: n8n has not been run against this app (needs Docker or `npx n8n`), and n8n calling back into the API needs a long-lived credential (an organization API key), since user access tokens expire after 30 minutes.
+
+### Password reset & deploy blueprint (completed 2026-12-21)
+- Forgot/reset password: `/forgot-password` and `/reset-password` pages, "Forgot password?" on sign-in, emailed one-time links (Resend; logged in development), all sessions signed out on reset. Migration `0010_password_reset` applied to Neon. `tests/test_password_reset.py` (7), `e2e/password-reset.spec.ts` (2).
+- `render.yaml` Render Blueprint with a persistent disk for uploads; DEPLOYMENT.md has the step-by-step go-live list. Not deployed.
+- Fixed: the dev CSP listed `http://[::1]:*`, which Chrome rejects with a console error.
+
 ### Production hardening (completed 2026-12-21)
 - Full audit, then fixes. Security: server-side refresh tokens with one-time rotation and reuse detection, `/auth/logout`, `/auth/logout-all`, password change signs out other sessions (`users.token_version`), production config guard, API security headers, frontend CSP. Reliability: request IDs, JSON logs in production, generic 500s, `/health/ready`. Product: in-app notifications with a header bell (alert triggered → every member; invitee joined → inviter), alert rules checked automatically every `ALERT_CHECK_INTERVAL_SECONDS` (default 900; no duplicate event while one is unacknowledged), 404/error pages, "Sign out of all devices". Ops: production Dockerfiles (non-root, standalone Next.js, migrations on start), compose with volumes, GitHub Actions CI.
 - Fixed: the frontend ignored the refresh token, so every user was signed out after 30 minutes.
@@ -157,7 +173,7 @@ None actively mid-implementation at time of writing.
 - Module 8 (remainder): retrieval evaluation metrics (precision/recall against a labeled set); a golden evaluation suite for document answers
 - Module 9 (remainder): live n8n verification once an instance exists; inbound-webhook dispatch to real internal actions
 - Module 11 (remainder): outbound (email/Slack) dispatch on trigger, approval-gated. In-app notifications and scheduled evaluation are done.
-- Module 12 (remainder): password reset (needs an email provider); refresh token in an HttpOnly cookie instead of localStorage
+- Module 12 (remainder): refresh token in an HttpOnly cookie instead of localStorage. Password reset is built; real emails need `RESEND_API_KEY`.
 - Module 14: remaining ~20 of 25 frontend pages
 - Module 15: Deployment (production images and CI written; nothing deployed; images not built locally because Docker isn't installed)
 

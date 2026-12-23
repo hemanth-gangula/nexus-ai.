@@ -81,6 +81,14 @@ class Settings(BaseSettings):
     alert_check_interval_seconds: int = Field(default=900, alias="ALERT_CHECK_INTERVAL_SECONDS")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
+    # Outgoing email (password reset). Without a key, development logs the
+    # message instead; production sends nothing.
+    resend_api_key: str = Field(default="", alias="RESEND_API_KEY")
+    email_from: str = Field(default="NEXUS AI <onboarding@resend.dev>", alias="EMAIL_FROM")
+    # Where links in emails point (the frontend's public address).
+    frontend_base_url: str = Field(default="http://localhost:3000", alias="FRONTEND_BASE_URL")
+    password_reset_expire_minutes: int = Field(default=60, alias="PASSWORD_RESET_EXPIRE_MINUTES")
+
     @property
     def is_production(self) -> bool:
         return self.app_env.lower() in ("production", "prod")

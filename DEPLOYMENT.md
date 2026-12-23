@@ -30,3 +30,14 @@ Required production settings (the API refuses to start otherwise): `APP_ENV=prod
 Not verified locally: Docker is not installed on the development machine, so the images were not built here. CI builds them.
 
 Uploaded files live on local disk (`UPLOAD_STORAGE_PATH`). With more than one backend instance, or on a host with an ephemeral disk (Render's free tier), mount persistent storage or move uploads to object storage first.
+
+## Step by step (when you approve going live)
+
+1. **Database**: Neon is already in use. Create a separate Neon branch or project for production; don't share the development database.
+2. **Email**: create a Resend account, verify your sending domain, create an API key. Until `RESEND_API_KEY` is set, production sends no reset emails (the API logs a warning instead).
+3. **Backend on Render**: New → Blueprint → select this repository; Render reads `render.yaml`. Enter the values marked `sync: false`. The plan includes a 10 GB persistent disk for uploads (needs a paid instance; the free tier's disk is wiped on every deploy). Migrations run automatically on start.
+4. **Frontend on Vercel**: import the repository, set the root directory to `frontend`, and set `NEXT_PUBLIC_API_BASE_URL` to `https://<your-render-service>/api/v1`.
+5. **Connect them**: set `CORS_ALLOWED_ORIGINS` and `FRONTEND_BASE_URL` on Render to the Vercel URL, and redeploy.
+6. **Check**: `/api/v1/health/ready` returns 200; register, upload a dataset, ask a question, request a password reset.
+
+Running more than one backend instance: uploaded files live on one instance's disk, so either keep a single instance or move uploads to object storage (S3/R2) first.

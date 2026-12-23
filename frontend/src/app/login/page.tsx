@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowRight, Lock, Mail } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, Mail } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -23,6 +24,11 @@ export default function LoginPage() {
   const router = useRouter();
   const setTokens = useAuthStore((s) => s.setTokens);
   const setUser = useAuthStore((s) => s.setUser);
+  const [justReset, setJustReset] = useState(false);
+
+  useEffect(() => {
+    setJustReset(new URLSearchParams(window.location.search).get("reset") === "1");
+  }, []);
 
   const {
     register,
@@ -65,6 +71,12 @@ export default function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+        {justReset && (
+          <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2.5 text-sm" role="status" data-testid="reset-success">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+            Password updated. Sign in with your new password.
+          </div>
+        )}
         <Field label="Email" error={errors.email?.message} icon={Mail}>
           <input
             {...register("email")}
@@ -75,7 +87,16 @@ export default function LoginPage() {
             className="input h-11 w-full"
           />
         </Field>
-        <Field label="Password" error={errors.password?.message} icon={Lock}>
+        <Field
+          label="Password"
+          error={errors.password?.message}
+          icon={Lock}
+          aside={
+            <Link href="/forgot-password" className="link text-xs" data-testid="forgot-password-link">
+              Forgot password?
+            </Link>
+          }
+        >
           <PasswordInput
             {...register("password")}
             data-testid="password"

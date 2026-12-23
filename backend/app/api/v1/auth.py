@@ -1,16 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
-from app.core.database import get_db
+from app.core.database import get_db, get_session_factory
+from app.email.sender import EmailSender, get_email_sender
 from app.core.exceptions import DuplicateEmailError, InvalidCredentialsError
 from app.models.user import User
 from app.schemas.auth import (
     ChangePasswordRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     LogoutRequest,
     RefreshRequest,
     RegisterRequest,
+    ResetPasswordRequest,
+    ResetTokenCheck,
     TokenResponse,
     UserOut,
 )
@@ -18,8 +26,10 @@ from app.security.rate_limit import AUTH_LIMIT, ip_key, limiter
 from app.services.audit_service import RequestMeta, get_request_meta
 from app.services.auth_service import AuthService
 from app.services.organization_service import OrgServiceError
+from app.services.password_reset_service import PasswordResetService, ResetLinkInvalid
 from app.services.token_service import RefreshRejected, TokenService
 
+logger = logging.getLogger("nexus.auth")
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
@@ -106,6 +116,62 @@ async def me(current_user: User = Depends(get_current_user)):
             for m in current_user.memberships
         ],
     )
+
+
+def _get_email_sender_dependency() -> EmailSender:
+    return get_email_sender()
+
+
+async def _send_reset_link(session_factory, sender: EmailSender, email: str, meta: RequestMeta) -> None:
+    try:
+        async with session_factory() as session:
+            message = await PasswordResetService(session, sender, meta).request_reset(email)
+        if message is not None:
+            await sender.send(message)
+    except Exception:  # noqa: BLE001 - runs after the response; nobody else would see it
+        logger.exception("Password reset email failed")
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit("5/minute", key_func=ip_key)
+async def forgot_password(
+    request: Request,
+    data: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    session_factory: Callable[[], Any] = Depends(get_session_factory),
+    sender: EmailSender = Depends(_get_email_sender_dependency),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Emails a reset link if the address has an account. Same answer and the same
+    response time either way: the lookup, the link and the email all happen after
+    the response, so timing can't reveal who has an account."""
+    background.add_task(_send_reset_link, session_factory, sender, str(data.email), meta)
+    return {"detail": "If that email has an account, a reset link is on its way."}
+
+
+@router.post("/reset-password/check", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(AUTH_LIMIT, key_func=ip_key)
+async def check_reset_link(request: Request, data: ResetTokenCheck, session: AsyncSession = Depends(get_db)):
+    """Lets the reset page say up front that a link is no longer valid."""
+    try:
+        await PasswordResetService(session, get_email_sender()).check(data.token)
+    except ResetLinkInvalid as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(AUTH_LIMIT, key_func=ip_key)
+async def reset_password(
+    request: Request,
+    data: ResetPasswordRequest,
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Sets a new password from an emailed link and signs out every session."""
+    try:
+        await PasswordResetService(session, get_email_sender(), meta).reset(data.token, data.new_password)
+    except ResetLinkInvalid as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.post("/change-password", response_model=TokenResponse)

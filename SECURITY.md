@@ -48,6 +48,14 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 - Evaluation runs spend shared Groq quota, so they are admin-only, limited to 5/hour, and audited (`ai.evaluation_run`).
 - The Groq API key is never stored in the database or in traces. Only model names are recorded.
 
+### Password reset (2026-12-21)
+
+- Links are 256-bit random tokens; only their SHA-256 hash is stored. One use, 60 minutes, and requesting a new link cancels older ones.
+- `/auth/forgot-password` gives the same answer in the same time for unknown emails (the lookup, link and email all run after the response; measured ~15–20 ms either way), so it can't be used to find accounts; 5 requests/min per IP.
+- Sign-in and reset forms have properly linked labels and announce field errors (`aria-invalid`, `aria-describedby`).
+- A reset signs out every session (same mechanism as "sign out of all devices"). Requests and resets are audited.
+- Email goes through Resend (`RESEND_API_KEY`). Without a key, development writes the email to the server log; production sends nothing and logs a warning.
+
 ### Production hardening (2026-12-21)
 
 - **Sessions**: every refresh token is recorded server-side (`refresh_tokens`) and works once. Refreshing rotates it; presenting an already-used token is treated as theft and revokes that whole sign-in "family". `POST /auth/logout` revokes the session; `POST /auth/logout-all` and a password change bump `users.token_version`, which invalidates every outstanding access token immediately (checked on each request) and revokes all refresh tokens. The password-change response carries fresh tokens so the current session continues.
@@ -58,7 +66,6 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 
 ## Planned (tracked in MASTER_PROGRESS.md)
 
-- Password reset flow (needs an email provider).
 - Tokens are kept in `localStorage`, so an XSS bug could read them. The CSP reduces that risk; moving the refresh token to an `HttpOnly` cookie would remove it.
 - The CSP still allows `'unsafe-inline'` and `'unsafe-eval'` scripts (Next.js bootstrapping and Plotly). Nonce-based CSP is the next step.
 - A retention window (e.g. 90 days) for `ai_interactions` / `ai_llm_calls`.

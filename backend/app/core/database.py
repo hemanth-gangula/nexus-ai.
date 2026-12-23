@@ -43,6 +43,14 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """For work that runs after the response (background tasks), which can't
+    use the request's session: it is closed by then."""
+    if AsyncSessionLocal is None:
+        raise DatabaseNotConfiguredError("DATABASE_URL is not configured.")
+    return AsyncSessionLocal
+
+
 async def warm_up_database(db_engine=None) -> bool:
     """Opens the pool's first connection at startup (BUG_FIX_LOG #21).
 

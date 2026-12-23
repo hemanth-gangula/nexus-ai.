@@ -21,6 +21,8 @@ class AuditAction:
     LOGIN_SUCCEEDED = "auth.login_succeeded"
     LOGIN_FAILED = "auth.login_failed"
     PASSWORD_CHANGED = "auth.password_changed"
+    PASSWORD_RESET_REQUESTED = "auth.password_reset_requested"
+    PASSWORD_RESET = "auth.password_reset"
     ORG_CREATED = "organization.created"
     ORG_UPDATED = "organization.updated"
     MEMBER_JOINED = "member.joined"

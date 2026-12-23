@@ -191,7 +191,7 @@ test.describe("document and agent workflows against the real database", () => {
 
     await page.goto("/dashboard/automation");
     await page.getByTestId("trigger-workflow-button").click();
-    await expect(page.getByTestId("automation-history-row").first()).toBeVisible();
-    await expect(page.getByTestId("automation-history-row").first()).toContainText("pending_approval");
+    await expect(page.getByTestId("automation-history-row").first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("automation-history-row").first()).toContainText("Needs approval");
   });
 });

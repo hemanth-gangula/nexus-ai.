@@ -1,15 +1,18 @@
+from contextlib import asynccontextmanager
+
 import pytest
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.core.database import Base, get_db
+from app.core.database import Base, get_db, get_session_factory
 from app.main import app
 
 # Imported so every model registers on Base.metadata before create_all runs.
 from app.models import (  # noqa: F401
     ai_observability,
     alert,
+    chat,
     audit_log,
     dataset,
     document,
@@ -17,6 +20,7 @@ from app.models import (  # noqa: F401
     membership,
     notification,
     organization,
+    password_reset,
     refresh_token,
     report,
     user,
@@ -48,6 +52,13 @@ async def async_client(db_session):
         yield db_session
 
     app.dependency_overrides[get_db] = _override_get_db
+
+    @asynccontextmanager
+    async def _shared_session():
+        yield db_session
+
+    # Background tasks open their own session; in tests they share the test one.
+    app.dependency_overrides[get_session_factory] = lambda: _shared_session
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac

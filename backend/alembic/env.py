@@ -9,6 +9,7 @@ from app.core.database import Base
 from app.models import (  # noqa: F401
     ai_observability,
     alert,
+    chat,
     audit_log,
     dataset,
     document,
@@ -16,6 +17,7 @@ from app.models import (  # noqa: F401
     membership,
     notification,
     organization,
+    password_reset,
     refresh_token,
     report,
     user,

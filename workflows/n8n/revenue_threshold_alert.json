@@ -3,13 +3,39 @@
   "nodes": [
     {
       "parameters": {
-        "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] }
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
       },
       "name": "Every 6 Hours",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [240, 300],
+      "position": [
+        240,
+        300
+      ],
       "id": "schedule-trigger-2"
+    },
+    {
+      "parameters": {
+        "path": "revenue-alert",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      },
+      "name": "Run Now (from NEXUS AI)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        480
+      ],
+      "id": "webhook-revenue-alert",
+      "webhookId": "revenue-alert"
     },
     {
       "parameters": {
@@ -17,7 +43,12 @@
         "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/analytics/datasets/{{$env.NEXUS_DATASET_ID}}/kpi",
         "sendQuery": true,
         "queryParameters": {
-          "parameters": [{ "name": "organization_id", "value": "={{$env.NEXUS_ORGANIZATION_ID}}" }]
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "={{$env.NEXUS_ORGANIZATION_ID}}"
+            }
+          ]
         },
         "jsonParameters": true,
         "bodyParametersJson": "={{ { \"metric_column\": $env.NEXUS_REVENUE_COLUMN, \"date_column\": $env.NEXUS_DATE_COLUMN } }}"
@@ -25,21 +56,31 @@
       "name": "Compute Revenue KPI",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 300],
+      "position": [
+        460,
+        300
+      ],
       "id": "http-request-3"
     },
     {
       "parameters": {
         "conditions": {
           "number": [
-            { "value1": "={{$json.period_comparison.growth_rate_percent}}", "operation": "smaller", "value2": "={{Number($env.NEXUS_ALERT_THRESHOLD_PERCENT)}}" }
+            {
+              "value1": "={{$json.period_comparison.growth_rate_percent}}",
+              "operation": "smaller",
+              "value2": "={{Number($env.NEXUS_ALERT_THRESHOLD_PERCENT)}}"
+            }
           ]
         }
       },
       "name": "Revenue Dropped Beyond Threshold?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [680, 300],
+      "position": [
+        680,
+        300
+      ],
       "id": "if-2"
     },
     {
@@ -48,7 +89,12 @@
         "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/automation/webhooks/{{$env.NEXUS_ORGANIZATION_ID}}",
         "sendHeaders": true,
         "headerParameters": {
-          "parameters": [{ "name": "X-Webhook-Signature", "value": "={{$env.NEXUS_WEBHOOK_SIGNATURE}}" }]
+          "parameters": [
+            {
+              "name": "X-Webhook-Signature",
+              "value": "={{$env.NEXUS_WEBHOOK_SIGNATURE}}"
+            }
+          ]
         },
         "jsonParameters": true,
         "bodyParametersJson": "={{ { \"workflow_name\": \"revenue_threshold_alert\", \"payload\": { \"growth_rate_percent\": $json.period_comparison.growth_rate_percent } } }}"
@@ -56,17 +102,62 @@
       "name": "Notify NEXUS AI",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [900, 220],
+      "position": [
+        900,
+        220
+      ],
       "id": "http-request-4"
     }
   ],
   "connections": {
-    "Every 6 Hours": { "main": [[{ "node": "Compute Revenue KPI", "type": "main", "index": 0 }]] },
-    "Compute Revenue KPI": { "main": [[{ "node": "Revenue Dropped Beyond Threshold?", "type": "main", "index": 0 }]] },
+    "Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Compute Revenue KPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Revenue KPI": {
+      "main": [
+        [
+          {
+            "node": "Revenue Dropped Beyond Threshold?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Revenue Dropped Beyond Threshold?": {
-      "main": [[{ "node": "Notify NEXUS AI", "type": "main", "index": 0 }], []]
+      "main": [
+        [
+          {
+            "node": "Notify NEXUS AI",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Run Now (from NEXUS AI)": {
+      "main": [
+        [
+          {
+            "node": "Compute Revenue KPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" }
+  "settings": {
+    "executionOrder": "v1"
+  }
 }

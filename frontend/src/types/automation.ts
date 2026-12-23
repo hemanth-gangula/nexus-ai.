@@ -8,3 +8,17 @@ export interface WorkflowExecutionOut {
   error_message: string;
   created_at: string;
 }
+
+export interface WorkflowDefinition {
+  name: string;
+  title: string;
+  description: string;
+  path: string;
+  template: string;
+}
+
+export interface N8nStatus {
+  configured: boolean;
+  reachable: boolean;
+  detail: string;
+}

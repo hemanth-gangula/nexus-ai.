@@ -128,3 +128,19 @@
 - Alert rules are now checked automatically every 15 minutes (`ALERT_CHECK_INTERVAL_SECONDS`), without repeating an alert nobody has acknowledged yet.
 - 404 page, error pages that keep the app shell, and a "Sign out of all devices" option on the Account page.
 - Production Dockerfiles (non-root, Next.js standalone, migrations on start), a compose file with persistent volumes, and a GitHub Actions CI pipeline.
+
+## 2026-12-21 — Forgot password and deploy blueprint
+
+- "Forgot password?" on sign-in: request a link by email, choose a new password, every session is signed out. Links work once and expire in an hour. Email via Resend; without a key, development logs the email. Migration `0010_password_reset`.
+- `render.yaml` for deploying the API to Render with a persistent disk for uploads, and a go-live checklist in DEPLOYMENT.md.
+- Fixed a console error from the development Content-Security-Policy.
+
+## 2026-12-21 — Automation fixes
+
+- The Automation page shows whether n8n is reachable and how to start it; "Run now" is off while it isn't. Readable statuses, clear error messages, and "Approve & run" on pending requests.
+- The server now decides which n8n webhook each workflow uses (`GET /automation/workflows`, `GET /automation/status`); unknown workflows are rejected. The n8n templates gained webhook triggers matching the app, so runs from the app reach them.
+
+## 2026-12-23 — Dataset AI chat
+
+- The "Ask AI" tab is now a chat. Ask follow-up questions in plain English and get answers with result tables, the query used and automatic checks. Ask for clean-ups ("remove duplicate rows", "fill the empty sales with the median"): the chat shows a preview with rows before and after, and saves the result as a new dataset only when you click Apply. The original is never changed.
+- Conversations are saved per dataset and private to you. Starter prompts come from your dataset's own columns.

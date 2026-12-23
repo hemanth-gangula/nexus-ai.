@@ -58,7 +58,7 @@ async def test_trigger_with_approval_and_injected_fake_poster_succeeds(async_cli
             "/api/v1/automation/trigger",
             headers={"Authorization": f"Bearer {token}"},
             params={"organization_id": org_id},
-            json={"workflow_name": "scheduled_report", "workflow_path": "scheduled-report", "payload": {}, "approved": True},
+            json={"workflow_name": "scheduled_dataset_analysis", "payload": {}, "approved": True},
         )
     finally:
         del app.dependency_overrides[_get_n8n_poster_dependency]
@@ -78,7 +78,7 @@ async def test_trigger_honestly_records_failure_when_n8n_unreachable(async_clien
             "/api/v1/automation/trigger",
             headers={"Authorization": f"Bearer {token}"},
             params={"organization_id": org_id},
-            json={"workflow_name": "anomaly_notification", "workflow_path": "anomaly", "payload": {}, "approved": True},
+            json={"workflow_name": "revenue_threshold_alert", "payload": {}, "approved": True},
         )
     finally:
         del app.dependency_overrides[_get_n8n_poster_dependency]
@@ -96,7 +96,7 @@ async def test_history_lists_prior_executions(async_client):
         "/api/v1/automation/trigger",
         headers={"Authorization": f"Bearer {token}"},
         params={"organization_id": org_id},
-        json={"workflow_name": "x", "workflow_path": "x", "payload": {}},
+        json={"workflow_name": "webhook_triggered_task", "payload": {}},
     )
     history = await async_client.get(
         "/api/v1/automation/history",
@@ -169,6 +169,90 @@ async def test_trigger_requires_membership(async_client):
         "/api/v1/automation/trigger",
         headers={"Authorization": f"Bearer {token}"},
         params={"organization_id": other_org_id},
-        json={"workflow_name": "x", "workflow_path": "x", "payload": {}},
+        json={"workflow_name": "webhook_triggered_task", "payload": {}},
     )
     assert response.status_code == 403
+
+
+class RecordingPoster:
+    def __init__(self):
+        self.urls = []
+
+    async def post(self, url, json):
+        self.urls.append(url)
+        return {"ok": True}
+
+
+@pytest.mark.asyncio
+async def test_the_server_chooses_the_webhook_path_not_the_caller(async_client):
+    token, org_id = await _setup(async_client, "auto-path@example.com")
+    poster = RecordingPoster()
+    app.dependency_overrides[_get_n8n_poster_dependency] = lambda: poster
+    try:
+        response = await async_client.post(
+            "/api/v1/automation/trigger",
+            headers={"Authorization": f"Bearer {token}"},
+            params={"organization_id": org_id},
+            json={"workflow_name": "revenue_threshold_alert", "workflow_path": "../../evil", "approved": True},
+        )
+    finally:
+        del app.dependency_overrides[_get_n8n_poster_dependency]
+    assert response.status_code == 201
+    assert len(poster.urls) == 1 and poster.urls[0].endswith("/webhook/revenue-alert")
+
+
+@pytest.mark.asyncio
+async def test_unknown_workflow_is_rejected(async_client):
+    token, org_id = await _setup(async_client, "auto-unknown@example.com")
+    response = await async_client.post(
+        "/api/v1/automation/trigger",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"organization_id": org_id},
+        json={"workflow_name": "scheduled_report"},
+    )
+    assert response.status_code == 422
+    assert "Unknown workflow" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_workflow_catalog_matches_the_n8n_templates(async_client):
+    import json
+    from pathlib import Path
+
+    token, org_id = await _setup(async_client, "auto-catalog@example.com")
+    response = await async_client.get(
+        "/api/v1/automation/workflows", headers={"Authorization": f"Bearer {token}"}, params={"organization_id": org_id}
+    )
+    assert response.status_code == 200
+    templates = Path(__file__).resolve().parents[2] / "workflows" / "n8n"
+    for workflow in response.json():
+        nodes = json.loads((templates / workflow["template"]).read_text(encoding="utf-8"))["nodes"]
+        webhook_paths = [n["parameters"].get("path") for n in nodes if n["type"] == "n8n-nodes-base.webhook"]
+        assert workflow["path"] in webhook_paths, f"{workflow['template']} doesn't listen on {workflow['path']}"
+
+
+@pytest.mark.asyncio
+async def test_status_reports_unreachable_n8n_and_hides_the_address_from_non_admins(async_client, monkeypatch):
+    from app.api.v1 import automation as automation_api
+
+    async def fake_check():
+        return {"configured": True, "reachable": False, "detail": "n8n isn't reachable at http://internal:5678."}
+
+    monkeypatch.setattr(automation_api, "check_n8n", fake_check)
+    token, org_id = await _setup(async_client, "auto-status@example.com")
+    response = await async_client.get(
+        "/api/v1/automation/status", headers={"Authorization": f"Bearer {token}"}, params={"organization_id": org_id}
+    )
+    assert response.status_code == 200
+    assert response.json()["reachable"] is False
+    assert "internal:5678" in response.json()["detail"]  # the owner is an admin
+
+
+@pytest.mark.asyncio
+async def test_unreachable_n8n_gets_a_message_a_person_can_act_on():
+    from app.automation.n8n_client import HttpxPoster, N8nTriggerError
+
+    with pytest.raises(N8nTriggerError) as error:
+        await HttpxPoster(timeout_seconds=3).post("http://127.0.0.1:1/webhook/revenue-alert", {})
+    assert "n8n isn't reachable at http://127.0.0.1:1" in str(error.value)
+    assert "workflows/n8n/README.md" in str(error.value)

@@ -2,7 +2,7 @@
 
 import { AlertCircle, ArrowLeft, Check, Eye, EyeOff, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { cloneElement, isValidElement, useId, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
 import { Logo } from "@/components/ui/logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -125,27 +125,45 @@ export function Field({
   aside?: ReactNode;
   children: ReactNode;
 }) {
+  // A real <label for> (not a wrapping label): the field holds other controls
+  // (show-password button, "Forgot password?" link), and wrapping them left
+  // the input without an accessible name.
+  const autoId = useId();
+  const errorId = `${autoId}-error`;
+  let control = children;
+  let inputId = autoId;
+  if (isValidElement(children)) {
+    const el = children as ReactElement<{ id?: string; "aria-invalid"?: boolean; "aria-describedby"?: string }>;
+    inputId = el.props.id ?? autoId;
+    control = cloneElement(el, {
+      id: inputId,
+      "aria-invalid": error ? true : undefined,
+      "aria-describedby": error ? errorId : undefined,
+    });
+  }
   return (
-    <label className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between">
-        <span className="label">{label}</span>
+        <label htmlFor={inputId} className="label">
+          {label}
+        </label>
         {aside}
       </span>
       {Icon ? (
         <span className="relative block [&_.input]:pl-10">
           <Icon className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          {children}
+          {control}
         </span>
       ) : (
-        children
+        control
       )}
       {hint && !error && <span className="text-xs text-muted-foreground">{hint}</span>}
       {error && (
-        <span role="alert" className="field-error">
+        <span role="alert" id={errorId} className="field-error">
           {error}
         </span>
       )}
-    </label>
+    </div>
   );
 }
 

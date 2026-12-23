@@ -24,10 +24,13 @@ export function AnswerQuality({
   organizationId,
   interactionId,
   checks,
+  compact = false,
 }: {
   organizationId: string;
   interactionId: string | null;
   checks: QualityCheck[];
+  /** One summary line that expands to the checks (for chat threads). */
+  compact?: boolean;
 }) {
   const [rating, setRating] = useState<1 | -1 | null>(null);
   const [comment, setComment] = useState("");
@@ -44,16 +47,37 @@ export function AnswerQuality({
   const applicable = checks.filter((c) => c.passed !== null);
   const failed = applicable.filter((c) => !c.passed);
 
+  const summary =
+    failed.length === 0
+      ? `Automatic checks: all ${applicable.length} passed`
+      : `Automatic checks: ${failed.length} of ${applicable.length} need a look`;
+  const Wrapper = compact ? "details" : "div";
+
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card shadow-card p-3 text-xs" data-testid="answer-quality">
+    <div
+      className={
+        compact
+          ? "flex flex-col gap-2 text-xs"
+          : "flex flex-col gap-3 rounded-lg border border-border bg-card shadow-card p-3 text-xs"
+      }
+      data-testid="answer-quality"
+    >
       {checks.length > 0 && (
-        <div>
-          <div className="mb-1 font-medium text-foreground/75" data-testid="quality-summary">
-            {failed.length === 0
-              ? `Automatic checks: all ${applicable.length} passed`
-              : `Automatic checks: ${failed.length} of ${applicable.length} need a look`}
-          </div>
-          <ul className="flex flex-col gap-1">
+        <Wrapper open={compact ? failed.length > 0 : undefined}>
+          {compact ? (
+            <summary
+              className={`cursor-pointer ${failed.length ? "text-warning" : "text-muted-foreground hover:text-foreground"}`}
+              data-testid="quality-summary"
+            >
+              {failed.length === 0 ? "✓ " : "! "}
+              {summary}
+            </summary>
+          ) : (
+            <div className="mb-1 font-medium text-foreground/75" data-testid="quality-summary">
+              {summary}
+            </div>
+          )}
+          <ul className={`flex flex-col gap-1 ${compact ? "mt-1.5 pl-3" : ""}`}>
             {checks.map((c) => (
               <li key={c.name} data-testid="quality-check" data-passed={String(c.passed)} className="flex gap-2">
                 <span aria-hidden className={c.passed === false ? "text-warning" : "text-muted-foreground"}>
@@ -70,7 +94,7 @@ export function AnswerQuality({
               </li>
             ))}
           </ul>
-        </div>
+        </Wrapper>
       )}
 
       {interactionId && (

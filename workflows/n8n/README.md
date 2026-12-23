@@ -10,7 +10,26 @@ Status: **templates only, not verified against a live n8n instance.** This envir
 | `revenue_threshold_alert.json` | Revenue threshold alerts | Every 6 hours |
 | `webhook_triggered_task.json` | Webhook-triggered workflows + approved AI task execution | Inbound webhook |
 
-Not yet templated (tracked in `MASTER_PROGRESS.md`): scheduled reports, anomaly notifications specifically (the pattern is identical to `revenue_threshold_alert.json` — swap the `/analytics/.../kpi` call for `/ml/.../anomalies` and the threshold condition for `anomaly_count > 0`).
+Not yet templated (tracked in `MASTER_PROGRESS.md`): scheduled reports (removed from the app's list until a template exists), anomaly notifications specifically (the pattern is identical to `revenue_threshold_alert.json` — swap the `/analytics/.../kpi` call for `/ml/.../anomalies` and the threshold condition for `anomaly_count > 0`).
+
+## Run n8n locally
+
+- With Docker: `docker compose --profile automation up n8n` → http://localhost:5678.
+- Without Docker (Node.js 20+): `npx n8n@1.80.0` → http://localhost:5678.
+
+The backend's `N8N_BASE_URL` defaults to `http://localhost:5678`. The Automation page shows whether NEXUS AI can reach it.
+
+## Starting a workflow from NEXUS AI
+
+Every template listens on a webhook that matches the app's list (`GET /api/v1/automation/workflows`):
+
+| Workflow in the app | Template | Webhook |
+|---|---|---|
+| Dataset quality check | `scheduled_dataset_analysis.json` | `/webhook/scheduled-dataset-analysis` (plus its daily schedule) |
+| Revenue threshold alert | `revenue_threshold_alert.json` | `/webhook/revenue-alert` (plus its 6-hour schedule) |
+| Ask the AI agents | `webhook_triggered_task.json` | `/webhook/nexus-ai-trigger` |
+
+A workflow must be **Active** in n8n for its webhook to answer; otherwise the app records "no active workflow listens on …". The first two answer immediately and keep running in n8n; the steps after the webhook call back into the NEXUS AI API, so they need the credentials in step 4 below.
 
 ## How to import
 
