@@ -10,6 +10,9 @@ from app.models.membership import OrgRole
 from app.models.user import User
 from app.repositories.audit_repository import AuditRepository
 from app.schemas.organizations import (
+    AIRetentionOut,
+    AIRetentionPurgeOut,
+    AIRetentionUpdate,
     AuditLogOut,
     AuditLogPageOut,
     InvitationAcceptRequest,
@@ -23,7 +26,12 @@ from app.schemas.organizations import (
     OrganizationUpdateRequest,
 )
 from app.security.rbac import require_org_role
-from app.services.audit_service import RequestMeta, get_request_meta
+from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
+from app.models.ai_observability import AIInteraction
+from app.models.organization import Organization
+from app.retention.purge import RETENTION_CHOICES, purge_organization
+from datetime import UTC, datetime, timedelta
+from sqlalchemy import func, select
 from app.services.organization_service import OrganizationService, OrgServiceError, invitation_status
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
@@ -73,6 +81,80 @@ async def update_organization(
         id=org.id, name=org.name, slug=org.slug, created_at=org.created_at,
         my_role=membership.role, member_count=len(members),
     )
+
+
+async def _retention_out(session: AsyncSession, org: Organization) -> AIRetentionOut:
+    pending = 0
+    if org.ai_retention_days:
+        cutoff = datetime.now(UTC) - timedelta(days=org.ai_retention_days)
+        pending = await session.scalar(
+            select(func.count())
+            .select_from(AIInteraction)
+            .where(
+                AIInteraction.organization_id == org.id,
+                AIInteraction.created_at < cutoff,
+                AIInteraction.content_purged_at.is_(None),
+            )
+        ) or 0
+    return AIRetentionOut(
+        retention_days=org.ai_retention_days,
+        choices=list(RETENTION_CHOICES),
+        last_run_at=org.ai_retention_last_run_at,
+        pending_interactions=pending,
+    )
+
+
+@router.get("/{organization_id}/ai-retention", response_model=AIRetentionOut)
+async def get_ai_retention(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_session_user),
+    session: AsyncSession = Depends(get_db),
+):
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    return await _retention_out(session, await session.get(Organization, organization_id))
+
+
+@router.put("/{organization_id}/ai-retention", response_model=AIRetentionOut)
+async def set_ai_retention(
+    organization_id: uuid.UUID,
+    body: AIRetentionUpdate,
+    current_user: User = Depends(get_session_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Sets how long AI questions, answers and chats are kept. Older content
+    is removed by the hourly job, or right away with the purge endpoint."""
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    org = await session.get(Organization, organization_id)
+    previous = org.ai_retention_days
+    org.ai_retention_days = body.retention_days
+    await session.commit()
+    if previous != body.retention_days:
+        await AuditService(session).record_and_commit(
+            organization_id, AuditAction.AI_RETENTION_CHANGED, current_user, "organization", organization_id,
+            {"from_days": previous, "to_days": body.retention_days}, meta,
+        )
+    return await _retention_out(session, org)
+
+
+@router.post("/{organization_id}/ai-retention/purge", response_model=AIRetentionPurgeOut)
+async def purge_ai_data(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_session_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Applies the retention policy now instead of waiting for the hourly job."""
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    org = await session.get(Organization, organization_id)
+    if not org.ai_retention_days:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose a retention period first.")
+    counts = await purge_organization(session, org)
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.AI_DATA_PURGED, current_user, "organization", organization_id,
+        {**counts, "retention_days": org.ai_retention_days}, meta,
+    )
+    return AIRetentionPurgeOut(**counts)
 
 
 @router.get("/{organization_id}/members", response_model=list[MemberOut])

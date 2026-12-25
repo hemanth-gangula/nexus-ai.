@@ -25,6 +25,8 @@ class AuditAction:
     PASSWORD_RESET = "auth.password_reset"
     ORG_CREATED = "organization.created"
     ORG_UPDATED = "organization.updated"
+    AI_RETENTION_CHANGED = "organization.ai_retention_changed"
+    AI_DATA_PURGED = "ai.data_purged"
     MEMBER_JOINED = "member.joined"
     MEMBER_ROLE_CHANGED = "member.role_changed"
     MEMBER_REMOVED = "member.removed"

@@ -5,7 +5,7 @@ Status: 10 of ~20 planned entities implemented, reflecting `backend/app/models/`
 ## Implemented
 
 ### organizations
-`id` UUID PK, `name`, `slug` (unique), timestamps.
+`id` UUID PK, `name`, `slug` (unique), `ai_retention_days` (nullable: how long AI text is kept; migration 0016), `ai_retention_last_run_at`, timestamps.
 
 ### users
 `id` UUID PK, `email` (unique), `hashed_password`, `full_name`, `is_active`, `token_version` (int, migration 0009: bumped to sign out everywhere), timestamps.
@@ -29,9 +29,9 @@ Status: 10 of ~20 planned entities implemented, reflecting `backend/app/models/`
 `id` UUID PK, `organization_id` FK, `uploaded_by_user_id` FK, `filename`, `storage_path`, `status` enum (processing/ready/failed), `chunk_count`, `error_message`, timestamps.
 
 ### document_chunks
-`id` UUID PK, `document_id` FK → rag_documents, `organization_id` FK, `chunk_index`, `page_number` (nullable), `text`, `embedding` (JSON — a 384-float list from the local `all-MiniLM-L6-v2` model).
+`id` UUID PK, `document_id` FK → rag_documents, `organization_id` FK, `chunk_index`, `page_number` (nullable), `text`, `embedding` (pgvector `vector(384)` from the local `all-MiniLM-L6-v2` model; a JSON list on the SQLite test database, see `app/models/types.py`).
 
-**Upgrade path to native pgvector** (not yet done — tracked here deliberately): once Neon is connected, add a `vector(384)` column (via `pgvector.sqlalchemy.Vector`) alongside or in place of the JSON column, backfill it from the existing JSON embeddings, enable the `pgvector` Postgres extension, and switch `app/rag/retrieval.py`'s Python-side cosine similarity to a SQL `ORDER BY embedding <=> query_embedding LIMIT k` query with an IVFFlat/HNSW index. The JSON-based approach is correct today (verified by real embedding-model tests, see `TEST_EVIDENCE.md`) but doesn't scale past a small number of chunks per organization without this change.
+Indexes (migration 0017, Postgres only): `ix_document_chunks_embedding_hnsw` (HNSW, `vector_cosine_ops`) and `ix_document_chunks_text_fts` (GIN on `to_tsvector('simple', text)`). Search asks Postgres for the 100 nearest passages plus every passage sharing a word with the question, then ranks only those (`DocumentRepository.candidate_chunks`). The HNSW index is shared by all organizations, so the query sets `hnsw.iterative_scan = relaxed_order` to keep reading until it has enough of this organization's passages. Requires the `vector` extension (pgvector 0.8+; Neon has it).
 
 ### workflow_executions
 `id` UUID PK, `organization_id` FK, `triggered_by_user_id` FK (nullable — inbound webhook executions have no associated user session), `workflow_name`, `direction` enum (outbound/inbound), `status` enum (pending_approval/success/failed), `payload` (JSON), `response` (JSON, nullable), `error_message`, timestamps. The audit trail for every n8n trigger attempt in either direction — see `SECURITY.md` for how inbound requests are authenticated.
@@ -43,7 +43,7 @@ Status: 10 of ~20 planned entities implemented, reflecting `backend/app/models/`
 `organization_id`, `actor_user_id`, `actor_email` (denormalized so the trail survives removal), `action` (dotted string like `member.role_changed`, not a DB enum, so new actions need no migration), `resource_type`, `resource_id`, `details` (JSONB), `ip_address`, `user_agent`, `created_at` (set in Python with microsecond precision for stable ordering). Indexed on `(organization_id, created_at)` and `action`.
 
 ### ai_interactions (migration 0008)
-One row per AI question: `organization_id`, `user_id`, `kind` (nl_sql | agents), `dataset_id`, `question`, `outcome`, `answer_preview`, `generated_sql`, `error_message`, `total_latency_ms`, `llm_call_count`, prompt/completion/total tokens, `checks` (JSON list), `checks_passed`, `grounding` (JSON), `groundedness_score`, `feedback_rating` (1/-1), `feedback_comment`, `feedback_at`. Indexed on `(organization_id, created_at)`.
+One row per AI question: `organization_id`, `user_id`, `kind` (nl_sql | agents), `dataset_id`, `question`, `outcome`, `answer_preview`, `generated_sql`, `error_message`, `total_latency_ms`, `llm_call_count`, prompt/completion/total tokens, `checks` (JSON list), `checks_passed`, `grounding` (JSON), `groundedness_score`, `feedback_rating` (1/-1), `feedback_comment`, `feedback_at`, `content_purged_at` (set when the retention policy cleared the text; migration 0016). Indexed on `(organization_id, created_at)`.
 
 ### ai_llm_calls (migration 0008)
 One row per model call: `organization_id`, `interaction_id` **or** `eval_run_id`, `purpose`, `model` (the model that answered), `fallback_from` (the rate-limited primary, if any), `status`, `latency_ms`, tokens, `error_message`, `response_preview` (500 chars).

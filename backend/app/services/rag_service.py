@@ -9,6 +9,7 @@ from app.rag.context_assembly import extract_citations
 from app.rag.embeddings import embed_query, embed_texts
 from app.rag.reranker import rerank
 from app.rag.evaluation import rank
+from app.rag.retrieval import query_terms
 from app.rag.text_extraction import DocumentParseError, UnsupportedDocumentTypeError, extract_pages
 from app.repositories.document_repository import DocumentRepository
 
@@ -75,11 +76,11 @@ class RagService:
         top_k: int = 5,
         use_reranker: bool = True,
     ) -> dict:
-        chunk_dicts = await self.chunk_dicts(organization_id, document_ids)
+        query_embedding = embed_query(query)
+        chunk_dicts = await self.chunk_dicts(organization_id, document_ids, query, query_embedding, top_k)
         if not chunk_dicts:
             return {"query": query, "results": [], "citations": [], "reranked": False}
 
-        query_embedding = embed_query(query)
         # A wider candidate pool than top_k is reranked with the (slower but
         # more accurate) cross-encoder before truncating - this is what
         # "reranking" means here, not a cosmetic second pass. The same steps
@@ -96,23 +97,35 @@ class RagService:
             "reranked": reranked,
         }
 
-    async def chunk_dicts(self, organization_id: uuid.UUID, document_ids: list[uuid.UUID] | None = None) -> list[dict]:
-        all_chunks = await self.documents.list_chunks_for_org(organization_id, document_ids)
-        document_name_by_id = {}
-        chunk_dicts = []
-        for chunk in all_chunks:
-            if chunk.document_id not in document_name_by_id:
-                doc = await self.documents.get_by_id_for_org(chunk.document_id, organization_id)
-                document_name_by_id[chunk.document_id] = doc.filename if doc else "unknown"
-            chunk_dicts.append(
-                {
-                    "document_id": str(chunk.document_id),
-                    "document_name": document_name_by_id[chunk.document_id],
-                    "chunk_index": chunk.chunk_index,
-                    "page_number": chunk.page_number,
-                    "text": chunk.text,
-                    "embedding": chunk.embedding,
-                }
+    async def chunk_dicts(
+        self,
+        organization_id: uuid.UUID,
+        document_ids: list[uuid.UUID] | None = None,
+        query: str | None = None,
+        query_embedding: list[float] | None = None,
+        top_k: int = 5,
+    ) -> list[dict]:
+        """Chunks to rank. Given a query on Postgres, only the candidates the
+        database picks with pgvector and full-text search; otherwise (no
+        query, or the SQLite test database) every chunk."""
+        if query is not None and query_embedding is not None and self._uses_pgvector():
+            rows = await self.documents.candidate_chunks(
+                organization_id, document_ids, query_embedding, sorted(query_terms(query)), max(100, top_k * 10)
             )
-        return chunk_dicts
+        else:
+            rows = await self.documents.chunks_with_names(organization_id, document_ids)
+        return [
+            {
+                "document_id": str(chunk.document_id),
+                "document_name": name,
+                "chunk_index": chunk.chunk_index,
+                "page_number": chunk.page_number,
+                "text": chunk.text,
+                "embedding": chunk.embedding,
+            }
+            for chunk, name in rows
+        ]
+
+    def _uses_pgvector(self) -> bool:
+        return self.session.bind.dialect.name == "postgresql"
 

@@ -18,6 +18,11 @@ def _tokenize(text: str) -> set[str]:
     return set(_WORD_RE.findall(text.lower()))
 
 
+def query_terms(query: str) -> set[str]:
+    """The words keyword matching looks for."""
+    return _tokenize(query)
+
+
 def keyword_score(query: str, text: str) -> float:
     """Simple term-overlap score (fraction of query terms present in the
     text) - the "keyword" half of hybrid search, catching exact-term

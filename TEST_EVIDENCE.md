@@ -257,3 +257,12 @@ Validated as syntactically correct JSON (`ConvertFrom-Json` round-trip on all 3 
 | 2026-12-16 | 3 passed | Initial scaffold only (health + models), before auth/ingestion existed |
 
 Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` directory bug (see `BUG_FIX_LOG.md` #1).
+
+## 2026-12-25 — AI data retention and pgvector
+
+- Backend: **418/418** passed (`tests/test_ai_retention.py` adds 3: what the purge removes and keeps, the hourly job touching only organizations with a policy, admin-only and allowed values).
+- Migrations 0016 and 0017 applied to Neon. `document_chunks.embedding` is now `vector(384)`; before converting, all 50 existing rows were checked to hold 384 values. `EXPLAIN` shows Postgres using `ix_document_chunks_embedding_hnsw` for nearest-passage queries and `ix_document_chunks_text_fts` for keyword matches.
+- pgvector search compared with the old full scan on Neon (3 eval documents, 3 questions, hybrid + rerank): same top results for all 3.
+- Playwright against the live backend on Neon: `dataset-upload.spec.ts` + `ai-observability.spec.ts` **17/17** (document upload, search with citation, cited answers, search-quality evaluation, AI observability).
+- Browser check: set 30-day retention on a test organization holding one 45-day-old AI question → "1 AI question(s) are older than 30 days"; Apply now → toast "Removed text from 1 AI question(s)", the question shows "Text removed by the retention policy", and its detail keeps the check result.
+

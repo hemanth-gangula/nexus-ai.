@@ -137,6 +137,9 @@ For n8n and scripts. Send as `Authorization: Bearer nxk_…` on any organization
 - `GET /organizations/{org_id}/invitations` (admin+) — status is `pending|accepted|revoked|expired`.
 - `POST /organizations/{org_id}/invitations` (admin+) — body `{email, role}` → `201` including `token`, **returned only this once** (only a SHA-256 hash is stored). Re-inviting an email revokes its previous pending link. `409` if already a member. NEXUS AI sends no email: the admin shares the link `/invite/{token}`.
 - `DELETE /organizations/{org_id}/invitations/{id}` (admin+) — revoke.
+- `GET /organizations/{org_id}/ai-retention` (viewer+) — `{retention_days, choices, last_run_at, pending_interactions}`. `retention_days: null` keeps AI history until deleted.
+- `PUT /organizations/{org_id}/ai-retention` (admin+) — body `{retention_days: 7|30|90|180|365|null}`. Applied hourly.
+- `POST /organizations/{org_id}/ai-retention/purge` (admin+) — apply now → `{interactions, llm_calls, conversations, workflow_runs}`. `422` when no period is set.
 - `GET /organizations/{org_id}/audit-logs?action=&limit=&offset=` (admin+) — newest first, `{items, total, limit, offset}`. `action` is an exact action or a prefix (`member` matches `member.*`).
 
 ### Invitations (`/api/v1/invitations`) — invitee side

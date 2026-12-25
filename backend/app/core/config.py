@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     # Seconds between automatic evaluations of every active alert rule.
     # 0 turns the background scheduler off (tests, single-shot scripts).
     alert_check_interval_seconds: int = Field(default=900, alias="ALERT_CHECK_INTERVAL_SECONDS")
+    # How often each organization's AI data retention policy is applied (0 = never).
+    retention_check_interval_seconds: int = Field(default=3600, alias="RETENTION_CHECK_INTERVAL_SECONDS")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     # Outgoing email (password reset). Without a key, development logs the

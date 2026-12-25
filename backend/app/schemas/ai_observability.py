@@ -39,6 +39,8 @@ class InteractionOut(BaseModel):
     checks_passed: bool | None
     groundedness_score: float | None
     feedback_rating: int | None
+    # Set when the retention policy removed this question's text.
+    content_purged_at: datetime | None = None
     feedback_comment: str | None
     created_at: datetime
 

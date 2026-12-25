@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -84,3 +84,24 @@ class AuditLogPageOut(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class AIRetentionOut(BaseModel):
+    # None: AI content is kept until deleted by hand.
+    retention_days: int | None
+    choices: list[int]
+    last_run_at: datetime | None
+    # AI questions whose text is older than the period and not yet removed.
+    pending_interactions: int
+
+
+class AIRetentionUpdate(BaseModel):
+    retention_days: Literal[7, 30, 90, 180, 365] | None
+
+
+class AIRetentionPurgeOut(BaseModel):
+    interactions: int
+    llm_calls: int
+    conversations: int
+    workflow_runs: int
+

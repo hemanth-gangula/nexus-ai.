@@ -50,6 +50,8 @@ export interface InteractionOut {
   checks_passed: boolean | null;
   groundedness_score: number | null;
   feedback_rating: 1 | -1 | null;
+  // Set when the retention policy removed this question's text.
+  content_purged_at: string | null;
   feedback_comment: string | null;
   created_at: string;
 }

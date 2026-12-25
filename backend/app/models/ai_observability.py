@@ -51,6 +51,9 @@ class AIInteraction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     feedback_rating: Mapped[int | None] = mapped_column(SmallInteger)  # 1 = helpful, -1 = not helpful
     feedback_comment: Mapped[str | None] = mapped_column(Text)
     feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the retention policy removed the question, answer and other
+    # text; the numbers (outcome, latency, tokens, pass/fail) are kept.
+    content_purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     llm_calls: Mapped[list["AILLMCall"]] = relationship(
         back_populates="interaction", order_by="AILLMCall.created_at"

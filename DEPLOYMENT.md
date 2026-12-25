@@ -27,6 +27,10 @@ Status: **not deployed**. Nothing in this file describes a live deployment — i
 
 Required production settings (the API refuses to start otherwise): `APP_ENV=production`, `JWT_SECRET_KEY` (≥32 random characters), `DATABASE_URL`, exact `CORS_ALLOWED_ORIGINS`.
 
+Database: the `vector` extension (pgvector 0.8+) must be available; migration 0017 enables it. Neon has it.
+
+Background jobs inside the API process: `ALERT_CHECK_INTERVAL_SECONDS` (default 900) and `RETENTION_CHECK_INTERVAL_SECONDS` (AI data retention, default 3600). `0` turns one off.
+
 Session cookie settings: `REFRESH_COOKIE_SECURE` (on by default in production; can't be turned off there), `REFRESH_COOKIE_SAMESITE` (`lax` default; `none` only when frontend and API are on different sites and can't be proxied), `REFRESH_COOKIE_DOMAIN` (unset = the API's host only).
 
 Not verified locally: Docker is not installed on the development machine, so the images were not built here. CI builds them.

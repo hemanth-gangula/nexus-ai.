@@ -1,13 +1,14 @@
 import enum
 import uuid
 
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text
+from sqlalchemy import ForeignKey, Integer, String, Text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.base import TimestampMixin, UUIDPrimaryKeyMixin, enum_values
+from app.models.types import Embedding
 
 
 class DocumentStatus(str, enum.Enum):
@@ -51,12 +52,9 @@ class DocumentChunk(UUIDPrimaryKeyMixin, Base):
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     text: Mapped[str] = mapped_column(Text, nullable=False)
-    # Stored as JSON (a plain float list) rather than a native pgvector
-    # column - this environment has no live Postgres to target, and JSON
-    # works identically across the SQLite test DB and Neon. Real ANN-index
-    # similarity search via pgvector's `vector` type is a documented,
-    # straightforward upgrade once Neon is connected (see DATABASE_SCHEMA.md);
-    # cosine similarity is computed in Python in the meantime (app/rag/retrieval.py).
-    embedding: Mapped[list] = mapped_column(JSON, nullable=False)
+    # pgvector `vector(384)` on Postgres, with an HNSW cosine index
+    # (migration 0017): search asks the database for the nearest passages.
+    # A JSON list on the SQLite test database.
+    embedding: Mapped[list] = mapped_column(Embedding, nullable=False)
 
     document: Mapped["RagDocument"] = relationship(back_populates="chunks")

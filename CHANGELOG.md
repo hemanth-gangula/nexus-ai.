@@ -187,3 +187,7 @@
 - Existing sessions move over automatically on the next visit.
 - Deploying: see `DEPLOYMENT.md` for serving the API from the frontend's domain, so the cookie works in Safari too.
 
+## 2026-12-25 — AI data retention and faster document search
+
+- Admins can choose how long AI questions, answers and dataset chats are kept (7 days to 1 year, or until deleted) on the AI observability page. Older text is removed every hour, or straight away with "Apply now". Usage and quality numbers stay.
+- Document search now runs in the database with pgvector: Postgres finds the closest passages using an index instead of the app reading every passage. Results are the same; it stays fast as the document library grows.

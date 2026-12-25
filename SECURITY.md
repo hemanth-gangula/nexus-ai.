@@ -43,10 +43,17 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 
 ### Module 13 — AI observability (2026-12-21)
 
-- **What is stored**: each AI question, a 2,000-char preview of the answer, the generated SQL, and a 500-char preview of each raw model response. These can contain business data from the user's datasets. They are scoped to the organization. Only admins/owners can list them; members can read only their own (others get 404, not 403). **There is no retention policy yet**, so rows are kept until the org is deleted.
+- **What is stored**: each AI question, a 2,000-char preview of the answer, the generated SQL, and a 500-char preview of each raw model response. These can contain business data from the user's datasets. They are scoped to the organization. Only admins/owners can list them; members can read only their own (others get 404, not 403). Admins choose how long this is kept (see AI data retention below); by default it is kept until deleted.
 - Feedback can only be given by the person who asked.
 - Evaluation runs spend shared Groq quota, so they are admin-only, limited to 5/hour, and audited (`ai.evaluation_run`).
 - The Groq API key is never stored in the database or in traces. Only model names are recorded.
+
+### AI data retention (2026-12-25)
+
+- Admins pick a period per organization (7, 30, 90, 180 or 365 days, or keep until deleted) on the AI observability page (`PUT /organizations/{id}/ai-retention`). Changes are audited (`organization.ai_retention_changed`).
+- Every hour (`RETENTION_CHECK_INTERVAL_SECONDS`, default 3600) content older than the period is removed: from AI questions the question, answer, SQL, error, check details, grounding quotes and feedback comment, plus the model output and errors of their model calls; dataset chats with no message in the period are deleted with their messages; and agent workflow requests lose the question they carried. "Apply now" runs it immediately (`POST .../ai-retention/purge`, audited as `ai.data_purged` with counts).
+- Kept on purpose: outcome, timing, token counts, check pass/fail, feedback rating, so usage and quality charts stay complete. These contain no business data.
+- Not covered: uploaded datasets and documents (deleted by their owners), generated reports, the audit log (kept for accountability; it stores no AI text), and database backups (removed by Neon's own backup window).
 
 ### Password reset (2026-12-21)
 
@@ -82,5 +89,4 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 
 - An XSS bug could still read the in-memory access token (30 minutes) of the open tab, but not the refresh token. The CSP reduces that risk.
 - The CSP still allows `'unsafe-inline'` and `'unsafe-eval'` scripts (Next.js bootstrapping and Plotly). Nonce-based CSP is the next step.
-- A retention window (e.g. 90 days) for `ai_interactions` / `ai_llm_calls`.
 - No secrets or tokens written to logs — true today by inspection, not yet covered by an automated test.

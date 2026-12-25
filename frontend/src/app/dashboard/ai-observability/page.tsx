@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AiRetention } from "@/components/ai-retention";
 import { PlotlyChart } from "@/components/plotly-chart";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
@@ -158,6 +159,7 @@ export default function AiObservabilityPage() {
 
       <Interactions organizationId={organizationId} />
       <Evaluations organizationId={organizationId} />
+      {organizationId && <AiRetention organizationId={organizationId} />}
     </div>
   );
 }
@@ -412,7 +414,13 @@ function Interactions({ organizationId }: { organizationId: string | null }) {
               onClick={() => setOpenId(openId === i.id ? null : i.id)}
               aria-expanded={openId === i.id}
             >
-              <span className="min-w-0 truncate">{i.question}</span>
+              <span className="min-w-0 truncate">
+                {i.content_purged_at ? (
+                  <span className="italic text-muted-foreground">Text removed by the retention policy</span>
+                ) : (
+                  i.question
+                )}
+              </span>
               <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
                 <span>{i.kind === "agents" ? "agents" : i.kind === "rag" ? "documents" : "assistant"}</span>
                 <span data-testid="interaction-outcome">
@@ -493,6 +501,12 @@ function InteractionDetail({
       className="flex flex-col gap-3 border-t border-border px-4 py-3 text-xs"
       data-testid="interaction-detail"
     >
+      {d.content_purged_at && (
+        <p className="text-muted-foreground" data-testid="interaction-purged">
+          The question, answer and model output were removed by the retention policy on{" "}
+          {new Date(d.content_purged_at).toLocaleDateString()}. The numbers below are kept.
+        </p>
+      )}
       {d.answer_preview && (
         <p className="whitespace-pre-wrap text-foreground/80">
           {d.answer_preview}
@@ -508,8 +522,13 @@ function InteractionDetail({
         <ul className="flex flex-col gap-1">
           {d.checks.map((c) => (
             <li key={c.name}>
-              {c.passed === null ? "–" : c.passed ? "✓" : "!"} {c.name}:{" "}
-              <span className="text-muted-foreground">{c.detail}</span>
+              {c.passed === null ? "–" : c.passed ? "✓" : "!"} {c.name}
+              {c.detail && (
+                <>
+                  :{" "}
+                  <span className="text-muted-foreground">{c.detail}</span>
+                </>
+              )}
             </li>
           ))}
         </ul>
