@@ -72,4 +72,29 @@ test.describe("organization-wide reports and alerts", () => {
     await expect(page.getByTestId("org-alert-events-empty")).toBeVisible();
     await expect(page.getByTestId("tile-open-alerts")).toHaveText("0");
   });
+
+  test("an admin connects a Slack webhook, sees only its last characters, and disconnects it", async ({ page }) => {
+    // Never sends a test message, so nothing is posted to Slack.
+    test.setTimeout(90_000);
+    await registerNewAccount(page, uniqueEmail("e2e-slack"));
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
+    await page.goto("/dashboard/alerts");
+    const card = page.getByTestId("slack-settings");
+    await expect(page.getByTestId("slack-webhook-input")).toBeVisible({ timeout: 15_000 });
+
+    await page.getByTestId("slack-webhook-input").fill("https://example.com/services/T1/B1/x");
+    await page.getByTestId("slack-connect").click();
+    await expect(page.getByText(/Paste a Slack incoming webhook URL/)).toBeVisible();
+
+    await page.getByTestId("slack-webhook-input").fill("https://hooks.slack.com/services/T0E2E/B0E2E/e2eSecretPartQ4R2");
+    await page.getByTestId("slack-channel-input").fill("#e2e-alerts");
+    await page.getByTestId("slack-connect").click();
+    await expect(page.getByTestId("slack-status")).toContainText("Connected to #e2e-alerts", { timeout: 15_000 });
+    await expect(page.getByTestId("slack-status")).toContainText("…Q4R2");
+    expect(await page.content()).not.toContain("e2eSecretPart");
+
+    page.once("dialog", (d) => d.accept());
+    await card.getByTestId("slack-disconnect").click();
+    await expect(page.getByTestId("slack-webhook-input")).toBeVisible({ timeout: 15_000 });
+  });
 });

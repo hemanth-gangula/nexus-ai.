@@ -5,7 +5,7 @@ Status: 10 of ~20 planned entities implemented, reflecting `backend/app/models/`
 ## Implemented
 
 ### organizations
-`id` UUID PK, `name`, `slug` (unique), `ai_retention_days` (nullable: how long AI text is kept; migration 0016), `ai_retention_last_run_at`, timestamps.
+`id` UUID PK, `name`, `slug` (unique), `ai_retention_days` (nullable: how long AI text is kept; migration 0016), `ai_retention_last_run_at`, `slack_webhook_encrypted` (Fernet-encrypted Slack webhook URL), `slack_channel_label`, `slack_connected_at` (migration 0018), timestamps.
 
 ### users
 `id` UUID PK, `email` (unique), `hashed_password`, `full_name`, `is_active`, `token_version` (int, migration 0009: bumped to sign out everywhere), timestamps.
@@ -58,7 +58,7 @@ A run: `suite`, `model`, `status`, `case_count`, `passed_count`, `metrics` (JSON
 `organization_id`, `dataset_id`, `generated_by_user_id`, `format` (pdf | excel | csv | json), `storage_path`, `parameters` (JSON: metric, group-by and date columns, forecast), timestamps.
 
 ### alert_rules / alert_events
-A rule: `organization_id`, `dataset_id`, `created_by_user_id`, `name`, `metric_type` (threshold | anomaly), `severity`, `is_active`, threshold fields (`metric_column`, `aggregation`, `condition`, `threshold_value`), `anomaly_columns` (JSON), `email_recipient_ids` (JSON list of member user ids, migration 0013). An event: `alert_rule_id`, `organization_id`, `observed_value`, `message`, `severity`, `status` (triggered | acknowledged | resolved), `details` (JSON; `emails: {sent, failed}` when emails went out), timestamps.
+A rule: `organization_id`, `dataset_id`, `created_by_user_id`, `name`, `metric_type` (threshold | anomaly), `severity`, `is_active`, threshold fields (`metric_column`, `aggregation`, `condition`, `threshold_value`), `anomaly_columns` (JSON), `email_recipient_ids` (JSON list of member user ids, migration 0013), `notify_slack` (bool, migration 0018). An event: `alert_rule_id`, `organization_id`, `observed_value`, `message`, `severity`, `status` (triggered | acknowledged | resolved), `details` (JSON; `emails: {sent, failed}` when emails went out, `slack: {sent, error, at}` when the rule posts to Slack), timestamps.
 
 ### rag_eval_cases / rag_eval_runs (migration 0015)
 A case: `organization_id` (cascade), `created_by_user_id`, `question`, `expected_text` (a phrase the relevant passage contains), `document_id` (optional; not a foreign key, so a deleted document leaves the case unmatched and reported rather than gone), timestamps. A run: `organization_id` (cascade), `created_by_user_id`, `k`, `cases_scored`, `cases_skipped`, `passages` (searched), `summary` (JSON: per strategy, `hit_rate`, `recall`, `precision`, `mrr`, `ndcg`), `cases` (JSON: per question, per-strategy scores and the top-k passages of the search in use), timestamps.

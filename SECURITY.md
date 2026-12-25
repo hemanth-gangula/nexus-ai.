@@ -48,6 +48,13 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 - Evaluation runs spend shared Groq quota, so they are admin-only, limited to 5/hour, and audited (`ai.evaluation_run`).
 - The Groq API key is never stored in the database or in traces. Only model names are recorded.
 
+### Slack alerts (2026-12-25)
+
+- A Slack incoming webhook URL lets anyone who has it post to the channel, so it is treated as a secret: stored encrypted with Fernet (`app/security/secret_box.py`, key from `DATA_ENCRYPTION_KEY`, or derived from `JWT_SECRET_KEY` when unset), never returned by the API or written to logs or the audit log (only its last 4 characters), and typed into a password field.
+- Only admins can connect, change, test or disconnect it (audited as `integration.slack_connected` / `integration.slack_disconnected`). Analysts can see whether it is connected and turn Slack on for their rules.
+- To stop the setting being used to make the server call other addresses (SSRF), URLs must be `https://` on a host in `SLACK_WEBHOOK_HOSTS` (default `hooks.slack.com`) under `/services/`, with no credentials or port, and redirects are not followed.
+- Messages contain the rule name, dataset name, the alert message and the observed value, and are escaped for Slack formatting. Changing `JWT_SECRET_KEY` without a `DATA_ENCRYPTION_KEY` makes saved webhooks unreadable; the page then asks an admin to reconnect.
+
 ### AI data retention (2026-12-25)
 
 - Admins pick a period per organization (7, 30, 90, 180 or 365 days, or keep until deleted) on the AI observability page (`PUT /organizations/{id}/ai-retention`). Changes are audited (`organization.ai_retention_changed`).

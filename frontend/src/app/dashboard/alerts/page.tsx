@@ -1,12 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Mail } from "lucide-react";
+import { BellRing, Hash, Mail } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AlertRecipientPicker, recipientSummary, useOrgMembers } from "@/components/alert-recipients";
+import { SlackSettingsCard, slackChannelName, useSlackSettings } from "@/components/slack-settings";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { timeAgo } from "@/lib/overview";
@@ -20,6 +21,8 @@ const SEVERITY_STYLE: Record<AlertSeverity, string> = {
   warning: "border-warning/30 bg-warning/10 text-warning",
   info: "border-border bg-muted/40 text-muted-foreground",
 };
+type SlackOutcome = { sent: boolean; error: string | null };
+
 const STATUS_FILTERS: { value: "open" | "all" | AlertEventStatus; label: string }[] = [
   { value: "open", label: "Open" },
   { value: "acknowledged", label: "Acknowledged" },
@@ -41,6 +44,7 @@ export default function AlertsPage() {
   const organizationId = useAuthStore((s) => s.activeOrganizationId);
   const membership = useActiveMembership();
   const canEdit = roleAtLeast(membership?.role, "analyst");
+  const canManageSlack = roleAtLeast(membership?.role, "admin");
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]["value"]>("open");
   const [editing, setEditing] = useState<string | null>(null);
@@ -63,6 +67,7 @@ export default function AlertsPage() {
     enabled: !!organizationId,
   });
   const members = useOrgMembers(organizationId);
+  const slack = useSlackSettings(organizationId, canEdit);
 
   const ruleById = useMemo(() => new Map((rules.data ?? []).map((r) => [r.id, r] as const)), [rules.data]);
   const datasetName = useMemo(
@@ -95,14 +100,12 @@ export default function AlertsPage() {
       (await apiClient.post<EvaluateAlertResponse>(`/alerts/rules/${ruleId}/evaluate`, {}, orgParams)).data,
     onSuccess: (data) => {
       const emails = data.event?.details?.emails as { sent: number; failed: number } | undefined;
+      const slackOutcome = data.event?.details?.slack as SlackOutcome | undefined;
       if (data.triggered) {
-        toast.error(
-          emails
-            ? `${data.message} · emailed ${emails.sent}${emails.failed ? `, ${emails.failed} failed` : ""}`
-            : data.event
-              ? data.message
-              : `${data.message} (already open — not repeated)`
-        );
+        const parts = [data.event ? data.message : `${data.message} (already open — not repeated)`];
+        if (emails) parts.push(`emailed ${emails.sent}${emails.failed ? `, ${emails.failed} failed` : ""}`);
+        if (slackOutcome) parts.push(slackOutcome.sent ? "posted to Slack" : `Slack failed: ${slackOutcome.error}`);
+        toast.error(parts.join(" · "));
       } else {
         toast.success(data.message);
       }
@@ -118,6 +121,10 @@ export default function AlertsPage() {
       if ("email_recipient_ids" in vars.body) {
         toast.success(`Saved who gets emails for “${rule.name}”`);
         setEditing(null);
+      }
+      if ("notify_slack" in vars.body) {
+        toast.success(rule.notify_slack ? `“${rule.name}” will post to Slack` : `“${rule.name}” stopped posting to Slack`);
+        queryClient.invalidateQueries({ queryKey: ["slack-settings", organizationId] });
       }
       invalidate();
     },
@@ -174,6 +181,7 @@ export default function AlertsPage() {
           {visibleEvents.map((event) => {
             const rule = ruleById.get(event.alert_rule_id);
             const emails = event.details?.emails as { sent: number; failed: number } | undefined;
+            const slackOutcome = event.details?.slack as SlackOutcome | undefined;
             return (
               <li
                 key={event.id}
@@ -197,6 +205,15 @@ export default function AlertsPage() {
                     {emails && (
                       <span className="ml-1 inline-flex items-center gap-1">
                         · <Mail className="h-3 w-3" /> {emails.sent} sent{emails.failed ? `, ${emails.failed} failed` : ""}
+                      </span>
+                    )}
+                    {slackOutcome && (
+                      <span
+                        className={`ml-1 inline-flex items-center gap-1 ${slackOutcome.sent ? "" : "text-danger"}`}
+                        data-testid="org-alert-slack"
+                        title={slackOutcome.error ?? undefined}
+                      >
+                        · <Hash className="h-3 w-3" /> {slackOutcome.sent ? "posted to Slack" : "Slack failed"}
                       </span>
                     )}
                   </div>
@@ -239,6 +256,8 @@ export default function AlertsPage() {
         </ul>
       </section>
 
+      {canEdit && organizationId && <SlackSettingsCard organizationId={organizationId} canManage={canManageSlack} />}
+
       <section className="flex flex-col gap-3">
         <h2 className="eyebrow-plain text-foreground/70">Rules {rules.data && `(${rules.data.length})`}</h2>
         {rules.data?.length === 0 && (
@@ -272,6 +291,12 @@ export default function AlertsPage() {
                       {datasetName.get(rule.dataset_id) ?? "Dataset"}
                     </Link>{" "}
                     · {describeRule(rule)} · <span data-testid="org-rule-recipients">{recipientSummary(rule.email_recipient_ids ?? [], members.data)}</span>
+                    {rule.notify_slack && (
+                      <span data-testid="org-rule-slack">
+                        {" "}· posts to {slackChannelName(slack.data)}
+                        {slack.data && !slack.data.connected && " (not connected)"}
+                      </span>
+                    )}
                   </div>
                 </div>
                 {canEdit && (
@@ -295,6 +320,17 @@ export default function AlertsPage() {
                       }}
                     >
                       <Mail className="h-3.5 w-3.5" /> Emails
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      data-testid="org-toggle-slack"
+                      aria-pressed={rule.notify_slack}
+                      disabled={updateRule.isPending || (!rule.notify_slack && !slack.data?.connected)}
+                      title={!rule.notify_slack && !slack.data?.connected ? "Connect Slack first" : undefined}
+                      onClick={() => updateRule.mutate({ id: rule.id, body: { notify_slack: !rule.notify_slack } })}
+                    >
+                      <Hash className="h-3.5 w-3.5" /> {rule.notify_slack ? "Slack on" : "Slack off"}
                     </button>
                     <button
                       type="button"

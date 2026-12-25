@@ -4,6 +4,7 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.alerts import slack
 from app.alerts.emails import member_ids, send_alert_emails
 from app.alerts.evaluator import evaluate_anomaly_rule, evaluate_threshold_rule
 from app.email.sender import EmailSender
@@ -17,12 +18,20 @@ class InvalidRecipientsError(ValueError):
 
 
 class AlertService:
-    def __init__(self, session: AsyncSession, email_sender: EmailSender | None = None):
+    def __init__(
+        self,
+        session: AsyncSession,
+        email_sender: EmailSender | None = None,
+        slack_sender: "slack.SlackSender | None" = None,
+    ):
         self.session = session
         self.rules = AlertRuleRepository(session)
         self.events = AlertEventRepository(session)
-        # None: no emails (e.g. a caller that only manages rules).
+        # None: no emails or Slack messages (e.g. a caller that only manages
+        # rules). Callers that notify pass an email sender; Slack then uses
+        # `slack_sender`, or the real webhook client.
         self.email_sender = email_sender
+        self.slack_sender = slack_sender
 
     async def clean_recipients(self, organization_id: uuid.UUID, user_ids: list[uuid.UUID]) -> list[str]:
         """Recipients must be current members of the organization: a rule
@@ -119,6 +128,11 @@ class AlertService:
         if self.email_sender is not None and rule.email_recipient_ids:
             outcome = await send_alert_emails(self.session, self.email_sender, rule, event)
             event.details = {**(event.details or {}), "emails": outcome}
+            await self.session.commit()
+        if self.email_sender is not None and rule.notify_slack:
+            sender = self.slack_sender or slack.get_slack_sender()
+            outcome = await slack.send_alert_to_slack(self.session, sender, rule, event)
+            event.details = {**(event.details or {}), "slack": outcome}
             await self.session.commit()
         return True, result["message"], result["observed_value"], event
 

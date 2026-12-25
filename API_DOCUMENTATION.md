@@ -92,11 +92,11 @@ All take `organization_id`.
 
 ### Alerts (`/api/v1/alerts`)
 All take `organization_id`.
-- `POST /datasets/{id}/rules` (analyst) — body `{name, metric_type: threshold|anomaly, severity, metric_column, aggregation, condition, threshold_value}` for threshold rules or `{..., anomaly_columns: [...]}` for anomaly rules, plus optional `email_recipient_ids: [user ids]` (at most 20). Recipients must be members of the organization, else `400`.
-- `GET /rules?dataset_id=` (viewer) — without `dataset_id`, every rule in the organization. Each rule includes `email_recipient_ids`.
-- `PATCH /rules/{id}` (analyst) — `{is_active?, threshold_value?, severity?, email_recipient_ids?}`. An empty `email_recipient_ids` list turns emails off; leaving it out keeps the current recipients.
+- `POST /datasets/{id}/rules` (analyst) — body `{name, metric_type: threshold|anomaly, severity, metric_column, aggregation, condition, threshold_value}` for threshold rules or `{..., anomaly_columns: [...]}` for anomaly rules, plus optional `email_recipient_ids: [user ids]` (at most 20) and `notify_slack` (default false). Recipients must be members of the organization, else `400`.
+- `GET /rules?dataset_id=` (viewer) — without `dataset_id`, every rule in the organization. Each rule includes `email_recipient_ids` and `notify_slack`.
+- `PATCH /rules/{id}` (analyst) — `{is_active?, threshold_value?, severity?, email_recipient_ids?, notify_slack?}`. An empty `email_recipient_ids` list turns emails off; leaving it out keeps the current recipients.
 - `DELETE /rules/{id}` (analyst).
-- `POST /rules/{id}/evaluate` (analyst) → `{triggered, message, observed_value, event}`. Reads the dataset's current data. When it triggers, every member gets an in-app notification and the rule's recipients get an email; the event's `details.emails` is `{sent, failed}`. A failed email never undoes the alert.
+- `POST /rules/{id}/evaluate` (analyst) → `{triggered, message, observed_value, event}`. Reads the dataset's current data. When it triggers, every member gets an in-app notification and the rule's recipients get an email; the event's `details.emails` is `{sent, failed}`. Rules with `notify_slack` also post to the organization's Slack channel; `details.slack` is `{sent, error, at}`. A failed email or Slack post never undoes the alert.
 - `GET /events?status_filter=&alert_rule_id=` (viewer), `PATCH /events/{id}` (analyst) — `{status: acknowledged|resolved}`.
 
 Rules are also checked every `ALERT_CHECK_INTERVAL_SECONDS` (default 900). A scheduled check doesn't create a new event, or send emails again, while the rule's last alert is unacknowledged. Emails go out through Resend when `RESEND_API_KEY` is set; in development without a key they are written to the server log.
@@ -140,6 +140,10 @@ For n8n and scripts. Send as `Authorization: Bearer nxk_…` on any organization
 - `GET /organizations/{org_id}/ai-retention` (viewer+) — `{retention_days, choices, last_run_at, pending_interactions}`. `retention_days: null` keeps AI history until deleted.
 - `PUT /organizations/{org_id}/ai-retention` (admin+) — body `{retention_days: 7|30|90|180|365|null}`. Applied hourly.
 - `POST /organizations/{org_id}/ai-retention/purge` (admin+) — apply now → `{interactions, llm_calls, conversations, workflow_runs}`. `422` when no period is set.
+- `GET /organizations/{org_id}/slack` (analyst+) — `{connected, webhook_hint, channel_label, connected_at, problem, rules_with_slack}`. The webhook URL is never returned, only `webhook_hint` (its last 4 characters).
+- `PUT /organizations/{org_id}/slack` (admin+) — body `{webhook_url, channel_label?}`. Only `https://` URLs on `SLACK_WEBHOOK_HOSTS` (default `hooks.slack.com`) under `/services/` are accepted, else `422`. Stored encrypted.
+- `DELETE /organizations/{org_id}/slack` (admin+) — disconnect (`204`).
+- `POST /organizations/{org_id}/slack/test` (admin+) — posts a test message → `{ok, error}`; `error` explains Slack's answer (e.g. channel archived, webhook removed).
 - `GET /organizations/{org_id}/audit-logs?action=&limit=&offset=` (admin+) — newest first, `{items, total, limit, offset}`. `action` is an exact action or a prefix (`member` matches `member.*`).
 
 ### Invitations (`/api/v1/invitations`) — invitee side

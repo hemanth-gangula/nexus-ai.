@@ -90,3 +90,25 @@ def rate_limits_on():
     limiter.enabled = True
     limiter.reset()
     yield limiter
+
+
+class FakeSlack:
+    """Records Slack posts instead of sending them. `reply` sets the outcome."""
+
+    def __init__(self):
+        self.posts: list[tuple[str, dict]] = []
+        self.reply = None
+
+    async def post(self, webhook_url, payload):
+        from app.alerts.slack import SlackResult
+
+        self.posts.append((webhook_url, payload))
+        return self.reply or SlackResult(True)
+
+
+@pytest.fixture(autouse=True)
+def slack_outbox(monkeypatch):
+    # No test ever posts to a real Slack webhook.
+    box = FakeSlack()
+    monkeypatch.setattr("app.alerts.slack.get_slack_sender", lambda: box)
+    return box

@@ -191,3 +191,9 @@
 
 - Admins can choose how long AI questions, answers and dataset chats are kept (7 days to 1 year, or until deleted) on the AI observability page. Older text is removed every hour, or straight away with "Apply now". Usage and quality numbers stay.
 - Document search now runs in the database with pgvector: Postgres finds the closest passages using an index instead of the app reading every passage. Results are the same; it stays fast as the document library grows.
+
+## 2026-12-25 — Slack alerts
+
+- Admins can connect a Slack channel on the Alerts page by pasting an incoming webhook, then send a test message to check it.
+- Each alert rule has a Slack switch (on the Alerts page, or "Also post to Slack" when creating it). When it triggers, the alert is posted to the channel with the dataset, the value and a link back.
+- Each alert shows whether its Slack message went out; if not, hover to see why (for example, the channel was archived).

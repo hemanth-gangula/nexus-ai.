@@ -89,6 +89,13 @@ class Settings(BaseSettings):
     email_from: str = Field(default="NEXUS AI <onboarding@resend.dev>", alias="EMAIL_FROM")
     # Where links in emails point (the frontend's public address).
     frontend_base_url: str = Field(default="http://localhost:3000", alias="FRONTEND_BASE_URL")
+    # Key for secrets stored in the database (e.g. Slack webhook URLs): any
+    # string; unset = derived from JWT_SECRET_KEY, so changing that key then
+    # means reconnecting Slack.
+    data_encryption_key: str = Field(default="", alias="DATA_ENCRYPTION_KEY")
+    # Hosts a Slack webhook URL may point at (comma-separated). Limits where
+    # the server can be made to send requests.
+    slack_webhook_hosts: str = Field(default="hooks.slack.com", alias="SLACK_WEBHOOK_HOSTS")
     password_reset_expire_minutes: int = Field(default=60, alias="PASSWORD_RESET_EXPIRE_MINUTES")
     # The refresh token lives in an HttpOnly cookie. Secure defaults to on in
     # production. SameSite "lax" needs the frontend and API on the same site

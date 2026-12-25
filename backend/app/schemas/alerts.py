@@ -16,6 +16,7 @@ class CreateAlertRuleRequest(BaseModel):
     threshold_value: float | None = None
     anomaly_columns: list[str] = []
     email_recipient_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    notify_slack: bool = False
 
     @model_validator(mode="after")
     def _validate_shape_matches_metric_type(self):
@@ -36,6 +37,7 @@ class UpdateAlertRuleRequest(BaseModel):
     severity: AlertSeverity | None = None
     # An empty list stops the emails; omit it to leave recipients unchanged.
     email_recipient_ids: list[uuid.UUID] | None = Field(default=None, max_length=20)
+    notify_slack: bool | None = None
 
 
 class AlertRuleOut(BaseModel):
@@ -49,6 +51,7 @@ class AlertRuleOut(BaseModel):
     threshold_value: float | None
     anomaly_columns: list[str]
     email_recipient_ids: list[uuid.UUID] = []
+    notify_slack: bool = False
     severity: AlertSeverity
     is_active: bool
     created_at: datetime

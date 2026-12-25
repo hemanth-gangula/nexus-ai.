@@ -4,6 +4,7 @@ import uuid
 from sqlalchemy import JSON, Float, ForeignKey, String, Text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy import Boolean
+from sqlalchemy import false as sa_false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -81,6 +82,8 @@ class AlertRule(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     # Members (user ids, as strings) emailed when the rule triggers.
     email_recipient_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    # Post to the organization's Slack channel when the rule triggers.
+    notify_slack: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false(), nullable=False)
 
 
 class AlertEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):

@@ -105,3 +105,24 @@ class AIRetentionPurgeOut(BaseModel):
     conversations: int
     workflow_runs: int
 
+
+class SlackSettingsOut(BaseModel):
+    connected: bool
+    # Last characters of the webhook only; the URL itself is never returned.
+    webhook_hint: str | None
+    channel_label: str | None
+    connected_at: datetime | None
+    # Set when the saved webhook can't be used (e.g. it can't be decrypted).
+    problem: str | None = None
+    rules_with_slack: int
+
+
+class SlackSettingsUpdate(BaseModel):
+    webhook_url: str = Field(min_length=1, max_length=500)
+    channel_label: str | None = Field(default=None, max_length=100)
+
+
+class SlackTestOut(BaseModel):
+    ok: bool
+    error: str | None
+

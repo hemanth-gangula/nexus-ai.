@@ -198,7 +198,7 @@ None actively mid-implementation at time of writing.
 
 - Module 8 (remainder): a golden evaluation suite for document answers
 - Module 9 (remainder): none. Live n8n verification and inbound actions are done.
-- Module 11 (remainder): Slack messages on trigger. Email to chosen members, in-app notifications, scheduled evaluation and the org-wide Alerts page are done.
+- Module 11 (remainder): none. Slack messages on trigger were added 2026-12-25 (organization webhook, per-rule switch, test message). Email to chosen members, in-app notifications, scheduled evaluation and the org-wide Alerts page are done.
 - Module 12 (remainder): none. The refresh token moved to an HttpOnly cookie on 2026-12-25 (see `SECURITY.md`). Password reset is built; real emails need `RESEND_API_KEY`.
 - Module 14: remaining ~20 of 25 frontend pages
 - Module 15: Deployment (production images and CI written; nothing deployed; images not built locally because Docker isn't installed)

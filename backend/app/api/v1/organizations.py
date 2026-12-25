@@ -1,14 +1,21 @@
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.alerts import slack
 from app.api.deps import get_session_user
 from app.core.database import get_db
+from app.models.ai_observability import AIInteraction
+from app.models.alert import AlertRule
 from app.models.invitation import OrganizationInvitation
 from app.models.membership import OrgRole
+from app.models.organization import Organization
 from app.models.user import User
 from app.repositories.audit_repository import AuditRepository
+from app.retention.purge import RETENTION_CHOICES, purge_organization
 from app.schemas.organizations import (
     AIRetentionOut,
     AIRetentionPurgeOut,
@@ -24,14 +31,13 @@ from app.schemas.organizations import (
     MemberRoleUpdateRequest,
     OrganizationOut,
     OrganizationUpdateRequest,
+    SlackSettingsOut,
+    SlackSettingsUpdate,
+    SlackTestOut,
 )
 from app.security.rbac import require_org_role
+from app.security.secret_box import encrypt
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
-from app.models.ai_observability import AIInteraction
-from app.models.organization import Organization
-from app.retention.purge import RETENTION_CHOICES, purge_organization
-from datetime import UTC, datetime, timedelta
-from sqlalchemy import func, select
 from app.services.organization_service import OrganizationService, OrgServiceError, invitation_status
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
@@ -155,6 +161,96 @@ async def purge_ai_data(
         {**counts, "retention_days": org.ai_retention_days}, meta,
     )
     return AIRetentionPurgeOut(**counts)
+
+
+async def _slack_out(session: AsyncSession, org: Organization) -> SlackSettingsOut:
+    url, problem = await slack.organization_webhook(session, org.id)
+    rules = await session.scalar(
+        select(func.count()).select_from(AlertRule).where(
+            AlertRule.organization_id == org.id, AlertRule.notify_slack.is_(True)
+        )
+    ) or 0
+    return SlackSettingsOut(
+        connected=org.slack_webhook_encrypted is not None,
+        webhook_hint=slack.webhook_hint(url) if url else None,
+        channel_label=org.slack_channel_label,
+        connected_at=org.slack_connected_at,
+        problem=problem,
+        rules_with_slack=rules,
+    )
+
+
+@router.get("/{organization_id}/slack", response_model=SlackSettingsOut)
+async def get_slack_settings(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_session_user),
+    session: AsyncSession = Depends(get_db),
+):
+    # Analysts see whether Slack is connected (to switch it on for a rule), not the webhook.
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
+    return await _slack_out(session, await session.get(Organization, organization_id))
+
+
+@router.put("/{organization_id}/slack", response_model=SlackSettingsOut)
+async def connect_slack(
+    organization_id: uuid.UUID,
+    body: SlackSettingsUpdate,
+    current_user: User = Depends(get_session_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Saves the organization's Slack incoming webhook (encrypted)."""
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    try:
+        url = slack.validate_webhook_url(body.webhook_url)
+    except slack.InvalidWebhookError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    org = await session.get(Organization, organization_id)
+    org.slack_webhook_encrypted = encrypt(url)
+    org.slack_channel_label = (body.channel_label or "").strip().lstrip("#") or None
+    org.slack_connected_at = datetime.now(UTC)
+    await session.commit()
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.SLACK_CONNECTED, current_user, "organization", organization_id,
+        {"channel": org.slack_channel_label, "webhook": slack.webhook_hint(url)}, meta,
+    )
+    return await _slack_out(session, org)
+
+
+@router.delete("/{organization_id}/slack", status_code=status.HTTP_204_NO_CONTENT)
+async def disconnect_slack(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_session_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    org = await session.get(Organization, organization_id)
+    if org.slack_webhook_encrypted is None:
+        return
+    org.slack_webhook_encrypted = None
+    org.slack_channel_label = None
+    org.slack_connected_at = None
+    await session.commit()
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.SLACK_DISCONNECTED, current_user, "organization", organization_id, {}, meta,
+    )
+
+
+@router.post("/{organization_id}/slack/test", response_model=SlackTestOut)
+async def test_slack(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_session_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Posts a test message to the connected channel."""
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    url, problem = await slack.organization_webhook(session, organization_id)
+    if url is None:
+        return SlackTestOut(ok=False, error=problem or "Connect Slack first.")
+    org = await session.get(Organization, organization_id)
+    result = await slack.get_slack_sender().post(url, slack.test_payload(org.name))
+    return SlackTestOut(ok=result.ok, error=result.error)
 
 
 @router.get("/{organization_id}/members", response_model=list[MemberOut])

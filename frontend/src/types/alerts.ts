@@ -15,6 +15,7 @@ export interface AlertRuleOut {
   threshold_value: number | null;
   anomaly_columns: string[];
   email_recipient_ids: string[];
+  notify_slack: boolean;
   severity: AlertSeverity;
   is_active: boolean;
   created_at: string;

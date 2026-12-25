@@ -266,3 +266,10 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Playwright against the live backend on Neon: `dataset-upload.spec.ts` + `ai-observability.spec.ts` **17/17** (document upload, search with citation, cited answers, search-quality evaluation, AI observability).
 - Browser check: set 30-day retention on a test organization holding one 45-day-old AI question → "1 AI question(s) are older than 30 days"; Apply now → toast "Removed text from 1 AI question(s)", the question shows "Text removed by the retention policy", and its detail keeps the check result.
 
+## 2026-12-25 — Slack alerts
+
+- Backend: **430/430** passed. `tests/test_slack_alerts.py` adds 12: the webhook stored encrypted and never returned or audited in full, 6 rejected URL shapes (http, other hosts, look-alike host, credentials, non-webhook path, localhost), a triggered rule posting an escaped message, failures recorded without undoing the alert, test message, disconnect and roles, scheduled checks posting once, and the HTTP client mapping Slack's error codes and not following redirects. An autouse fixture replaces the Slack client in every test, so the suite never calls Slack.
+- Migration 0018 applied to Neon.
+- Playwright: `org-reports-and-alerts.spec.ts` **2/2** (new: connect with a rejected then a valid webhook, only the last 4 characters shown, disconnect).
+- Browser check on a test organization: a non-Slack URL is rejected; a well-formed made-up webhook connects and shows `…Z9Q7`; "Send test message" reached Slack, which answered `no_team`, shown as "The Slack workspace for this webhook no longer exists."; a rule created with "Also post to #ops-alerts" triggered on "Check now", and the alert shows "Slack failed" with that reason; disconnecting marks the rule "(not connected)". Not verified: delivery into a real Slack channel, which needs a real webhook.
+

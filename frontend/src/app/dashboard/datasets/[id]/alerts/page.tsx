@@ -1,13 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AlertRecipientPicker, recipientSummary, useOrgMembers } from "@/components/alert-recipients";
+import { slackChannelName, useSlackSettings } from "@/components/slack-settings";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { roleAtLeast, useActiveMembership } from "@/lib/roles";
 import type {
   AlertAggregation,
   AlertCondition,
@@ -44,7 +47,10 @@ export default function DatasetAlertsPage() {
   const [thresholdValue, setThresholdValue] = useState("");
   const [anomalyColumns, setAnomalyColumns] = useState<string[]>([]);
   const [recipients, setRecipients] = useState<string[]>([]);
+  const [notifySlack, setNotifySlack] = useState(false);
   const members = useOrgMembers(organizationId);
+  const membership = useActiveMembership();
+  const slack = useSlackSettings(organizationId, roleAtLeast(membership?.role, "analyst"));
 
   const datasetQuery = useQuery({
     queryKey: ["dataset", organizationId, params.id],
@@ -93,6 +99,7 @@ export default function DatasetAlertsPage() {
           metric_type: metricType,
           severity,
           email_recipient_ids: recipients,
+          notify_slack: notifySlack,
           ...(metricType === "threshold"
             ? {
                 metric_column: metricColumn,
@@ -112,6 +119,7 @@ export default function DatasetAlertsPage() {
       setThresholdValue("");
       setAnomalyColumns([]);
       setRecipients([]);
+      setNotifySlack(false);
       queryClient.invalidateQueries({ queryKey: ["alert-rules", organizationId, params.id] });
     },
     onError: (error) => toast.error(extractErrorMessage(error)),
@@ -317,6 +325,24 @@ export default function DatasetAlertsPage() {
           )}
 
           <AlertRecipientPicker organizationId={organizationId} value={recipients} onChange={setRecipients} />
+
+          {slack.data?.connected ? (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                data-testid="alert-notify-slack"
+                checked={notifySlack}
+                onChange={(e) => setNotifySlack(e.target.checked)}
+              />
+              Also post to {slackChannelName(slack.data)}
+            </label>
+          ) : (
+            slack.data && (
+              <p className="text-xs text-muted-foreground">
+                To post alerts to Slack, an admin can connect it on the <Link href="/dashboard/alerts" className="link">Alerts page</Link>.
+              </p>
+            )
+          )}
 
           <button
             type="submit"
