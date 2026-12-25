@@ -210,3 +210,7 @@
 - Each result shows the model's answer and the documents it cites.
 - Also available from the command line: `python -m app.ai_eval.cli --rag`.
 
+## 2026-12-25 — User guide
+
+- `USER_GUIDE.md` is now a full guide: getting started, roles, and every page (datasets and their tabs, documents, reports and alerts, AI agents, automation, AI observability, team, API keys, audit log, account, notifications), using the app's own button names.
+

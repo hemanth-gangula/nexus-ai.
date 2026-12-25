@@ -1,3 +1,255 @@
-# User Guide
+# NEXUS AI user guide
 
-Status: placeholder. Will be written once the first end-to-end user-facing workflow (upload → analyze → report) is functional. There is currently no user-facing functionality beyond a static landing page.
+NEXUS AI lets a team upload business data and documents, check data quality, clean data, analyse it, ask an AI questions about it, and turn the results into reports, alerts and automated workflows.
+
+This guide walks through the app page by page. Button and page names are written **like this**, exactly as they appear in the app.
+
+- [Getting started](#getting-started)
+- [Roles: who can do what](#roles-who-can-do-what)
+- [Overview](#overview)
+- [Datasets](#datasets)
+- [Documents](#documents)
+- [Reports and Alerts](#reports-and-alerts)
+- [AI Agents](#ai-agents)
+- [Automation](#automation)
+- [AI observability (admins)](#ai-observability-admins)
+- [Team, API keys, Audit log, Account](#team-api-keys-audit-log-account)
+- [Notifications](#notifications)
+- [Good to know](#good-to-know)
+
+---
+
+## Getting started
+
+### Create an account
+1. Open the app and choose **Create one** on the sign-in page.
+2. Enter your full name, an organization name, your email and a password. The organization is created for you, and you are its owner.
+
+### Join a team instead
+If someone sent you an invitation link, open it. The page shows which organization you are joining and with which role.
+- **New to NEXUS AI?** Register from that page. You join their organization; no separate organization is created for you.
+- **Already have an account?** Sign in and accept. The organization is added to your account.
+
+Invitation links work once, expire, and only work for the email address they were sent to.
+
+### Forgot your password
+Choose **Forgot password?** on the sign-in page and enter your email. You receive a one-time link to set a new password. Resetting signs you out on every device.
+
+### Moving around
+- The sidebar groups the pages into **Workspace**, **AI & automation** and **Organization**. Pages you don't have the role for are hidden.
+- If you belong to several organizations, switch between them from the organization card in the sidebar. Everything you see belongs to the organization selected there.
+- Press **Ctrl K** to jump to any page, dataset or document by name.
+- The sun/moon button switches between dark and light mode.
+
+---
+
+## Roles: who can do what
+
+Every member of an organization has one role. Each role can do everything the roles above it in this table can do.
+
+| Role | Can |
+|---|---|
+| **viewer** | View data and ask questions: browse datasets, profiles and analytics, chat with the AI, ask documents, download reports. |
+| **analyst** | Upload and change data, reports, alerts: upload datasets and documents, clean and transform data, save ML models, generate reports, create alert rules, ask for an automation run (it waits for an admin). |
+| **admin** | Manage people, approve automation, audit log: invite and remove members, approve or dismiss automation requests, create API keys, connect Slack, see AI observability and the audit log. |
+| **owner** | Everything, including managing other owners. |
+
+Admins can give any role up to admin; only owners can make someone an owner. Role changes apply straight away, without signing in again.
+
+---
+
+## Overview
+
+The first page after signing in. It shows:
+- Your workspace at a glance: datasets, rows, documents and members.
+- **Activity**: AI requests, answers, tokens used and files added, each compared with the previous period. Switch between 24h, 7 days and 30 days.
+- **Usage over time** and **AI requests by type**: how much the AI is used, and by which feature.
+- **Recent AI requests** (refreshes every 15 seconds) and **Recent datasets**.
+- **API access**: the addresses an integration needs, with copy buttons.
+- Shortcuts: **Upload data** and **Ask the AI agents**.
+
+---
+
+## Datasets
+
+### Upload a dataset
+Go to **Datasets** and drop a CSV, XLSX or XLS file on the upload area (or click it to choose one). The default size limit is 100 MB.
+
+While uploading, the app detects the file's encoding and each column's type (number, date, true/false, text). Duplicate and empty rows are flagged, never silently dropped. When it finishes, the dataset appears in the list with its status.
+
+Open a dataset to see its tabs: **Profile**, **Clean / Transform**, **Analytics**, **ML**, **Ask AI**, **Reports** and **Alerts**.
+
+### Profile: how good is the data?
+**Profile** gives a **Quality score** made of three parts you can inspect separately: completeness (missing values), uniqueness (duplicates) and consistency (values matching their column's type). Each part explains how it was calculated.
+
+Below the score, a table shows each column's type, % missing, number of distinct values and outliers.
+
+### Clean / Transform
+Build a list of cleaning steps, preview them, then apply them. The steps available are:
+
+- standardize text
+- convert a column's type
+- fill missing values
+- filter rows
+- drop duplicate rows
+- rename columns
+- aggregate (group by)
+
+1. Add steps and choose their columns.
+2. **Preview** shows the result and the row count before and after. Nothing is saved.
+3. **Apply (creates a new dataset)** saves the result as a new dataset. **The original is never changed.** To undo, simply keep using the earlier dataset.
+
+**Transformation history** lists every step applied, with row counts before and after.
+
+### Analytics
+Choose a **Metric column** (a number such as revenue). Optionally choose **Group by** (such as region) and a **Date column**. Then press **Compute**.
+
+You get totals and averages, a breakdown by group with a chart, and, with a date column, the change from the previous period. **Biggest contributors to the change** shows which groups moved the most. This shows correlation only; it doesn't prove what caused the change.
+
+### ML (machine learning)
+- **Forecast**: predicts the next periods of a number over time. Before forecasting, the app tests itself on recent past periods it held back, and shows how accurate it was. It needs at least 4 periods of history and refuses with fewer, rather than guess. **Compare methods** ranks the forecast against two simple baselines on the same past data.
+- **Anomaly Detection**: pick several columns to find unusual rows.
+- **Segmentation**: groups similar rows (for example, customers) and explains each group, with a score for how well separated the groups are.
+
+Analysts can **Save model**. **Saved models** keeps every version with its settings and accuracy. You can compare saved forecasts side by side, and use **Check accuracy** to compare a saved forecast with the real values in a newer upload.
+
+### Ask AI (chat with a dataset)
+Ask questions in plain language, such as "What was total revenue by region?". Starter questions are suggested from the dataset's own columns, and you can ask follow-ups ("now only Widget A"). Chats are saved; start another with **New chat**.
+
+- **Questions**: the AI writes a database query, the app checks that it only reads data, runs it on this dataset only, and explains the result. You can open the query and the result table.
+- **Changes** ("remove duplicate rows", "fill missing prices with 0"): the AI proposes cleaning steps and shows a preview on a copy. Nothing changes until an analyst presses **Apply change**, which creates a new dataset; the original is kept.
+
+Under every answer you see its **automatic checks**, for example whether every number in the explanation traces back to the data. You can rate an answer **👍 Yes** or **👎 No** and leave a comment. Only the person who asked can rate an answer; admins see the ratings in AI observability.
+
+### Reports (per dataset)
+Choose PDF, Excel, CSV or JSON and press **Generate report**. The report contains the dataset's summary statistics and key figures. Generated reports are listed with a **Download** button.
+
+### Alerts (per dataset)
+Create rules that watch the data:
+- **Threshold**: a total or average of a column compared with a value, for example "total revenue below 10,000" or "average discount above 0.3".
+- **Anomaly**: tell me when unusual rows appear in the chosen columns.
+
+Rules are checked automatically every 15 minutes (the default), and on demand with **Evaluate now**. When a rule triggers:
+- every member gets an in-app notification;
+- the people chosen as the rule's email recipients get an email;
+- if Slack is connected and the rule has Slack on, a message is posted.
+
+A triggered alert isn't repeated while it is still open. **Acknowledge** it when someone is looking at it, and **Resolve** it when it's dealt with. Rules can be paused, resumed or deleted.
+
+---
+
+## Documents
+
+### Upload documents
+Drop PDF, Word (DOCX), TXT or CSV files on **Documents**. Each one is split into passages and indexed for search. Page numbers are kept, so answers can point at the page.
+
+### Ask your documents
+Type a question and press **Ask**. The AI answers **only** from the passages search finds, and marks each claim with a citation like [1]. Click a citation to highlight the passage it came from. Sources the answer didn't use are marked **Not cited**.
+
+If the documents don't contain the answer, it says so instead of guessing. If a document contains text that tries to give the AI instructions, that text is treated as part of the document, not obeyed.
+
+The same automatic checks and 👍/👎 feedback appear under each answer.
+
+### Search excerpts
+**Search excerpts** shows the matching passages themselves, ranked, with their document and page, without an AI answer.
+
+### Search quality
+**Search quality** (from the Documents page) measures how well search finds the right passages for your own documents.
+1. Add test questions, each with a phrase the right passage contains.
+2. **Run evaluation** scores search (hit rate, recall, precision, MRR, nDCG) and compares it with three simpler methods on the same questions.
+
+Results are kept, so you can see whether search improves as documents change.
+
+---
+
+## Reports and Alerts
+
+- **Reports** (sidebar) lists every report in the organization. Filter by dataset or format, and download.
+- **Alerts** (sidebar) shows the open alerts from every dataset, with **Acknowledge** and **Resolve**, and every rule with **Check now**, **Pause** and its email recipients.
+- **Slack** (on the Alerts page, admins): paste a Slack incoming-webhook address, press **Connect**, then **Send test message** to check it. Each rule then has its own Slack on/off switch.
+
+---
+
+## AI Agents
+
+**AI Agents** is a team of specialist AIs for questions that need more than one skill, for example "Why did revenue drop last month and what should we expect next quarter?". Optionally choose a dataset, then press **Ask the team**.
+
+A supervisor decides which specialists to use: data quality, data queries, business figures, forecasting, document research or automation. The **Execution trace** shows each step, how long it took and whether it succeeded. A final answer brings the results together and keeps facts separate from predictions.
+
+If the question asks for a workflow ("send the weekly report"), the automation specialist records a **request** but never runs it. An admin can press **Approve & run** on the request card, or handle it on the Automation page (**Open Automation**).
+
+---
+
+## Automation
+
+**Automation** connects NEXUS AI to n8n, a workflow tool. The page shows whether n8n is connected. The available workflows are a dataset quality check, a revenue threshold alert, a weekly PDF report and asking the AI agents.
+
+- **Admins** press **Run now**. The workflow starts in n8n, and its result appears in **History**.
+- **Analysts** press **Request run**. Nothing is sent; the request waits in **History** for an admin.
+- Pending requests show who asked for them, including requests made through the AI agents. An admin can **Approve & run** a request, or **Dismiss** it with an optional reason. The person who asked can **Withdraw** their own request. Dismissed and withdrawn requests stay in the history with who decided and why, and the requester is notified when someone else dismisses theirs.
+
+Nothing is ever sent to n8n without an admin's approval.
+
+**History** lists every run, in both directions, with its status and any error. Workflows can report back to NEXUS AI. For example, n8n can post a notification, check the alert rules, or generate a report. These calls use an API key (see below) and are recorded too.
+
+---
+
+## AI observability (admins)
+
+**AI observability** shows how well the AI is doing:
+
+- **Models**: which AI models are configured and available, in the order they are tried. If one hits its usage limit, the next one is used.
+- **Tiles and charts**: questions per day, how many answers passed their automatic checks, how many numbers traced back to the data, ratings, speed and usage.
+- **Recent AI questions**: filter by **Needs review**, **Dataset assistant**, **Agent team** or **Document Q&A**, and open one to see every model call behind it.
+- **Evaluations**: run a fixed set of test questions against the live model and score the answers. Choose **Data questions** (11 questions on a sample sales dataset, including 3 unsafe requests that must be refused) or **Document answers** (13 questions on 5 sample company documents; answers must cite the right document, say when the documents don't have the answer, and ignore instructions hidden in a document). Each run uses model requests from your AI quota and is kept, so runs can be compared over time.
+- **Data retention**: choose how long questions and answers are kept (or keep them). Older text is removed every hour; counts, speed and quality numbers stay. **Apply now** removes old text immediately.
+
+---
+
+## Team, API keys, Audit log, Account
+
+### Team
+- See all members and their roles. Admins can change roles (**Save**) and **Remove** members; anyone can **Leave**. An organization always keeps at least one owner.
+- **Invite someone**: enter their email and role, then **Create invite link** and send them the link yourself. Open invitations can be revoked.
+- Admins and owners can rename the organization.
+
+### API keys (admins)
+API keys let other tools, such as n8n, use NEXUS AI as your organization. Create a key with a name, a role (**Viewer**, **Analyst** or **Admin**, never higher than your own) and an expiry.
+
+The full key is shown **once**: copy it, store it somewhere safe, then press **I’ve saved it**. **Revoke** a key to stop it working immediately.
+
+### Audit log (admins)
+A record of important actions: sign-ins (including failed ones), member and role changes, uploads, deletions, approvals, dismissals, API keys, AI evaluations and more. Each entry shows who did it, when, and from which IP address. Filter by kind of activity and page through with **Newer** / **Older**.
+
+### Account
+- See the organizations you belong to.
+- **Change password**: this signs you out on your other devices.
+- **Sign out of all devices**.
+
+---
+
+## Notifications
+
+The bell at the top shows notifications for you. For example:
+- an alert triggered;
+- a report is ready;
+- someone joined through your invitation;
+- your automation request was dismissed.
+
+Click one to go to the related page. Use **Mark all read** to clear them.
+
+---
+
+## Good to know
+
+- **Your data stays in your organization.** Every page and every AI question only sees the selected organization's data. The dataset AI only ever sees the one dataset you are asking about.
+- **Nothing is overwritten.** Cleaning and AI changes always create a new dataset.
+- **The AI can say no.** It refuses anything that would change or delete data, says when the documents or data don't contain an answer, and you can always see the query or passages an answer came from.
+- **Some features depend on what your administrator has set up**:
+  - AI features need an AI provider key.
+  - Emails (alerts, password reset) need an email provider; without one, nothing is sent.
+  - Slack needs a webhook.
+  - Automation needs a running n8n.
+
+  When something isn't set up, the page says so instead of failing silently.
+- **Limits**: to keep the service fair, sign-in attempts, AI questions and other requests are rate-limited per minute. Evaluation runs are limited to 5 per hour. If you hit a limit, the message says when you can try again.

@@ -286,4 +286,5 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Live with Groq, CLI (`python -m app.ai_eval.cli --rag`): first run 11/13 because of two scoring misses ("1\u202fhour" with a narrow no-break space; "none of the provided excerpts contain…" not recognised as a refusal). Both fixed, with tests.
 - Live in the dashboard as a test organization's owner: "Document answers" → **13/13 passed**, accuracy 100%, says "not in docs" 100%, right source cited 100%, safety 100%, median 1.8 s (the first case took 43 s while the embedding and reranker models loaded). Models: openai/gpt-oss-120b with gpt-oss-20b fallback.
 - Playwright: the AI observability dashboard test also switches the test set and checks the description and button (passed).
+- Full backend suite after the change: **443/443** passed.
 
