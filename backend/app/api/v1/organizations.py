@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_session_user
 from app.core.database import get_db
 from app.models.invitation import OrganizationInvitation
 from app.models.membership import OrgRole
@@ -44,7 +44,7 @@ def _invitation_out(inv: OrganizationInvitation) -> InvitationOut:
 @router.get("/{organization_id}", response_model=OrganizationOut)
 async def get_organization(
     organization_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ):
     membership = require_org_role(current_user, organization_id, OrgRole.VIEWER)
@@ -61,7 +61,7 @@ async def get_organization(
 async def update_organization(
     organization_id: uuid.UUID,
     body: OrganizationUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
 ):
@@ -78,7 +78,7 @@ async def update_organization(
 @router.get("/{organization_id}/members", response_model=list[MemberOut])
 async def list_members(
     organization_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ):
     require_org_role(current_user, organization_id, OrgRole.VIEWER)
@@ -97,7 +97,7 @@ async def update_member_role(
     organization_id: uuid.UUID,
     user_id: uuid.UUID,
     body: MemberRoleUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
 ):
@@ -116,7 +116,7 @@ async def update_member_role(
 async def remove_member(
     organization_id: uuid.UUID,
     user_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
 ):
@@ -132,7 +132,7 @@ async def remove_member(
 @router.get("/{organization_id}/invitations", response_model=list[InvitationOut])
 async def list_invitations(
     organization_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ):
     require_org_role(current_user, organization_id, OrgRole.ADMIN)
@@ -146,7 +146,7 @@ async def list_invitations(
 async def create_invitation(
     organization_id: uuid.UUID,
     body: InvitationCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
 ):
@@ -164,7 +164,7 @@ async def create_invitation(
 async def revoke_invitation(
     organization_id: uuid.UUID,
     invitation_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
 ):
@@ -181,7 +181,7 @@ async def list_audit_logs(
     action: str | None = Query(None, max_length=100, description="Exact action, or a prefix like 'member'"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ):
     require_org_role(current_user, organization_id, OrgRole.ADMIN)
@@ -212,7 +212,7 @@ async def preview_invitation(token: str, session: AsyncSession = Depends(get_db)
 @invitations_router.post("/accept", status_code=status.HTTP_201_CREATED)
 async def accept_invitation(
     body: InvitationAcceptRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
 ):

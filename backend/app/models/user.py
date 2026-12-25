@@ -17,3 +17,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user")
+
+    # Not a column. Set for a request authenticated with an organization API
+    # key (app/api/deps.py); `get_membership` then limits what it can reach.
+    api_key_scope = None

@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_session_user
 from app.core.database import get_db, get_session_factory
 from app.email.sender import EmailSender, get_email_sender
 from app.core.exceptions import DuplicateEmailError, InvalidCredentialsError
@@ -94,14 +94,14 @@ async def logout(data: LogoutRequest, session: AsyncSession = Depends(get_db)):
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
-async def logout_all(current_user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db)):
+async def logout_all(current_user: User = Depends(get_session_user), session: AsyncSession = Depends(get_db)):
     """Signs the user out on every device, this one included."""
     await TokenService(session).revoke_all(current_user)
     await session.commit()
 
 
 @router.get("/me", response_model=UserOut)
-async def me(current_user: User = Depends(get_current_user)):
+async def me(current_user: User = Depends(get_session_user)):
     return UserOut(
         id=current_user.id,
         email=current_user.email,
@@ -179,7 +179,7 @@ async def reset_password(
 async def change_password(
     request: Request,
     data: ChangePasswordRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
 ):

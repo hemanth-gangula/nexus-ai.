@@ -144,3 +144,9 @@
 
 - The "Ask AI" tab is now a chat. Ask follow-up questions in plain English and get answers with result tables, the query used and automatic checks. Ask for clean-ups ("remove duplicate rows", "fill the empty sales with the median"): the chat shows a preview with rows before and after, and saves the result as a new dataset only when you click Apply. The original is never changed.
 - Conversations are saved per dataset and private to you. Starter prompts come from your dataset's own columns.
+
+## 2026-12-25 — API keys and n8n, end to end
+
+- Admins can create organization API keys (Organization → API keys) for n8n and scripts. A key works in one organization, never has more access than its creator, can't manage people or other keys, and can be revoked at any time. Its secret is shown once.
+- The n8n templates now authenticate with an API key and run end to end against a real n8n: the dataset quality check and revenue alert run fully and report back, and "Ask the AI agents" takes your question on the Automation page and shows the agents' answer in the history.
+- Fixed the n8n templates for n8n 2.x (request bodies, profiling call, condition steps, response mode).

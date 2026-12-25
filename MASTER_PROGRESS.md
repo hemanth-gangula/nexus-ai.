@@ -127,6 +127,13 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - Tests: 34 new backend tests (grounding, checks, fallback with fake SDK/clock, eval runner with a scripted model, observability API), 2 new Playwright tests (`e2e/ai-observability.spec.ts`, live Groq). Migration 0008 applied to Neon and round-trip tested.
 - **Not done yet**: data retention for stored questions/answers, scheduled evaluation runs, LLM-as-judge for non-numeric claims.
 
+### n8n checked against a real instance (2026-12-25)
+- n8n 2.50.18 installed locally (outside the repo), the three templates imported and published from the CLI, n8n started on :5678. The Automation page shows "Connected to n8n"; "Run now" on Dataset quality check and Revenue threshold alert is recorded as "Sent to n8n" and the runs appear in n8n.
+- Fixed `webhook_triggered_task.json`: its webhook replied from the last node while the workflow uses a Respond to Webhook node, which n8n rejects ("Unused Respond to Webhook node"). It now uses `responseMode: responseNode`.
+- Organization API keys (migration `0012_api_keys`, `tests/test_api_keys.py` (8), `e2e/api-keys.spec.ts`): admins create keys on the new API keys page; see SECURITY.md for the scope rules. The inbound webhook accepts an analyst key.
+- Templates fixed for n8n 2.x: profiling is a GET; HTTP bodies use the v4 `jsonBody` format (the old `bodyParametersJson` sent nothing); IF nodes are v1 to match their conditions; every NEXUS call, including the report-back, uses one "NEXUS AI API key" Header Auth credential.
+- Verified end to end with live Groq: Dataset quality check and Revenue threshold alert run fully in n8n; with the threshold at 0% the revenue alert reports back and appears as "Received" in the history; "Ask the AI agents" takes a question on the Automation page, n8n calls `/agents/ask` with the key and the answer shows in the history. The app now waits up to 90 s for n8n (was 15 s).
+
 ### Dataset AI chat (completed 2026-12-23)
 - The dataset "Ask AI" tab is now a chat with saved conversations (sidebar; a picker on mobile) and starter prompts built from the dataset's real columns.
 - Each message is planned by the LLM as a question, a change or a reply. Questions use the existing read-only NL-to-SQL path (validated SELECT, quality checks, feedback) with follow-up context ("now only Widget A"). Changes become steps from a fixed list of ETL operations, are previewed on a copy (rows before/after, sample rows) and are applied only when an analyst clicks Apply, as a new dataset; the original is kept. Unknown steps or columns never become proposals.

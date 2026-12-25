@@ -50,8 +50,12 @@
             }
           ]
         },
-        "jsonParameters": true,
-        "bodyParametersJson": "={{ { \"metric_column\": $env.NEXUS_REVENUE_COLUMN, \"date_column\": $env.NEXUS_DATE_COLUMN } }}"
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ metric_column: $env.NEXUS_REVENUE_COLUMN, date_column: $env.NEXUS_DATE_COLUMN }) }}",
+        "options": {}
       },
       "name": "Compute Revenue KPI",
       "type": "n8n-nodes-base.httpRequest",
@@ -60,7 +64,13 @@
         460,
         300
       ],
-      "id": "http-request-3"
+      "id": "http-request-3",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "nexusApiKey",
+          "name": "NEXUS AI API key"
+        }
+      }
     },
     {
       "parameters": {
@@ -76,7 +86,7 @@
       },
       "name": "Revenue Dropped Beyond Threshold?",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
+      "typeVersion": 1,
       "position": [
         680,
         300
@@ -87,17 +97,12 @@
       "parameters": {
         "method": "POST",
         "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/automation/webhooks/{{$env.NEXUS_ORGANIZATION_ID}}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Webhook-Signature",
-              "value": "={{$env.NEXUS_WEBHOOK_SIGNATURE}}"
-            }
-          ]
-        },
-        "jsonParameters": true,
-        "bodyParametersJson": "={{ { \"workflow_name\": \"revenue_threshold_alert\", \"payload\": { \"growth_rate_percent\": $json.period_comparison.growth_rate_percent } } }}"
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow_name: \"revenue_threshold_alert\", payload: { growth_rate_percent: $json.period_comparison.growth_rate_percent } }) }}",
+        "options": {}
       },
       "name": "Notify NEXUS AI",
       "type": "n8n-nodes-base.httpRequest",
@@ -106,7 +111,13 @@
         900,
         220
       ],
-      "id": "http-request-4"
+      "id": "http-request-4",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "nexusApiKey",
+          "name": "NEXUS AI API key"
+        }
+      }
     }
   ],
   "connections": {

@@ -54,6 +54,9 @@ A run: `suite`, `model`, `status`, `case_count`, `passed_count`, `metrics` (JSON
 ### refresh_tokens (migration 0009)
 `id` (the token's `jti`), `user_id`, `family_id` (one per sign-in), `expires_at`, `revoked_at`, `user_agent`, timestamps. A row is revoked when the token is exchanged, signed out, or its family is revoked after reuse.
 
+### api_keys (migration 0012)
+`organization_id` (cascade), `created_by_user_id`, `name`, `prefix` (first 12 characters, for display), `key_hash` (SHA-256 of the secret, unique), `role` (viewer | analyst | admin), `expires_at`, `last_used_at` (updated at most once a minute), `revoked_at`, timestamps.
+
 ### chat_conversations / chat_messages (migration 0011)
 A conversation: `organization_id`, `dataset_id`, `user_id` (owner; private), `title` (first message), timestamps. Its messages: `position` (order), `role` (user | assistant), `kind` (text | answer | change | reply | error), `content`, `data` (JSON: query result or change proposal), `status` (proposed | applied | cancelled, changes only), `interaction_id` (AI observability record).
 

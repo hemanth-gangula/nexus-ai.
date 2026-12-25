@@ -1,6 +1,6 @@
 # n8n Workflow Templates
 
-Status: **templates only, not verified against a live n8n instance.** This environment has no n8n installed (see `MASTER_PROGRESS.md`). The backend integration contract these templates target (`/api/v1/automation/*`, `/api/v1/analytics/*`, `/api/v1/profiling/*`, `/api/v1/agents/*`) is real, implemented, and tested (see `TEST_EVIDENCE.md`) — what's unverified is specifically "does n8n, running for real, execute these JSON exports correctly end-to-end." Treat these as a correct starting point to import and adapt, not a claim that they've been run.
+Status (2026-12-25): **verified end to end against a real n8n 2.50.** Started from the NEXUS AI Automation page, all three workflows run in n8n, call back into the NEXUS AI API with an organization API key, and report results back (see `MASTER_PROGRESS.md`).
 
 ## Templates
 
@@ -15,7 +15,10 @@ Not yet templated (tracked in `MASTER_PROGRESS.md`): scheduled reports (removed 
 ## Run n8n locally
 
 - With Docker: `docker compose --profile automation up n8n` → http://localhost:5678.
-- Without Docker (Node.js 20+): `npx n8n@1.80.0` → http://localhost:5678.
+- Without Docker: n8n 2.x needs Node.js 24 or newer. `npm install n8n@2` fails on Windows without a C++ compiler (the optional Kafka module), so install with `npm install n8n@2 --ignore-scripts`, then `npm rebuild sqlite3 msgpackr-extract`.
+- From the CLI, no n8n account needed: `n8n import:workflow --separate --input=workflows/n8n`, then `n8n publish:workflow --id=<id>` for each (`n8n list:workflow` shows the ids).
+- Start with `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` (the templates read `$env.*`; n8n 2.x blocks that by default) and `NEXUS_API_BASE_URL=http://localhost:8000`.
+- Webhooks register a few seconds after "Editor is now accessible"; a call before that gets a 404.
 
 The backend's `N8N_BASE_URL` defaults to `http://localhost:5678`. The Automation page shows whether NEXUS AI can reach it.
 
@@ -39,9 +42,8 @@ A workflow must be **Active** in n8n for its webhook to answer; otherwise the ap
    - `NEXUS_API_BASE_URL` — e.g. `https://your-nexus-backend.onrender.com`
    - `NEXUS_ORGANIZATION_ID` — the UUID of the organization to operate on
    - `NEXUS_DATASET_ID` — the UUID of the dataset to analyze (where applicable)
-   - `NEXUS_WEBHOOK_SIGNATURE` — see "Inbound signature" below; in practice you'll usually compute this with an n8n Code/Function node (HMAC-SHA256) rather than a static variable
    - `NEXUS_REVENUE_COLUMN`, `NEXUS_DATE_COLUMN`, `NEXUS_ALERT_THRESHOLD_PERCENT` — for the revenue alert template
-4. Set up an n8n credential of type "Header Auth" carrying `Authorization: Bearer <a real NEXUS AI access token>` for any node calling an authenticated NEXUS AI endpoint.
+4. In NEXUS AI, open **API keys** (admins) and create an **analyst** key. In n8n, create a **Header Auth** credential named `NEXUS AI API key` with header name `Authorization` and value `Bearer nxk_…`, and select it on every HTTP Request node (the templates reference it by that name; from the CLI, `n8n import:credentials` with id `nexusApiKey` matches them automatically). The same key authenticates the report-back to `/automation/webhooks/{organization_id}`, so no HMAC signature is needed.
 5. Test manually in n8n before activating the schedule/webhook.
 
 ## Integration contract (matches the real backend — see `API_DOCUMENTATION.md`)
@@ -52,7 +54,7 @@ A workflow must be **Active** in n8n for its webhook to answer; otherwise the ap
 
 ### Inbound: n8n (or anything) → NEXUS AI
 
-`POST /api/v1/automation/webhooks/{organization_id}` — no bearer auth (external callers don't have a user session); authenticates instead via an HMAC-SHA256 signature header:
+`POST /api/v1/automation/webhooks/{organization_id}` — external callers have no user session. They authenticate with an organization API key (`Authorization: Bearer nxk_…`, analyst role or higher; what the templates use) or with an HMAC-SHA256 signature header:
 
 ```
 X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_request_body))

@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_session_user
 from app.core.database import get_db
 from app.models.membership import OrgRole
 from app.models.user import User
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 @router.get("", response_model=NotificationListOut)
 async def list_notifications(
     organization_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ):
     require_org_role(current_user, organization_id, OrgRole.VIEWER)
@@ -31,7 +31,7 @@ async def list_notifications(
 async def mark_read(
     organization_id: uuid.UUID,
     body: MarkReadRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
 ):
     require_org_role(current_user, organization_id, OrgRole.VIEWER)

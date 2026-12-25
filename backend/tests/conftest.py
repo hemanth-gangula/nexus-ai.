@@ -12,6 +12,7 @@ from app.main import app
 from app.models import (  # noqa: F401
     ai_observability,
     alert,
+    api_key,
     chat,
     audit_log,
     dataset,

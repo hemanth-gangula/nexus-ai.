@@ -19,6 +19,7 @@ from slowapi.util import get_remote_address
 from starlette.requests import Request
 
 from app.core.config import get_settings
+from app.security.api_keys import hash_key, is_api_key
 from app.security.jwt import TokenError, decode_token
 
 settings = get_settings()
@@ -27,6 +28,8 @@ settings = get_settings()
 def user_or_ip_key(request: Request) -> str:
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):
+        if is_api_key(auth[7:]):
+            return f"key:{hash_key(auth[7:])[:16]}"
         try:
             return f"user:{decode_token(auth[7:], expected_type='access')}"
         except TokenError:

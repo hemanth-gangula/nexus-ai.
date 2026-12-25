@@ -75,7 +75,16 @@ All take `organization_id`. Conversations are private to the person who started 
 - `GET /automation/status?organization_id=` — `{configured, reachable, detail}` from n8n's `/healthz` (3 s timeout). The n8n address appears in `detail` for admins only.
 - `POST /automation/trigger?organization_id=` — body `{workflow_name, payload, approved}`. `workflow_name` must be one from `/automation/workflows` (else 422); the server picks the webhook path, and a `workflow_path` sent by the client is ignored. **`approved` defaults to `false`** — an unapproved call records a `pending_approval` execution and sends nothing; only `approved: true` actually POSTs `payload` to `{N8N_BASE_URL}/webhook/{path}`. Errors say what to do: n8n not reachable, or no active workflow on that path (404). Always returns 201 with a `WorkflowExecution`, whose `status` is `pending_approval`/`success`/`failed` — a failed n8n connection is recorded honestly, never presented as success.
 - `GET /automation/history?organization_id=` — full execution audit trail, both directions.
-- `POST /automation/webhooks/{organization_id}` — inbound, **no bearer auth**. Authenticates via `X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_body))`. 401 on a missing/invalid/unconfigured-secret signature (fails closed). Body `{workflow_name, payload}`; a verified request is recorded and acknowledged. See `workflows/n8n/README.md` for the full contract and importable workflow templates.
+- `POST /automation/webhooks/{organization_id}` — inbound, no user session. Authenticates with either `Authorization: Bearer nxk_…` (an API key of this organization with the analyst role or higher; 401 invalid key, 403 wrong organization or role) or `X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_body))`. Without a key, 401 on a missing/invalid/unconfigured-secret signature (fails closed). Body `{workflow_name, payload}`; a verified request is recorded and acknowledged. See `workflows/n8n/README.md` for the full contract and importable workflow templates.
+
+### API keys (`/api/v1/organizations/{organization_id}/api-keys`)
+For n8n and scripts. Send as `Authorization: Bearer nxk_…` on any organization endpoint.
+- A key acts for the admin who created it, only in its organization, with at most its role (`viewer` | `analyst` | `admin`, never owner) and never more than the creator's current role. If the creator is demoted or removed, the key's access follows.
+- Keys get 403 on account and people endpoints (`/auth/me`, `/auth/change-password`, `/auth/logout-all`, `/organizations/*` members and invitations, notifications) and on these key endpoints.
+- `GET` — admin. Lists keys (prefix, role, created, last used, expires, revoked); never the secret.
+- `POST` — admin, signed in. Body `{name, role="analyst", expires_in_days?}` (1–730). Returns the key with `secret` — shown once; only its SHA-256 is stored. 400 above the creator's own role or past 25 active keys. Audited `api_key.created`.
+- `DELETE /{key_id}` — admin. Revokes immediately. Audited `api_key.revoked`.
+- Actions taken with a key are audited under its creator with `details.via_api_key` = the key prefix.
 
 ### Organizations (`/api/v1/organizations`) — Module 12
 - `GET /organizations/{org_id}` (viewer+) — `{id, name, slug, created_at, my_role, member_count}`.

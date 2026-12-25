@@ -9,6 +9,7 @@ import {
   Database,
   FileText,
   Home,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -60,6 +61,7 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     title: "Organization",
     items: [
       { href: "/dashboard/team", label: "Team", icon: Users },
+      { href: "/dashboard/api-keys", label: "API keys", icon: KeyRound, minRole: "admin" },
       { href: "/dashboard/audit", label: "Audit log", icon: ScrollText, minRole: "admin" },
       { href: "/dashboard/account", label: "Account", icon: Settings },
     ],

@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.agents import router as agents_router
+from app.api.v1.api_keys import router as api_keys_router
 from app.api.v1.ai import router as ai_router
 from app.api.v1.ai_observability import router as ai_observability_router
 from app.api.v1.alerts import router as alerts_router
@@ -25,6 +26,7 @@ api_router.include_router(health_router)
 api_router.include_router(auth_router)
 api_router.include_router(chat_router)
 api_router.include_router(organizations_router)
+api_router.include_router(api_keys_router)
 api_router.include_router(invitations_router)
 api_router.include_router(ingestion_router)
 api_router.include_router(etl_router)

@@ -39,7 +39,7 @@
     },
     {
       "parameters": {
-        "method": "POST",
+        "method": "GET",
         "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/profiling/datasets/{{$env.NEXUS_DATASET_ID}}",
         "sendQuery": true,
         "queryParameters": {
@@ -51,7 +51,8 @@
           ]
         },
         "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth"
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
       },
       "name": "Run Profiling",
       "type": "n8n-nodes-base.httpRequest",
@@ -60,7 +61,13 @@
         460,
         300
       ],
-      "id": "http-request-1"
+      "id": "http-request-1",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "nexusApiKey",
+          "name": "NEXUS AI API key"
+        }
+      }
     },
     {
       "parameters": {
@@ -76,7 +83,7 @@
       },
       "name": "Quality Score Below Threshold?",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
+      "typeVersion": 1,
       "position": [
         680,
         300
@@ -87,17 +94,12 @@
       "parameters": {
         "method": "POST",
         "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/automation/webhooks/{{$env.NEXUS_ORGANIZATION_ID}}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Webhook-Signature",
-              "value": "={{$env.NEXUS_WEBHOOK_SIGNATURE}}"
-            }
-          ]
-        },
-        "jsonParameters": true,
-        "bodyParametersJson": "={{ { \"workflow_name\": \"data_quality_notification\", \"payload\": { \"dataset_id\": $env.NEXUS_DATASET_ID, \"quality_score\": $json.quality_score.overall_score } } }}"
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow_name: \"data_quality_notification\", payload: { dataset_id: $env.NEXUS_DATASET_ID, quality_score: $json.quality_score.overall_score } }) }}",
+        "options": {}
       },
       "name": "Notify NEXUS AI",
       "type": "n8n-nodes-base.httpRequest",
@@ -106,7 +108,13 @@
         900,
         220
       ],
-      "id": "http-request-2"
+      "id": "http-request-2",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "nexusApiKey",
+          "name": "NEXUS AI API key"
+        }
+      }
     }
   ],
   "connections": {

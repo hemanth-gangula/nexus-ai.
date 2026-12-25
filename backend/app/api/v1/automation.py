@@ -10,6 +10,9 @@ from app.automation.n8n_client import HttpPoster, check_n8n, get_n8n_poster
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.user import User
+from app.repositories.user_repository import UserRepository
+from app.security.api_keys import is_api_key
+from app.services.api_key_service import ApiKeyService
 from app.repositories.workflow_repository import WorkflowRepository
 from app.schemas.automation import (
     N8nStatusOut,
@@ -95,12 +98,23 @@ async def receive_webhook(
     request: Request,
     session: AsyncSession = Depends(get_db),
 ):
-    """No bearer auth - external callers (n8n, or anything else) authenticate
-    via HMAC signature instead, exactly like a real inbound webhook. The
-    signature is computed over the exact raw request bytes, so the body
-    must be read raw before any JSON parsing."""
+    """External callers (n8n, or anything else) authenticate one of two ways:
+    - `Authorization: Bearer nxk_...`: an API key of this organization with
+      the analyst role or higher;
+    - `X-Webhook-Signature`: HMAC-SHA256 of the exact raw body with
+      N8N_WEBHOOK_SECRET, so the body is read raw before any JSON parsing."""
     raw_body = await request.body()
     signature = request.headers.get("X-Webhook-Signature", "")
+    authorization = request.headers.get("authorization", "")
+    key_verified = False
+    if authorization.lower().startswith("bearer ") and is_api_key(authorization[7:]):
+        found = await ApiKeyService(session).authenticate(authorization[7:])
+        user = await UserRepository(session).get_by_id(found[0]) if found else None
+        if user is None or not user.is_active:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid API key")
+        user.api_key_scope = found[1]
+        require_org_role(user, organization_id, OrgRole.ANALYST)
+        key_verified = True
 
     try:
         body = json.loads(raw_body)
@@ -113,7 +127,13 @@ async def receive_webhook(
     service = AutomationService(session, poster=None)
     try:
         execution = await service.handle_inbound_webhook(
-            organization_id, settings.n8n_webhook_secret, raw_body, signature, workflow_name, payload
+            organization_id,
+            settings.n8n_webhook_secret,
+            raw_body,
+            signature,
+            workflow_name,
+            payload,
+            already_verified=key_verified,
         )
     except InvalidWebhookSignatureError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc

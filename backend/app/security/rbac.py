@@ -16,6 +16,7 @@ What each role is for:
 """
 
 import uuid
+from dataclasses import dataclass
 
 from fastapi import HTTPException, status
 
@@ -34,11 +35,31 @@ def role_at_least(role: OrgRole, minimum: OrgRole) -> bool:
     return ROLE_RANK[role] >= ROLE_RANK[minimum]
 
 
-def get_membership(user: User, organization_id: uuid.UUID) -> Membership | None:
-    return next((m for m in user.memberships if m.organization_id == organization_id), None)
+@dataclass(frozen=True)
+class EffectiveMembership:
+    """What an API key may do: the creator's membership, capped at the key's role."""
+
+    user_id: uuid.UUID
+    organization_id: uuid.UUID
+    role: OrgRole
 
 
-def require_org_role(user: User, organization_id: uuid.UUID, minimum: OrgRole = OrgRole.VIEWER) -> Membership:
+def get_membership(user: User, organization_id: uuid.UUID) -> Membership | EffectiveMembership | None:
+    membership = next((m for m in user.memberships if m.organization_id == organization_id), None)
+    scope = user.api_key_scope
+    if scope is None or membership is None:
+        return membership
+    # An API key reaches only its own organization, and never more than both
+    # its own role and its creator's current role allow.
+    if organization_id != scope.organization_id:
+        return None
+    role = min(membership.role, scope.role, key=lambda r: ROLE_RANK[r])
+    return EffectiveMembership(user_id=user.id, organization_id=organization_id, role=role)
+
+
+def require_org_role(
+    user: User, organization_id: uuid.UUID, minimum: OrgRole = OrgRole.VIEWER
+) -> Membership | EffectiveMembership:
     membership = get_membership(user, organization_id)
     if membership is None:
         raise HTTPException(

@@ -30,6 +30,7 @@ export default function AutomationPage() {
   const canRun = roleAtLeast(role, "admin");
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
+  const [question, setQuestion] = useState("");
 
   const workflowsQuery = useQuery({
     queryKey: ["automation-workflows", organizationId],
@@ -60,14 +61,26 @@ export default function AutomationPage() {
   const current = workflows.find((w) => w.name === selected) ?? workflows[0];
   const titleOf = (name: string) => workflows.find((w) => w.name === name)?.title ?? name;
   const n8nDown = statusQuery.data ? !statusQuery.data.reachable : false;
+  // "Ask the AI agents" sends a question to n8n, which passes it to /agents/ask.
+  const needsQuestion = current?.name === "webhook_triggered_task";
+  const missingQuestion = needsQuestion && !question.trim();
+  const runPayload = (): Record<string, unknown> => (needsQuestion ? { question: question.trim() } : {});
 
   const triggerMutation = useMutation({
-    mutationFn: async ({ name, approved }: { name: string; approved: boolean }) =>
+    mutationFn: async ({
+      name,
+      approved,
+      payload,
+    }: {
+      name: string;
+      approved: boolean;
+      payload: Record<string, unknown>;
+    }) =>
       (
         await apiClient.post<WorkflowExecutionOut>(
           "/automation/trigger",
-          { workflow_name: name, payload: {}, approved },
-          { params: { organization_id: organizationId } }
+          { workflow_name: name, payload, approved },
+          { params: { organization_id: organizationId }, timeout: 100_000 }
         )
       ).data,
     onSuccess: (data) => {
@@ -131,21 +144,39 @@ export default function AutomationPage() {
             [0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-lg bg-muted/40" />)}
         </div>
 
+        {canRequest && needsQuestion && (
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            Question for the AI agents
+            <input
+              className="input text-sm"
+              data-testid="workflow-question"
+              maxLength={1000}
+              placeholder="Which region had the highest revenue last month?"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+            />
+          </label>
+        )}
+
         {canRequest ? (
           <div className="flex flex-wrap items-center gap-3">
             <button
-              onClick={() => current && triggerMutation.mutate({ name: current.name, approved: false })}
+              onClick={() =>
+                current && triggerMutation.mutate({ name: current.name, approved: false, payload: runPayload() })
+              }
               data-testid="trigger-workflow-button"
-              disabled={!current || triggerMutation.isPending}
+              disabled={!current || triggerMutation.isPending || missingQuestion}
               className="btn-secondary"
             >
               <Send className="h-4 w-4" /> Request run
             </button>
             {canRun && (
               <button
-                onClick={() => current && triggerMutation.mutate({ name: current.name, approved: true })}
+                onClick={() =>
+                  current && triggerMutation.mutate({ name: current.name, approved: true, payload: runPayload() })
+                }
                 data-testid="approve-trigger-button"
-                disabled={!current || triggerMutation.isPending || n8nDown}
+                disabled={!current || triggerMutation.isPending || n8nDown || missingQuestion}
                 title={n8nDown ? "n8n isn't reachable, so the run would fail" : undefined}
                 className="btn-primary"
               >
@@ -183,6 +214,13 @@ export default function AutomationPage() {
                     {exec.direction === "inbound" ? "received from n8n" : "to n8n"} · {timeAgo(exec.created_at)}
                   </span>
                 </div>
+                {typeof exec.payload?.question === "string" && (
+                  <div className="mt-0.5 text-xs text-muted-foreground">Asked: {exec.payload.question}</div>
+                )}
+                {typeof exec.response?.final_answer === "string" && <WorkflowAnswer text={exec.response.final_answer} />}
+                {exec.direction === "inbound" && Object.keys(exec.payload ?? {}).length > 0 && (
+                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{JSON.stringify(exec.payload)}</div>
+                )}
                 {exec.status === "failed" && exec.error_message && (
                   <div className="mt-0.5 text-xs text-danger/90">{exec.error_message}</div>
                 )}
@@ -194,13 +232,15 @@ export default function AutomationPage() {
                     data-testid="approve-pending-button"
                     disabled={triggerMutation.isPending || n8nDown}
                     title={n8nDown ? "n8n isn't reachable, so the run would fail" : undefined}
-                    onClick={() => triggerMutation.mutate({ name: exec.workflow_name, approved: true })}
+                    onClick={() =>
+                      triggerMutation.mutate({ name: exec.workflow_name, approved: true, payload: exec.payload ?? {} })
+                    }
                   >
                     Approve &amp; run
                   </button>
                 )}
                 <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[exec.status]}`}>
-                  {STATUS_LABEL[exec.status]}
+                  {exec.direction === "inbound" && exec.status === "success" ? "Received" : STATUS_LABEL[exec.status]}
                 </span>
               </div>
             </li>
@@ -262,6 +302,27 @@ function N8nStatusBanner({
       <button type="button" onClick={onRecheck} disabled={checking} className="btn-secondary btn-sm shrink-0">
         <RefreshCw className={`h-3.5 w-3.5 ${checking ? "animate-spin" : ""}`} /> Check again
       </button>
+    </div>
+  );
+}
+
+/** The agents' answer, returned by n8n: a short preview that expands. */
+function WorkflowAnswer({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const plain = text.replace(/\*\*/g, "").trim();
+  const long = plain.length > 280;
+  return (
+    <div className="mt-1 text-xs leading-relaxed text-foreground/80" data-testid="workflow-answer">
+      <div className={`whitespace-pre-line ${open || !long ? "" : "line-clamp-3"}`}>{plain}</div>
+      {long && (
+        <button
+          type="button"
+          className="mt-1 text-muted-foreground underline hover:text-foreground"
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? "Show less" : "Show full answer"}
+        </button>
+      )}
     </div>
   );
 }

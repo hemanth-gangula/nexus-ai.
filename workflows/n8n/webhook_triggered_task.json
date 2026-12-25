@@ -5,12 +5,15 @@
       "parameters": {
         "path": "nexus-ai-trigger",
         "httpMethod": "POST",
-        "responseMode": "lastNode"
+        "responseMode": "responseNode"
       },
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [240, 300],
+      "position": [
+        240,
+        300
+      ],
       "id": "webhook-trigger-1",
       "webhookId": "nexus-ai-trigger"
     },
@@ -20,18 +23,34 @@
         "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/agents/ask",
         "sendQuery": true,
         "queryParameters": {
-          "parameters": [{ "name": "organization_id", "value": "={{$env.NEXUS_ORGANIZATION_ID}}" }]
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "={{$env.NEXUS_ORGANIZATION_ID}}"
+            }
+          ]
         },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "jsonParameters": true,
-        "bodyParametersJson": "={{ { \"question\": $json.body.question, \"dataset_id\": $json.body.dataset_id } }}"
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.body.question, dataset_id: $json.body.dataset_id || $env.NEXUS_DATASET_ID || null }) }}",
+        "options": {}
       },
       "name": "Ask NEXUS AI Agents",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 300],
-      "id": "http-request-5"
+      "position": [
+        460,
+        300
+      ],
+      "id": "http-request-5",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "nexusApiKey",
+          "name": "NEXUS AI API key"
+        }
+      }
     },
     {
       "parameters": {
@@ -41,14 +60,39 @@
       "name": "Respond",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [680, 300],
+      "position": [
+        680,
+        300
+      ],
       "id": "respond-1"
     }
   ],
   "connections": {
-    "Webhook": { "main": [[{ "node": "Ask NEXUS AI Agents", "type": "main", "index": 0 }]] },
-    "Ask NEXUS AI Agents": { "main": [[{ "node": "Respond", "type": "main", "index": 0 }]] }
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Ask NEXUS AI Agents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask NEXUS AI Agents": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "active": false,
-  "settings": { "executionOrder": "v1" }
+  "settings": {
+    "executionOrder": "v1"
+  }
 }

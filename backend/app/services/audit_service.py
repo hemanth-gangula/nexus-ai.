@@ -42,6 +42,8 @@ class AuditAction:
     WORKFLOW_TRIGGER_REQUESTED = "workflow.trigger_requested"
     WORKFLOW_TRIGGERED = "workflow.triggered"
     AI_EVALUATION_RUN = "ai.evaluation_run"
+    API_KEY_CREATED = "api_key.created"
+    API_KEY_REVOKED = "api_key.revoked"
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,15 @@ def get_request_meta(request: Request) -> RequestMeta:
         ip_address=request.client.host if request.client else None,
         user_agent=(request.headers.get("user-agent") or "")[:512] or None,
     )
+
+
+def _with_api_key(details: dict, actor: User | None) -> dict:
+    """Actions taken with an API key are attributed to the key's creator;
+    the key itself is named in the details so the log shows which one."""
+    scope = getattr(actor, "api_key_scope", None)
+    if scope is None:
+        return details
+    return {**details, "via_api_key": scope.prefix}
 
 
 class AuditService:
@@ -83,7 +94,7 @@ class AuditService:
             action=action,
             resource_type=resource_type,
             resource_id=str(resource_id) if resource_id is not None else None,
-            details=details or {},
+            details=_with_api_key(details or {}, actor),
             ip_address=meta.ip_address if meta else None,
             user_agent=meta.user_agent if meta else None,
         )

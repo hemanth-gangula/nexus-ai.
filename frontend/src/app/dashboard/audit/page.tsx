@@ -20,6 +20,7 @@ const FILTERS = [
   { value: "report", label: "Reports" },
   { value: "alert_rule", label: "Alert rules" },
   { value: "workflow", label: "Automation" },
+  { value: "api_key", label: "API keys" },
 ];
 
 function describe(details: Record<string, unknown>): string {

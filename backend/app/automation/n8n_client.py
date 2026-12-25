@@ -18,7 +18,8 @@ class HttpPoster(Protocol):
 
 
 class HttpxPoster:
-    def __init__(self, timeout_seconds: float = 15.0):
+    # "Ask the AI agents" answers only after several LLM calls, so allow time.
+    def __init__(self, timeout_seconds: float = 90.0):
         self._timeout = timeout_seconds
 
     async def post(self, url: str, json: dict) -> dict:

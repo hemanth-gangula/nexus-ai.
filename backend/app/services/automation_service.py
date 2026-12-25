@@ -96,8 +96,10 @@ class AutomationService:
         signature: str,
         workflow_name: str,
         payload: dict,
+        already_verified: bool = False,
     ) -> WorkflowExecution:
-        if not verify_signature(webhook_secret, raw_body, signature):
+        # already_verified: the caller authenticated with an API key instead.
+        if not already_verified and not verify_signature(webhook_secret, raw_body, signature):
             raise InvalidWebhookSignatureError("Webhook signature verification failed")
 
         # Received and recorded for audit - dispatching to an actual

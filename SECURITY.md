@@ -64,6 +64,14 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 - **Headers**: the API sets `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and (production) HSTS on every response. The frontend sends a Content-Security-Policy (scripts/styles from the app only; network calls only to the app and the API; no framing), plus the same headers.
 - **Errors**: unhandled exceptions return a generic message and a request ID; the stack trace goes only to the server log. Every response carries `X-Request-ID`; production logs are JSON lines with the request ID, status and duration.
 
+### Organization API keys (2026-12-25)
+
+- `nxk_` + 32 random bytes; only a SHA-256 hash is stored and the secret is shown once. Revocation and expiry take effect on the next request.
+- Least privilege: a key is limited to one organization and to the lower of its own role and its creator's current role (enforced in `get_membership`, the single tenant check every endpoint uses). Owner keys don't exist.
+- Keys can't manage accounts, people, invitations or other keys (`get_session_user`), so a leaked key can't add members or mint new keys.
+- Every action taken with a key is in the audit log under its creator, with the key's prefix. Keys are rate limited per key.
+- The inbound automation webhook accepts an analyst key as an alternative to the HMAC signature.
+
 ## Planned (tracked in MASTER_PROGRESS.md)
 
 - Tokens are kept in `localStorage`, so an XSS bug could read them. The CSP reduces that risk; moving the refresh token to an `HttpOnly` cookie would remove it.
