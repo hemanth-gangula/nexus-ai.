@@ -86,7 +86,7 @@ async def dataset_chart(
         # figure in a process), so it runs on a worker thread: on the event
         # loop it froze every other request too (BUG_FIX_LOG #20).
         figure = await run_in_threadpool(
-            build_chart, df, body.chart_type, x=body.x, y=body.y, color=body.color, nbins=body.nbins
+            build_chart, df, body.chart_type, x=body.x, y=body.y, color=body.color, nbins=body.nbins, agg=body.agg
         )
     except UnsupportedChartTypeError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

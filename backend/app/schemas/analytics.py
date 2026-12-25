@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class DescriptiveStatsOut(BaseModel):
@@ -56,7 +56,9 @@ class ChartRequest(BaseModel):
     x: str | None = None
     y: str | None = None
     color: str | None = None
-    nbins: int | None = None
+    nbins: int | None = Field(default=None, ge=2, le=200)
+    # bar/line/pie only: summarise y per x first (sum | mean | count | min | max)
+    agg: str | None = None
 
 
 class ChartOut(BaseModel):

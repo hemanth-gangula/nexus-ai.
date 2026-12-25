@@ -307,3 +307,9 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Playwright, "dataset-driven workflows" (10 passed): the ETL test adds a group-and-summarise step, sees "Choose at least one column to group by." with Preview disabled, groups by region, totals revenue and finds `revenue_sum` and 5,401.25 in the preview table.
 - Browser, sample-sales.csv: rename region → area, then group by area (offered as `area`) with total revenue: East 5,401.25, North 1,550.25, West 4,250. A filter on `revenue_sum` > 3000 kept East and West; moving it above the grouping step showed "There's no column 'revenue_sum' at this step." and disabled Preview. Nothing was applied.
 
+## 2026-12-25 — Chart builder
+
+- `tests/test_analytics_charts.py`: 12 new cases: sum/mean/min/max per group, count with no value column, pie and line summarised, split by color, clear errors (unknown summary, no value column, same column for groups and values, no numbers to average, heatmap with one column twice), heatmap counts per pair. Chart tests with the API tests: 26 passed.
+- Browser, sample-sales.csv: every type drew from the real data. Bar: East 5,401.25, North 1,550.25, West 4,250. Pie: the same shares. Line: total revenue over order_date. Histogram and scatter: revenue, units. Box: units. Heatmap: region × product. Correlation: revenue/units. Split by product gave one colored bar per product; count of rows gave 4/2/4 with the axis "Count of rows". Switching types picked sensible columns; the first try showed Heatmap starting empty and Pie keeping the line chart's date column, both fixed. The heatmap's empty cells glared white on the dark theme; now themed.
+- Playwright, "dataset-driven workflows": 10 passed; the analytics test draws "Total revenue by region" (East shown) and "Rows by region and product".
+

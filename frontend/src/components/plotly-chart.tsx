@@ -36,8 +36,20 @@ function recolor(value: unknown, palette: string[]): unknown {
   return value;
 }
 
-function themeTrace(trace: Record<string, unknown>, index: number, palette: string[]) {
+// Count heatmaps run from the card surface to the first series color, so
+// empty cells don't glare white on the dark theme. Diverging ones (zmid set,
+// e.g. correlation) keep their own scale.
+const HEAT = {
+  light: [[0, "#f3f5fa"], [1, SERIES.light[0]]],
+  dark: [[0, "#15151e"], [1, SERIES.dark[0]]],
+};
+
+function themeTrace(trace: Record<string, unknown>, index: number, palette: string[], theme: "light" | "dark") {
   const t = { ...trace };
+  if (t.type === "heatmap") {
+    if (t.zmid === undefined) t.colorscale = HEAT[theme];
+    return t;
+  }
   for (const key of ["marker", "line"] as const) {
     const part = t[key] as Record<string, unknown> | undefined;
     if (part && "color" in part) t[key] = { ...part, color: recolor(part.color, palette) };
@@ -79,7 +91,7 @@ export function PlotlyChart({
 
   return (
     <Plot
-      data={(figure.data as Record<string, unknown>[]).map((t, i) => themeTrace(t, i, palette)) as never}
+      data={(figure.data as Record<string, unknown>[]).map((t, i) => themeTrace(t, i, palette, theme)) as never}
       layout={{
         autosize: true,
         margin: { t: 30, l: 50, r: 20, b: 50 },

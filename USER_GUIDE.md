@@ -106,6 +106,17 @@ Choose a **Metric column** (a number such as revenue). Optionally choose **Group
 
 You get totals and averages, a breakdown by group with a chart, and, with a date column, the change from the previous period. **Biggest contributors to the change** shows which groups moved the most. This shows correlation only; it doesn't prove what caused the change.
 
+**Chart builder** draws any of eight charts from the dataset. Pick a type, fill in its columns and press **Draw chart**:
+
+- **Bar**, **Line** and **Pie** summarise first: one bar, point or slice per group, showing the total, average, count of rows, smallest or largest of a number column. Bar and line can be split by another column (one color each).
+- **Histogram**: how one column's values are spread; the slider sets the number of bars.
+- **Scatter**: two number columns against each other, to see whether they move together.
+- **Box**: the median, range and outliers of a number column, optionally per group.
+- **Heatmap**: how many rows fall in each pair of values, such as region and product.
+- **Correlation**: how every pair of number columns moves together (−1 to 1).
+
+Each type starts with sensible columns (Line picks the date column). If something's missing, the builder says what, and the chart gets a plain heading such as "Total revenue by region".
+
 ### ML (machine learning)
 - **Forecast**: predicts the next periods of a number over time. Before forecasting, the app tests itself on recent past periods it held back, and shows how accurate it was. It needs at least 4 periods of history and refuses with fewer, rather than guess. **Compare methods** ranks the forecast against two simple baselines on the same past data.
 - **Anomaly Detection**: pick several columns to find unusual rows.

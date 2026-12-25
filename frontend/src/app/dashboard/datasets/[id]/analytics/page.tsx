@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ChartBuilder } from "@/components/chart-builder";
 import { PlotlyChart } from "@/components/plotly-chart";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
@@ -47,7 +48,7 @@ export default function DatasetAnalyticsPage() {
         try {
           const { data: chart } = await apiClient.post<ChartOut>(
             `/analytics/datasets/${params.id}/chart`,
-            { chart_type: "bar", x: groupbyColumn, y: metricColumn },
+            { chart_type: "bar", x: groupbyColumn, y: metricColumn, agg: "sum" },
             { params: { organization_id: organizationId } }
           );
           setChartFigure(chart.figure);
@@ -68,7 +69,9 @@ export default function DatasetAnalyticsPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="mb-1 text-xl font-semibold">Analytics</h1>
-        <p className="text-sm text-muted-foreground">Compute real KPIs from this dataset&apos;s actual values.</p>
+        <p className="text-sm text-muted-foreground">
+          Compute KPIs from this dataset&apos;s actual values, or build any chart below.
+        </p>
       </div>
 
       <form
@@ -172,8 +175,15 @@ export default function DatasetAnalyticsPage() {
 
       {chartFigure && (
         <div data-testid="analytics-chart" className="card-pad">
+          <h3 className="text-sm font-medium">
+            Total {metricColumn} by {groupbyColumn}
+          </h3>
           <PlotlyChart figure={chartFigure} />
         </div>
+      )}
+
+      {datasetQuery.data && organizationId && (
+        <ChartBuilder datasetId={params.id} organizationId={organizationId} columns={datasetQuery.data.columns} />
       )}
     </div>
   );

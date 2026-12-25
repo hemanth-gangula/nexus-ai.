@@ -66,6 +66,15 @@ test.describe("dataset-driven workflows against the real database", () => {
     // The chart is a second round trip after the KPI one, so it gets the same
     // headroom as uploads. (It used to hang here for real: BUG_FIX_LOG #20.)
     await expect(page.getByTestId("analytics-chart")).toBeVisible({ timeout: 30_000 });
+
+    // The chart builder: one bar per region with its total, then a heatmap.
+    const builder = page.getByTestId("chart-builder");
+    await builder.getByTestId("chart-draw").click();
+    await expect(builder.getByTestId("chart-title")).toHaveText("Total revenue by region");
+    await expect(builder.locator(".js-plotly-plot")).toContainText("East", { timeout: 30_000 });
+    await builder.getByTestId("chart-type-heatmap").click();
+    await builder.getByTestId("chart-draw").click();
+    await expect(builder.getByTestId("chart-title")).toHaveText("Rows by region and product");
     await page.goBack();
   });
 

@@ -60,3 +60,48 @@ def test_warm_up_builds_every_chart_type(monkeypatch):
     monkeypatch.setattr(charts, "build_chart", lambda df, t, **kw: built.append(t) or real(df, t, **kw))
     charts.warm_up_charts()
     assert sorted(built) == sorted(charts.SUPPORTED_CHART_TYPES)
+
+
+@pytest.mark.parametrize(("agg", "east", "west"), [("sum", 250, 450), ("mean", 125, 225), ("min", 100, 200), ("max", 150, 250)])
+def test_bar_can_show_one_summary_per_group(df, agg, east, west):
+    fig = build_chart(df, "bar", x="region", y="revenue", agg=agg)
+    trace = fig["data"][0]
+    assert dict(zip(trace["x"], trace["y"])) == {"East": east, "West": west}
+    assert fig["layout"]["yaxis"]["title"]["text"].endswith("revenue")
+
+
+def test_count_needs_no_value_column_and_pie_and_line_summarise_too(df):
+    count = build_chart(df, "bar", x="region", agg="count")["data"][0]
+    assert dict(zip(count["x"], count["y"])) == {"East": 2, "West": 2}
+    pie = build_chart(df, "pie", x="region", y="revenue", agg="sum")["data"][0]
+    assert dict(zip(pie["labels"], pie["values"])) == {"East": 250, "West": 450}
+    line = build_chart(df, "line", x="region", y="units", agg="sum")["data"][0]
+    assert list(line["y"]) == [4, 6]
+
+
+def test_summary_split_by_color(df):
+    df = df.assign(channel=["web", "web", "shop", "web"])
+    fig = build_chart(df, "bar", x="region", y="revenue", color="channel", agg="sum")
+    totals = {(t["name"], x): y for t in fig["data"] for x, y in zip(t["x"], t["y"])}
+    assert totals == {("web", "East"): 100, ("shop", "East"): 150, ("web", "West"): 450}
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"chart_type": "bar", "x": "region", "agg": "median"}, "Unknown summary 'median'"),
+        ({"chart_type": "bar", "x": "region", "agg": "sum"}, "Choose the column to total"),
+        ({"chart_type": "bar", "x": "region", "y": "region", "agg": "sum"}, "different column for the values"),
+        ({"chart_type": "bar", "x": "units", "y": "region", "agg": "mean"}, "'region' has no numbers to average"),
+        ({"chart_type": "heatmap", "x": "region", "y": "region"}, "two different columns"),
+    ],
+)
+def test_bad_summaries_say_what_to_fix(df, kwargs, message):
+    with pytest.raises(InvalidChartRequestError, match=message):
+        build_chart(df, **kwargs)
+
+
+def test_heatmap_counts_rows_per_pair(df):
+    trace = build_chart(df, "heatmap", x="region", y="units")["data"][0]
+    assert trace["x"] == ["East", "West"] and trace["y"] == ["1", "2", "3", "4"]
+    assert sum(sum(row) for row in trace["z"]) == 4

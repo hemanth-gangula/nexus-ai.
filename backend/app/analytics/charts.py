@@ -17,6 +17,12 @@ SUPPORTED_CHART_TYPES = {
 }
 
 
+# Bar, line and pie charts can summarise y per x (and per color) first, so a
+# chart shows one total per group instead of one mark per raw row.
+SUPPORTED_AGGREGATIONS = {"sum", "mean", "count", "min", "max"}
+_AGG_LABEL = {"sum": "Total", "mean": "Average", "count": "Count", "min": "Smallest", "max": "Largest"}
+
+
 class UnsupportedChartTypeError(Exception):
     pass
 
@@ -39,6 +45,25 @@ def _require_columns(df: pd.DataFrame, *columns: str | None) -> None:
             raise InvalidChartRequestError(f"Column '{col}' does not exist in this dataset")
 
 
+def _summarise(
+    df: pd.DataFrame, x: str, y: str | None, color: str | None, agg: str
+) -> tuple[pd.DataFrame, str, dict[str, str]]:
+    """One row per x (and color) with y summarised; returns the frame, the value column and its label."""
+    keys = [x] + ([color] if color and color != x else [])
+    if agg == "count":
+        out = df.groupby(keys, dropna=False).size().reset_index(name="count")
+        return out, "count", {"count": "Count of rows"}
+    if not y:
+        raise InvalidChartRequestError(f"Choose the column to {_AGG_LABEL[agg].lower()}")
+    if y in keys:
+        raise InvalidChartRequestError("Choose a different column for the values than for the groups")
+    values = pd.to_numeric(df[y], errors="coerce")
+    if values.notna().sum() == 0:
+        raise InvalidChartRequestError(f"'{y}' has no numbers to {_AGG_LABEL[agg].lower()}")
+    out = df.assign(**{y: values}).groupby(keys, dropna=False)[y].agg(agg).reset_index()
+    return out, y, {y: f"{_AGG_LABEL[agg]} {y}"}
+
+
 def build_chart(
     df: pd.DataFrame,
     chart_type: str,
@@ -46,11 +71,14 @@ def build_chart(
     y: str | None = None,
     color: str | None = None,
     nbins: int | None = None,
+    agg: str | None = None,
 ) -> dict:
     if chart_type not in SUPPORTED_CHART_TYPES:
         raise UnsupportedChartTypeError(
             f"Unsupported chart_type '{chart_type}'. Supported: {sorted(SUPPORTED_CHART_TYPES)}"
         )
+    if agg is not None and agg not in SUPPORTED_AGGREGATIONS:
+        raise InvalidChartRequestError(f"Unknown summary '{agg}'. Supported: {sorted(SUPPORTED_AGGREGATIONS)}")
 
     if chart_type in ("correlation_heatmap",):
         numeric_df = df.select_dtypes(include="number")
@@ -65,18 +93,24 @@ def build_chart(
 
     _require_columns(df, x, y, color)
 
+    labels: dict[str, str] = {}
+    if agg and chart_type in ("bar", "line", "pie"):
+        if not x:
+            raise InvalidChartRequestError(f"'{chart_type}' requires x")
+        df, y, labels = _summarise(df, x, y, None if chart_type == "pie" else color, agg)
+
     if chart_type == "bar":
         if not x or not y:
             raise InvalidChartRequestError("'bar' requires both x and y")
-        fig = px.bar(df, x=x, y=y, color=color)
+        fig = px.bar(df, x=x, y=y, color=color, labels=labels)
     elif chart_type == "line":
         if not x or not y:
             raise InvalidChartRequestError("'line' requires both x and y")
-        fig = px.line(df.sort_values(x), x=x, y=y, color=color)
+        fig = px.line(df.sort_values(x), x=x, y=y, color=color, labels=labels, markers=True)
     elif chart_type == "pie":
         if not x or not y:
             raise InvalidChartRequestError("'pie' requires names (x) and values (y)")
-        fig = px.pie(df, names=x, values=y)
+        fig = px.pie(df, names=x, values=y, labels=labels)
     elif chart_type == "histogram":
         if not x:
             raise InvalidChartRequestError("'histogram' requires x")
@@ -92,8 +126,14 @@ def build_chart(
     elif chart_type == "heatmap":
         if not x or not y:
             raise InvalidChartRequestError("'heatmap' requires both x and y")
+        if x == y:
+            raise InvalidChartRequestError("Choose two different columns for a heatmap")
         pivot = df.pivot_table(index=y, columns=x, aggfunc="size", fill_value=0)
-        fig = go.Figure(data=go.Heatmap(z=pivot.values, x=list(pivot.columns), y=list(pivot.index)))
+        fig = go.Figure(data=go.Heatmap(
+            z=pivot.values, x=[str(v) for v in pivot.columns], y=[str(v) for v in pivot.index],
+            colorscale="Blues", hovertemplate=f"{x}: %{{x}}<br>{y}: %{{y}}<br>Rows: %{{z}}<extra></extra>",
+        ))
+        fig.update_layout(xaxis_title=x, yaxis_title=y)
     else:  # pragma: no cover - guarded by SUPPORTED_CHART_TYPES membership check above
         raise UnsupportedChartTypeError(chart_type)
 

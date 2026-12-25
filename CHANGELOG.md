@@ -232,3 +232,9 @@
 - Later steps offer the columns earlier steps produce; incomplete steps say what's missing; steps can be reordered; Preview shows the first 20 rows; Apply can name the new dataset.
 - A step with a missing setting now gets a clear message instead of a server error.
 
+## 2026-12-25 — Chart builder
+
+- The Analytics page has a chart builder with all eight chart types: bar, line, pie, histogram, scatter, box, heatmap and correlation.
+- Bar, line and pie charts show one total, average, count, smallest or largest per group instead of one mark per row; the KPI chart does too.
+- Heatmaps match the light and dark themes.
+
