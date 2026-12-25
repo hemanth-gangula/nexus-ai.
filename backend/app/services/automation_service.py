@@ -97,23 +97,25 @@ class AutomationService:
         workflow_name: str,
         payload: dict,
         already_verified: bool = False,
+        response: dict | None = None,
+        error_message: str | None = None,
     ) -> WorkflowExecution:
         # already_verified: the caller authenticated with an API key instead.
         if not already_verified and not verify_signature(webhook_secret, raw_body, signature):
             raise InvalidWebhookSignatureError("Webhook signature verification failed")
 
-        # Received and recorded for audit - dispatching to an actual
-        # internal business action per workflow_name is a documented next
-        # step (see MASTER_PROGRESS.md), not implemented here, so this is
-        # never presented as more than it is: a verified, logged receipt.
+        # Without an action the request is only recorded. With one, the
+        # caller has already run it (app.automation.actions) and passes the
+        # outcome in, so the history shows what actually happened.
         execution = WorkflowExecution(
             organization_id=organization_id,
             triggered_by_user_id=None,
             workflow_name=workflow_name,
             direction=WorkflowDirection.INBOUND,
-            status=WorkflowStatus.SUCCESS,
+            status=WorkflowStatus.FAILED if error_message else WorkflowStatus.SUCCESS,
             payload=payload,
-            response={"acknowledged": True},
+            response=response if response is not None else {"acknowledged": True},
+            error_message=error_message or "",
         )
         self.workflows.add(execution)
         await self.session.commit()

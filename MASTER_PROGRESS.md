@@ -127,6 +127,12 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - Tests: 34 new backend tests (grounding, checks, fallback with fake SDK/clock, eval runner with a scripted model, observability API), 2 new Playwright tests (`e2e/ai-observability.spec.ts`, live Groq). Migration 0008 applied to Neon and round-trip tested.
 - **Not done yet**: data retention for stored questions/answers, scheduled evaluation runs, LLM-as-judge for non-numeric claims.
 
+### Inbound n8n actions (2026-12-25)
+- The inbound webhook takes an optional `action` (`app/automation/actions.py`, a fixed allow-list): `notify` (in-app notification; links must stay inside the app), `check_alerts` (checks rules now, emails recipients, doesn't repeat open alerts) and `generate_report` (creates a report, tells members). Actions need an API key and run as its user in its organization; the shared signing secret can only record. Failures are recorded with the reason; successes are audited (`automation.action_run`).
+- Templates: the quality check and revenue alert now notify members instead of only recording; new `weekly_report.json` (Monday 08:00, also "Run now") generates a PDF. The Automation page says what each action did ("Notified 1 member…", "PDF report generated…") and refreshes for a minute after a run so n8n's reply appears.
+- Fixed a crash when a report had a metric column but no date column (also affected the Reports tab).
+- `tests/test_automation_actions.py` (7), plus a report regression test. Verified against the local n8n: Weekly report → report created and "Report ready" in the bell; Revenue threshold alert → "Revenue changed -2.63% vs the previous period" in the bell.
+
 ### Reports and Alerts pages, alert emails (2026-12-25)
 - Org-wide `/dashboard/reports` (filter by dataset and format, download) and `/dashboard/alerts` (open alerts across datasets with acknowledge/resolve, all rules with Check now, pause and email recipients, summary counts). Both in the sidebar; alert notifications link to the Alerts page.
 - Alert rules have `email_recipient_ids` (migration `0013_alert_email_recipients`, applied to Neon). Recipients must be organization members (checked on create and update); addresses are looked up when the alert fires, so people who left or were deactivated are skipped. Manual and scheduled evaluations send through the existing email sender (`app/alerts/emails.py`); the result is stored in the event's `details.emails`, and a failed email never undoes the alert.
@@ -183,7 +189,7 @@ None actively mid-implementation at time of writing.
 
 - Module 5 (remainder): model registry/versioning, prediction history, model comparison
 - Module 8 (remainder): retrieval evaluation metrics (precision/recall against a labeled set); a golden evaluation suite for document answers
-- Module 9 (remainder): live n8n verification once an instance exists; inbound-webhook dispatch to real internal actions
+- Module 9 (remainder): none. Live n8n verification and inbound actions are done.
 - Module 11 (remainder): Slack messages on trigger. Email to chosen members, in-app notifications, scheduled evaluation and the org-wide Alerts page are done.
 - Module 12 (remainder): refresh token in an HttpOnly cookie instead of localStorage. Password reset is built; real emails need `RESEND_API_KEY`.
 - Module 14: remaining ~20 of 25 frontend pages

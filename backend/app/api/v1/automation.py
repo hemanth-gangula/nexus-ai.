@@ -5,7 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.automation.actions import ACTIONS, ActionError, run_action
 from app.automation.catalog import WORKFLOWS
+from app.email.sender import EmailSender, get_email_sender
 from app.automation.n8n_client import HttpPoster, check_n8n, get_n8n_poster
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -31,6 +33,17 @@ settings = get_settings()
 
 def _get_n8n_poster_dependency() -> HttpPoster | None:
     return get_n8n_poster()
+
+
+def _get_email_sender_dependency() -> EmailSender:
+    return get_email_sender()
+
+
+@router.get("/actions")
+async def list_actions(organization_id: uuid.UUID, current_user: User = Depends(get_current_user)):
+    """What an inbound webhook can ask the app to do (`action` in the body)."""
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    return [{"name": name, "description": description} for name, description in ACTIONS.items()]
 
 
 @router.get("/workflows", response_model=list[WorkflowDefinitionOut])
@@ -97,6 +110,8 @@ async def receive_webhook(
     organization_id: uuid.UUID,
     request: Request,
     session: AsyncSession = Depends(get_db),
+    email_sender: EmailSender = Depends(_get_email_sender_dependency),
+    meta: RequestMeta = Depends(get_request_meta),
 ):
     """External callers (n8n, or anything else) authenticate one of two ways:
     - `Authorization: Bearer nxk_...`: an API key of this organization with
@@ -107,6 +122,7 @@ async def receive_webhook(
     signature = request.headers.get("X-Webhook-Signature", "")
     authorization = request.headers.get("authorization", "")
     key_verified = False
+    user = None
     if authorization.lower().startswith("bearer ") and is_api_key(authorization[7:]):
         found = await ApiKeyService(session).authenticate(authorization[7:])
         user = await UserRepository(session).get_by_id(found[0]) if found else None
@@ -121,21 +137,55 @@ async def receive_webhook(
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid JSON body") from exc
 
-    workflow_name = body.get("workflow_name", "unknown")
-    payload = body.get("payload", {})
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Body must be a JSON object")
+    workflow_name = str(body.get("workflow_name") or "unknown")[:255]
+    payload = body.get("payload") or {}
+    action = body.get("action")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="payload must be a JSON object")
 
     service = AutomationService(session, poster=None)
-    try:
-        execution = await service.handle_inbound_webhook(
-            organization_id,
-            settings.n8n_webhook_secret,
-            raw_body,
-            signature,
-            workflow_name,
-            payload,
-            already_verified=key_verified,
-        )
-    except InvalidWebhookSignatureError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+    if not action:
+        try:
+            execution = await service.handle_inbound_webhook(
+                organization_id,
+                settings.n8n_webhook_secret,
+                raw_body,
+                signature,
+                workflow_name,
+                payload,
+                already_verified=key_verified,
+            )
+        except InvalidWebhookSignatureError as exc:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+        return WorkflowExecutionOut.model_validate(execution)
 
+    # Actions change things in the app, so they run as a person: the API key's
+    # user, with the key's role. The shared signing secret isn't enough.
+    if not key_verified or user is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Running an action needs an organization API key (Authorization: Bearer nxk_...).",
+        )
+    action = str(action)[:50]
+    recorded_payload = {**payload, "action": action}
+    try:
+        result = await run_action(session, user, organization_id, action, payload, email_sender)
+    except ActionError as exc:
+        await session.rollback()
+        await service.handle_inbound_webhook(
+            organization_id, "", raw_body, "", workflow_name, recorded_payload,
+            already_verified=True, response={"action": action}, error_message=exc.message,
+        )
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    execution = await service.handle_inbound_webhook(
+        organization_id, "", raw_body, "", workflow_name, recorded_payload,
+        already_verified=True, response={"action": action, "result": result},
+    )
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.AUTOMATION_ACTION_RUN, user, "workflow_execution", execution.id,
+        {"action": action, "workflow_name": workflow_name}, meta,
+    )
     return WorkflowExecutionOut.model_validate(execution)

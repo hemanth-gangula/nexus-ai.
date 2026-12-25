@@ -103,3 +103,17 @@ async def test_download_nonexistent_report_returns_404(async_client, tmp_path, m
         params={"organization_id": org_id},
     )
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_report_with_a_metric_but_no_date_column(async_client, tmp_path, monkeypatch):
+    # Regression: the KPI has no period comparison without a date column, and
+    # building the recommendations used to crash on it (500).
+    token, org_id, dataset_id = await _setup(async_client, "report-no-date@example.com", tmp_path, monkeypatch)
+    response = await async_client.post(
+        f"/api/v1/reports/datasets/{dataset_id}/generate",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"organization_id": org_id},
+        json={"format": "json", "metric_column": "revenue"},
+    )
+    assert response.status_code == 201, response.text

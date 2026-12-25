@@ -70,7 +70,7 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 - Least privilege: a key is limited to one organization and to the lower of its own role and its creator's current role (enforced in `get_membership`, the single tenant check every endpoint uses). Owner keys don't exist.
 - Keys can't manage accounts, people, invitations or other keys (`get_session_user`), so a leaked key can't add members or mint new keys.
 - Every action taken with a key is in the audit log under its creator, with the key's prefix. Keys are rate limited per key.
-- The inbound automation webhook accepts an analyst key as an alternative to the HMAC signature.
+- The inbound automation webhook accepts an analyst key as an alternative to the HMAC signature. Only a key can run an action (`notify`, `check_alerts`, `generate_report`): actions run as the key's user, in the key's organization, from a fixed allow-list; notification links must stay inside the app. The shared signing secret can only record a request.
 
 ## Planned (tracked in MASTER_PROGRESS.md)
 

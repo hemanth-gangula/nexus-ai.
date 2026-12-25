@@ -1,6 +1,6 @@
 # n8n Workflow Templates
 
-Status (2026-12-25): **verified end to end against a real n8n 2.50.** Started from the NEXUS AI Automation page, all three workflows run in n8n, call back into the NEXUS AI API with an organization API key, and report results back (see `MASTER_PROGRESS.md`).
+Status (2026-12-25): **verified end to end against a real n8n 2.50.** Started from the NEXUS AI Automation page, all four workflows run in n8n, call back into the NEXUS AI API with an organization API key, and report results back (see `MASTER_PROGRESS.md`).
 
 ## Templates
 
@@ -9,6 +9,7 @@ Status (2026-12-25): **verified end to end against a real n8n 2.50.** Started fr
 | `scheduled_dataset_analysis.json` | Scheduled dataset analysis + data-quality notifications | Daily schedule |
 | `revenue_threshold_alert.json` | Revenue threshold alerts | Every 6 hours |
 | `webhook_triggered_task.json` | Webhook-triggered workflows + approved AI task execution | Inbound webhook |
+| `weekly_report.json` | Scheduled reports | Every Monday 08:00 |
 
 Not yet templated (tracked in `MASTER_PROGRESS.md`): scheduled reports (removed from the app's list until a template exists), anomaly notifications specifically (the pattern is identical to `revenue_threshold_alert.json` — swap the `/analytics/.../kpi` call for `/ml/.../anomalies` and the threshold condition for `anomaly_count > 0`).
 
@@ -31,6 +32,7 @@ Every template listens on a webhook that matches the app's list (`GET /api/v1/au
 | Dataset quality check | `scheduled_dataset_analysis.json` | `/webhook/scheduled-dataset-analysis` (plus its daily schedule) |
 | Revenue threshold alert | `revenue_threshold_alert.json` | `/webhook/revenue-alert` (plus its 6-hour schedule) |
 | Ask the AI agents | `webhook_triggered_task.json` | `/webhook/nexus-ai-trigger` |
+| Weekly report | `weekly_report.json` | `/webhook/weekly-report` (plus its Monday schedule) |
 
 A workflow must be **Active** in n8n for its webhook to answer; otherwise the app records "no active workflow listens on …". The first two answer immediately and keep running in n8n; the steps after the webhook call back into the NEXUS AI API, so they need the credentials in step 4 below.
 
@@ -60,7 +62,15 @@ A workflow must be **Active** in n8n for its webhook to answer; otherwise the ap
 X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_request_body))
 ```
 
-Body: `{"workflow_name": "...", "payload": {...}}`. An invalid or missing signature returns `401` — verified to fail closed even with no secret configured (see `test_automation_api.py`). A valid request is recorded in the execution history (`GET /api/v1/automation/history`) and acknowledged; it does **not** yet dispatch to an internal business action (e.g. automatically re-running an analysis) — that dispatch-by-workflow_name logic is a documented next step, not implemented, so this capability is honestly "receive, verify, and audit-log," not "fully wired automation."
+Body: `{"workflow_name": "...", "action": "...", "payload": {...}}`. An invalid or missing signature returns `401` — verified to fail closed even with no secret configured (see `test_automation_api.py`). Every request is recorded in the execution history (`GET /api/v1/automation/history`).
+
+Without `action` the request is only recorded. With one, the app does something, as the API key's user (actions need an API key):
+
+- `notify` — a notification in every member's bell. The quality check and revenue alert use it, so their findings show up in the app.
+- `check_alerts` — checks alert rules now, emailing recipients of any new alert.
+- `generate_report` — generates a report and tells members. The weekly report uses it.
+
+Payloads and errors are in `API_DOCUMENTATION.md` (Automation).
 
 ### Execution history
 

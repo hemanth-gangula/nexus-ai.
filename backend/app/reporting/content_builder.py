@@ -81,7 +81,7 @@ def build_report_content(
             f"Data quality score is {facts['data_quality_score']}/100 - review the profiling report's "
             "component breakdown before relying heavily on derived metrics."
         )
-    if kpi_result and kpi_result.get("period_comparison", {}).get("trend") == "decrease":
+    if kpi_result and (kpi_result.get("period_comparison") or {}).get("trend") == "decrease":
         recommendations.append(
             "The tracked metric declined period-over-period - review the top contributors below before "
             "taking action, since they show correlation, not confirmed cause."

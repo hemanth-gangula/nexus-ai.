@@ -88,11 +88,21 @@ All take `organization_id`.
 Rules are also checked every `ALERT_CHECK_INTERVAL_SECONDS` (default 900). A scheduled check doesn't create a new event, or send emails again, while the rule's last alert is unacknowledged. Emails go out through Resend when `RESEND_API_KEY` is set; in development without a key they are written to the server log.
 
 ### Automation (`/api/v1/automation`)
-- `GET /automation/workflows?organization_id=` — the workflows this server can start: `[{name, title, description, path, template}]` (`scheduled_dataset_analysis`, `revenue_threshold_alert`, `webhook_triggered_task`). Each matches a template in `workflows/n8n/`.
+- `GET /automation/workflows?organization_id=` — the workflows this server can start: `[{name, title, description, path, template}]` (`scheduled_dataset_analysis`, `revenue_threshold_alert`, `webhook_triggered_task`, `weekly_report`). Each matches a template in `workflows/n8n/`.
 - `GET /automation/status?organization_id=` — `{configured, reachable, detail}` from n8n's `/healthz` (3 s timeout). The n8n address appears in `detail` for admins only.
 - `POST /automation/trigger?organization_id=` — body `{workflow_name, payload, approved}`. `workflow_name` must be one from `/automation/workflows` (else 422); the server picks the webhook path, and a `workflow_path` sent by the client is ignored. **`approved` defaults to `false`** — an unapproved call records a `pending_approval` execution and sends nothing; only `approved: true` actually POSTs `payload` to `{N8N_BASE_URL}/webhook/{path}`. Errors say what to do: n8n not reachable, or no active workflow on that path (404). Always returns 201 with a `WorkflowExecution`, whose `status` is `pending_approval`/`success`/`failed` — a failed n8n connection is recorded honestly, never presented as success.
 - `GET /automation/history?organization_id=` — full execution audit trail, both directions.
-- `POST /automation/webhooks/{organization_id}` — inbound, no user session. Authenticates with either `Authorization: Bearer nxk_…` (an API key of this organization with the analyst role or higher; 401 invalid key, 403 wrong organization or role) or `X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_body))`. Without a key, 401 on a missing/invalid/unconfigured-secret signature (fails closed). Body `{workflow_name, payload}`; a verified request is recorded and acknowledged. See `workflows/n8n/README.md` for the full contract and importable workflow templates.
+- `POST /automation/webhooks/{organization_id}` — inbound, no user session. Authenticates with either `Authorization: Bearer nxk_…` (an API key of this organization with the analyst role or higher; 401 invalid key, 403 wrong organization or role) or `X-Webhook-Signature: hex(HMAC-SHA256(N8N_WEBHOOK_SECRET, raw_body))`. Without a key, 401 on a missing/invalid/unconfigured-secret signature (fails closed). Body `{workflow_name, action?, payload}`. Without `action`, a verified request is recorded and acknowledged. See `workflows/n8n/README.md` for the full contract and importable workflow templates.
+
+Optional `action` in the body asks the app to do something, as the API key's user (an API key is required; the signing secret alone can only record, `403`):
+
+| `action` | `payload` | Result |
+|---|---|---|
+| `notify` | `{title (1-120), body?, link?, min_role?}` | In-app notification to every member with at least `min_role` (default viewer). `link` must be a page inside the app (`/dashboard…`), else `422`. Returns `{notified}`. |
+| `check_alerts` | `{dataset_id?}` | Checks active alert rules now (one dataset or all), like a scheduled check: new alerts notify members and email the rule's recipients, an alert still open isn't repeated. Returns `{checked, triggered, new_alerts, failed, rules}`. |
+| `generate_report` | `{dataset_id, format?, metric_column?, groupby_column?, date_column?, include_forecast?, notify?}` | Generates a report (default PDF) and, unless `notify: false`, tells members it's ready. Returns `{report_id, format, dataset, notified}`. |
+
+Success returns `201` with the execution, whose `response` is `{action, result}`. An unknown action is `400`, a bad payload `422`, a dataset outside the organization `404`; failures are recorded in the history with the reason. Every action is audited (`automation.action_run`, with the key's prefix). `GET /automation/actions` lists them.
 
 ### API keys (`/api/v1/organizations/{organization_id}/api-keys`)
 For n8n and scripts. Send as `Authorization: Bearer nxk_…` on any organization endpoint.

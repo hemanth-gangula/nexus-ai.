@@ -101,7 +101,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ workflow_name: \"revenue_threshold_alert\", payload: { growth_rate_percent: $json.period_comparison.growth_rate_percent } }) }}",
+        "jsonBody": "={{ JSON.stringify({ workflow_name: \"revenue_threshold_alert\", action: \"notify\", payload: { title: \"Revenue changed \" + $json.period_comparison.growth_rate_percent + \"% vs the previous period\", body: \"The n8n revenue check found a change below the \" + $env.NEXUS_ALERT_THRESHOLD_PERCENT + \"% threshold.\", link: \"/dashboard/datasets/\" + $env.NEXUS_DATASET_ID + \"/analytics\", growth_rate_percent: $json.period_comparison.growth_rate_percent } }) }}",
         "options": {}
       },
       "name": "Notify NEXUS AI",

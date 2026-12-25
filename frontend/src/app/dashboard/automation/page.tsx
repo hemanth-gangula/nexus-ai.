@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Play, RefreshCw, Send, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -55,11 +56,18 @@ export default function AutomationPage() {
       (await apiClient.get<WorkflowExecutionOut[]>("/automation/history", { params: { organization_id: organizationId } }))
         .data,
     enabled: !!organizationId,
+    // n8n's reply arrives a few seconds after a run: keep checking for a minute after one.
+    refetchInterval: (query) => {
+      const latestRun = query.state.data?.find((e) => e.direction === "outbound" && e.status === "success");
+      return latestRun && Date.now() - new Date(latestRun.created_at).getTime() < 60_000 ? 3_000 : false;
+    },
   });
 
   const workflows = workflowsQuery.data ?? [];
   const current = workflows.find((w) => w.name === selected) ?? workflows[0];
-  const titleOf = (name: string) => workflows.find((w) => w.name === name)?.title ?? name;
+  const titleOf = (name: string) =>
+    workflows.find((w) => w.name === name)?.title ??
+    name.replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
   const n8nDown = statusQuery.data ? !statusQuery.data.reachable : false;
   // "Ask the AI agents" sends a question to n8n, which passes it to /agents/ask.
   const needsQuestion = current?.name === "webhook_triggered_task";
@@ -218,7 +226,10 @@ export default function AutomationPage() {
                   <div className="mt-0.5 text-xs text-muted-foreground">Asked: {exec.payload.question}</div>
                 )}
                 {typeof exec.response?.final_answer === "string" && <WorkflowAnswer text={exec.response.final_answer} />}
-                {exec.direction === "inbound" && Object.keys(exec.payload ?? {}).length > 0 && (
+                {exec.direction === "inbound" && typeof exec.response?.action === "string" && exec.status === "success" && (
+                  <ActionOutcome exec={exec} />
+                )}
+                {exec.direction === "inbound" && typeof exec.response?.action !== "string" && Object.keys(exec.payload ?? {}).length > 0 && (
                   <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{JSON.stringify(exec.payload)}</div>
                 )}
                 {exec.status === "failed" && exec.error_message && (
@@ -240,7 +251,11 @@ export default function AutomationPage() {
                   </button>
                 )}
                 <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[exec.status]}`}>
-                  {exec.direction === "inbound" && exec.status === "success" ? "Received" : STATUS_LABEL[exec.status]}
+                  {exec.direction === "inbound" && exec.status === "success"
+                    ? typeof exec.response?.action === "string"
+                      ? "Done"
+                      : "Received"
+                    : STATUS_LABEL[exec.status]}
                 </span>
               </div>
             </li>
@@ -307,6 +322,49 @@ function N8nStatusBanner({
 }
 
 /** The agents' answer, returned by n8n: a short preview that expands. */
+/** What an inbound action (n8n asking the app to do something) actually did. */
+function ActionOutcome({ exec }: { exec: WorkflowExecutionOut }) {
+  const action = exec.response?.action as string;
+  const result = (exec.response?.result ?? {}) as Record<string, unknown>;
+  const payload = exec.payload ?? {};
+  let text: React.ReactNode;
+  if (action === "notify") {
+    const n = Number(result.notified ?? 0);
+    text = (
+      <>
+        Notified {n} {n === 1 ? "member" : "members"}: “{String(payload.title ?? "")}”
+      </>
+    );
+  } else if (action === "check_alerts") {
+    text = (
+      <>
+        Checked {String(result.checked ?? 0)} alert rules: {String(result.triggered ?? 0)} triggered,{" "}
+        {String(result.new_alerts ?? 0)} new
+        {Number(result.failed ?? 0) > 0 && `, ${result.failed} could not be checked`} ·{" "}
+        <Link href="/dashboard/alerts" className="link">
+          Alerts
+        </Link>
+      </>
+    );
+  } else if (action === "generate_report") {
+    text = (
+      <>
+        {String(result.format ?? "").toUpperCase()} report generated for {String(result.dataset ?? "the dataset")} ·{" "}
+        <Link href="/dashboard/reports" className="link">
+          Reports
+        </Link>
+      </>
+    );
+  } else {
+    text = <>Ran {action}</>;
+  }
+  return (
+    <div className="mt-0.5 text-xs text-muted-foreground" data-testid="automation-action-outcome" data-action={action}>
+      {text}
+    </div>
+  );
+}
+
 function WorkflowAnswer({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const plain = text.replace(/\*\*/g, "").trim();

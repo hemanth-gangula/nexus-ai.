@@ -1,0 +1,99 @@
+{
+  "name": "NEXUS AI - Weekly Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "name": "Every Monday 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "schedule-trigger-weekly-report"
+    },
+    {
+      "parameters": {
+        "path": "weekly-report",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      },
+      "name": "Run Now (from NEXUS AI)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        480
+      ],
+      "id": "webhook-weekly-report",
+      "webhookId": "weekly-report"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/automation/webhooks/{{$env.NEXUS_ORGANIZATION_ID}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow_name: \"weekly_report\", action: \"generate_report\", payload: { dataset_id: $env.NEXUS_DATASET_ID, format: \"pdf\", metric_column: $env.NEXUS_REVENUE_COLUMN || null, date_column: $env.NEXUS_DATE_COLUMN || null, include_forecast: false } }) }}",
+        "options": {}
+      },
+      "name": "Generate Report in NEXUS AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        380
+      ],
+      "id": "http-request-weekly-report",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "nexusApiKey",
+          "name": "NEXUS AI API key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "Generate Report in NEXUS AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now (from NEXUS AI)": {
+      "main": [
+        [
+          {
+            "node": "Generate Report in NEXUS AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

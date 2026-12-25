@@ -39,5 +39,12 @@ WORKFLOWS: dict[str, WorkflowDefinition] = {
             description="Sends a question to the NEXUS AI agents and returns their answer to n8n.",
             template="webhook_triggered_task.json",
         ),
+        WorkflowDefinition(
+            name="weekly_report",
+            path="weekly-report",
+            title="Weekly report",
+            description="Generates a PDF report for the dataset and tells members it's ready. Also runs every Monday at 08:00 in n8n.",
+            template="weekly_report.json",
+        ),
     )
 }

@@ -156,3 +156,10 @@
 - New Reports page: every report in the organization in one place, filterable by dataset and format, with download.
 - New Alerts page: open alerts across every dataset with acknowledge and resolve, all rules with "Check now" and pause, and counts of open alerts, active rules and rules that send email. Alert notifications now open this page.
 - Alert rules can email chosen members when they trigger (pick people when creating a rule, or with "Emails" on the Alerts page). Only members of the organization can be chosen, and people who leave stop getting them. Scheduled checks email too, but don't repeat while an alert is unacknowledged. Real emails need `RESEND_API_KEY`; without it, development writes them to the server log.
+
+## 2026-12-25 — n8n can run actions in the app
+
+- n8n workflows can now ask NEXUS AI to do things, not just report back: send members a notification, check alert rules, or generate a report. They need an organization API key and run with its access.
+- The dataset quality check and revenue alert now put their findings in everyone's notification bell. New "Weekly report" workflow generates a PDF every Monday (or on "Run now") and tells members it's ready.
+- The Automation page says what each n8n reply did and updates by itself after a run.
+- Fixed: generating a report with a metric but no date column failed.
