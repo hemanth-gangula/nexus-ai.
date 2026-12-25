@@ -14,6 +14,7 @@ export interface AlertRuleOut {
   condition: AlertCondition | null;
   threshold_value: number | null;
   anomaly_columns: string[];
+  email_recipient_ids: string[];
   severity: AlertSeverity;
   is_active: boolean;
   created_at: string;

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { downloadReport } from "@/lib/reports";
 import type { DatasetOut } from "@/types/dataset";
 import type { ReportOut } from "@/types/reports";
 
@@ -64,25 +65,6 @@ export default function DatasetReportsPage() {
     },
     onError: (error) => toast.error(extractErrorMessage(error)),
   });
-
-  async function downloadReport(report: ReportOut) {
-    try {
-      const response = await apiClient.get(`/reports/${report.id}/download`, {
-        params: { organization_id: organizationId },
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `nexus-report-${report.id}.${report.format === "excel" ? "xlsx" : report.format}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (error) {
-      toast.error(extractErrorMessage(error));
-    }
-  }
 
   const columnNames = datasetQuery.data?.columns.map((c) => c.name) ?? [];
 
@@ -169,7 +151,7 @@ export default function DatasetReportsPage() {
               className="flex items-center justify-between rounded-lg border border-border bg-card shadow-card px-4 py-3 text-sm"
             >
               <span className="uppercase text-foreground/75">{report.format}</span>
-              <button onClick={() => downloadReport(report)} data-testid="download-report-button" className="link">
+              <button onClick={() => downloadReport(report, organizationId)} data-testid="download-report-button" className="link">
                 Download
               </button>
             </li>

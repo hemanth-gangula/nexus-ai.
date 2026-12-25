@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AlertRecipientPicker, recipientSummary, useOrgMembers } from "@/components/alert-recipients";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type {
@@ -42,6 +43,8 @@ export default function DatasetAlertsPage() {
   const [condition, setCondition] = useState<AlertCondition>("gt");
   const [thresholdValue, setThresholdValue] = useState("");
   const [anomalyColumns, setAnomalyColumns] = useState<string[]>([]);
+  const [recipients, setRecipients] = useState<string[]>([]);
+  const members = useOrgMembers(organizationId);
 
   const datasetQuery = useQuery({
     queryKey: ["dataset", organizationId, params.id],
@@ -89,6 +92,7 @@ export default function DatasetAlertsPage() {
           name,
           metric_type: metricType,
           severity,
+          email_recipient_ids: recipients,
           ...(metricType === "threshold"
             ? {
                 metric_column: metricColumn,
@@ -107,6 +111,7 @@ export default function DatasetAlertsPage() {
       setName("");
       setThresholdValue("");
       setAnomalyColumns([]);
+      setRecipients([]);
       queryClient.invalidateQueries({ queryKey: ["alert-rules", organizationId, params.id] });
     },
     onError: (error) => toast.error(extractErrorMessage(error)),
@@ -311,6 +316,8 @@ export default function DatasetAlertsPage() {
             </div>
           )}
 
+          <AlertRecipientPicker organizationId={organizationId} value={recipients} onChange={setRecipients} />
+
           <button
             type="submit"
             data-testid="create-alert-rule-button"
@@ -342,7 +349,8 @@ export default function DatasetAlertsPage() {
                   {rule.metric_type === "threshold"
                     ? `${rule.metric_column} (${rule.aggregation}) ${rule.condition} ${rule.threshold_value}`
                     : `anomaly across ${rule.anomaly_columns.join(", ")}`}{" "}
-                  · {rule.severity} · {rule.is_active ? "active" : "paused"}
+                  · {rule.severity} · {rule.is_active ? "active" : "paused"} ·{" "}
+                  {recipientSummary(rule.email_recipient_ids ?? [], members.data)}
                   {(ruleEventCounts.get(rule.id) ?? 0) > 0 && ` · ${ruleEventCounts.get(rule.id)} triggered`}
                 </div>
               </div>

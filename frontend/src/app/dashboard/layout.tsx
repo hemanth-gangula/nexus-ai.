@@ -3,10 +3,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
+  BellRing,
   Bot,
   ChevronRight,
   ChevronsUpDown,
   Database,
+  FileChartColumn,
   FileText,
   Home,
   KeyRound,
@@ -47,6 +49,8 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
       { href: "/dashboard/datasets", label: "Datasets", icon: Database, count: "datasets" },
       { href: "/dashboard/documents", label: "Documents", icon: FileText, count: "documents" },
+      { href: "/dashboard/reports", label: "Reports", icon: FileChartColumn },
+      { href: "/dashboard/alerts", label: "Alerts", icon: BellRing },
     ],
   },
   {

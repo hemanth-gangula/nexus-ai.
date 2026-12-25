@@ -79,6 +79,9 @@ class AlertRule(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # Anomaly-type field - empty for threshold-type rules.
     anomaly_columns: Mapped[list] = mapped_column(JSON, default=list)
 
+    # Members (user ids, as strings) emailed when the rule triggers.
+    email_recipient_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+
 
 class AlertEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """One triggered instance of an AlertRule - `created_at` (from

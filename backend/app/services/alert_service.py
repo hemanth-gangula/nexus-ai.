@@ -4,17 +4,34 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.alerts.emails import member_ids, send_alert_emails
 from app.alerts.evaluator import evaluate_anomaly_rule, evaluate_threshold_rule
+from app.email.sender import EmailSender
 from app.models.alert import AlertEvent, AlertEventStatus, AlertMetricType, AlertRule
 from app.repositories.alert_repository import AlertEventRepository, AlertRuleRepository
 from app.services.notification_service import NotificationService
 
 
+class InvalidRecipientsError(ValueError):
+    pass
+
+
 class AlertService:
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession, email_sender: EmailSender | None = None):
         self.session = session
         self.rules = AlertRuleRepository(session)
         self.events = AlertEventRepository(session)
+        # None: no emails (e.g. a caller that only manages rules).
+        self.email_sender = email_sender
+
+    async def clean_recipients(self, organization_id: uuid.UUID, user_ids: list[uuid.UUID]) -> list[str]:
+        """Recipients must be current members of the organization: a rule
+        can't be used to email arbitrary addresses."""
+        unique = list(dict.fromkeys(user_ids))
+        members = await member_ids(self.session, organization_id, unique)
+        if len(members) != len(unique):
+            raise InvalidRecipientsError("Alert emails can only go to members of this organization.")
+        return [str(u) for u in unique]
 
     async def create_rule(
         self,
@@ -23,6 +40,10 @@ class AlertService:
         dataset_id: uuid.UUID,
         rule_data: dict,
     ) -> AlertRule:
+        rule_data = dict(rule_data)
+        rule_data["email_recipient_ids"] = await self.clean_recipients(
+            organization_id, rule_data.get("email_recipient_ids") or []
+        )
         rule = AlertRule(
             organization_id=organization_id,
             dataset_id=dataset_id,
@@ -34,6 +55,11 @@ class AlertService:
         return rule
 
     async def update_rule(self, rule: AlertRule, updates: dict) -> AlertRule:
+        updates = dict(updates)
+        if updates.get("email_recipient_ids") is not None:
+            updates["email_recipient_ids"] = await self.clean_recipients(
+                rule.organization_id, updates["email_recipient_ids"]
+            )
         for field, value in updates.items():
             if value is not None:
                 setattr(rule, field, value)
@@ -87,9 +113,13 @@ class AlertService:
             kind="alert.triggered",
             title=f"Alert: {rule.name}",
             body=result["message"],
-            link=f"/dashboard/datasets/{rule.dataset_id}/alerts",
+            link="/dashboard/alerts",
         )
         await self.session.commit()
+        if self.email_sender is not None and rule.email_recipient_ids:
+            outcome = await send_alert_emails(self.session, self.email_sender, rule, event)
+            event.details = {**(event.details or {}), "emails": outcome}
+            await self.session.commit()
         return True, result["message"], result["observed_value"], event
 
     async def set_event_status(self, event: AlertEvent, new_status: AlertEventStatus) -> AlertEvent:

@@ -127,6 +127,11 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - Tests: 34 new backend tests (grounding, checks, fallback with fake SDK/clock, eval runner with a scripted model, observability API), 2 new Playwright tests (`e2e/ai-observability.spec.ts`, live Groq). Migration 0008 applied to Neon and round-trip tested.
 - **Not done yet**: data retention for stored questions/answers, scheduled evaluation runs, LLM-as-judge for non-numeric claims.
 
+### Reports and Alerts pages, alert emails (2026-12-25)
+- Org-wide `/dashboard/reports` (filter by dataset and format, download) and `/dashboard/alerts` (open alerts across datasets with acknowledge/resolve, all rules with Check now, pause and email recipients, summary counts). Both in the sidebar; alert notifications link to the Alerts page.
+- Alert rules have `email_recipient_ids` (migration `0013_alert_email_recipients`, applied to Neon). Recipients must be organization members (checked on create and update); addresses are looked up when the alert fires, so people who left or were deactivated are skipped. Manual and scheduled evaluations send through the existing email sender (`app/alerts/emails.py`); the result is stored in the event's `details.emails`, and a failed email never undoes the alert.
+- `tests/test_alert_emails.py` (6), `e2e/org-reports-and-alerts.spec.ts` (1). Verified in the browser on the local account: choosing a recipient, Check now, "1 sent", and the email written to the dev log (no `RESEND_API_KEY`, so nothing was actually sent).
+
 ### n8n checked against a real instance (2026-12-25)
 - n8n 2.50.18 installed locally (outside the repo), the three templates imported and published from the CLI, n8n started on :5678. The Automation page shows "Connected to n8n"; "Run now" on Dataset quality check and Revenue threshold alert is recorded as "Sent to n8n" and the runs appear in n8n.
 - Fixed `webhook_triggered_task.json`: its webhook replied from the last node while the workflow uses a Respond to Webhook node, which n8n rejects ("Unused Respond to Webhook node"). It now uses `responseMode: responseNode`.
@@ -179,7 +184,7 @@ None actively mid-implementation at time of writing.
 - Module 5 (remainder): model registry/versioning, prediction history, model comparison
 - Module 8 (remainder): retrieval evaluation metrics (precision/recall against a labeled set); a golden evaluation suite for document answers
 - Module 9 (remainder): live n8n verification once an instance exists; inbound-webhook dispatch to real internal actions
-- Module 11 (remainder): outbound (email/Slack) dispatch on trigger, approval-gated. In-app notifications and scheduled evaluation are done.
+- Module 11 (remainder): Slack messages on trigger. Email to chosen members, in-app notifications, scheduled evaluation and the org-wide Alerts page are done.
 - Module 12 (remainder): refresh token in an HttpOnly cookie instead of localStorage. Password reset is built; real emails need `RESEND_API_KEY`.
 - Module 14: remaining ~20 of 25 frontend pages
 - Module 15: Deployment (production images and CI written; nothing deployed; images not built locally because Docker isn't installed)

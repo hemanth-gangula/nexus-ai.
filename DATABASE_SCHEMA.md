@@ -54,6 +54,12 @@ A run: `suite`, `model`, `status`, `case_count`, `passed_count`, `metrics` (JSON
 ### refresh_tokens (migration 0009)
 `id` (the token's `jti`), `user_id`, `family_id` (one per sign-in), `expires_at`, `revoked_at`, `user_agent`, timestamps. A row is revoked when the token is exchanged, signed out, or its family is revoked after reuse.
 
+### reports
+`organization_id`, `dataset_id`, `generated_by_user_id`, `format` (pdf | excel | csv | json), `storage_path`, `parameters` (JSON: metric, group-by and date columns, forecast), timestamps.
+
+### alert_rules / alert_events
+A rule: `organization_id`, `dataset_id`, `created_by_user_id`, `name`, `metric_type` (threshold | anomaly), `severity`, `is_active`, threshold fields (`metric_column`, `aggregation`, `condition`, `threshold_value`), `anomaly_columns` (JSON), `email_recipient_ids` (JSON list of member user ids, migration 0013). An event: `alert_rule_id`, `organization_id`, `observed_value`, `message`, `severity`, `status` (triggered | acknowledged | resolved), `details` (JSON; `emails: {sent, failed}` when emails went out), timestamps.
+
 ### api_keys (migration 0012)
 `organization_id` (cascade), `created_by_user_id`, `name`, `prefix` (first 12 characters, for display), `key_hash` (SHA-256 of the secret, unique), `role` (viewer | analyst | admin), `expires_at`, `last_used_at` (updated at most once a minute), `revoked_at`, timestamps.
 

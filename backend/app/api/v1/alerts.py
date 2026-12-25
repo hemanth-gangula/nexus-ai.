@@ -19,12 +19,17 @@ from app.schemas.alerts import (
     EvaluateAlertResponse,
     UpdateAlertRuleRequest,
 )
-from app.services.alert_service import AlertService
+from app.email.sender import EmailSender, get_email_sender
+from app.services.alert_service import AlertService, InvalidRecipientsError
 from app.models.membership import OrgRole
 from app.security.rbac import require_org_role
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
+
+
+def _get_email_sender_dependency() -> EmailSender:
+    return get_email_sender()
 
 
 async def _load_dataset_df(session: AsyncSession, dataset_id: uuid.UUID, organization_id: uuid.UUID) -> pd.DataFrame:
@@ -54,7 +59,10 @@ async def create_alert_rule(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
 
     service = AlertService(session)
-    rule = await service.create_rule(organization_id, current_user.id, dataset_id, body.model_dump())
+    try:
+        rule = await service.create_rule(organization_id, current_user.id, dataset_id, body.model_dump())
+    except InvalidRecipientsError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     await AuditService(session).record_and_commit(
         organization_id, AuditAction.ALERT_RULE_CREATED, current_user, "alert_rule", rule.id,
         {"name": rule.name, "dataset_id": str(dataset_id)}, meta,
@@ -89,7 +97,10 @@ async def update_alert_rule(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert rule not found")
 
     service = AlertService(session)
-    rule = await service.update_rule(rule, body.model_dump())
+    try:
+        rule = await service.update_rule(rule, body.model_dump())
+    except InvalidRecipientsError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     await AuditService(session).record_and_commit(
         organization_id, AuditAction.ALERT_RULE_UPDATED, current_user, "alert_rule", rule.id,
         {"name": rule.name, "changes": body.model_dump(mode="json", exclude_unset=True)}, meta,
@@ -124,6 +135,7 @@ async def evaluate_alert_rule(
     organization_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    email_sender: EmailSender = Depends(_get_email_sender_dependency),
 ):
     require_org_role(current_user, organization_id, OrgRole.ANALYST)
     rule = await AlertRuleRepository(session).get_by_id_for_org(rule_id, organization_id)
@@ -132,7 +144,7 @@ async def evaluate_alert_rule(
 
     df = await _load_dataset_df(session, rule.dataset_id, organization_id)
 
-    service = AlertService(session)
+    service = AlertService(session, email_sender=email_sender)
     try:
         triggered, message, observed_value, event = await service.evaluate_rule(rule, df)
     except AlertEvaluationError as exc:

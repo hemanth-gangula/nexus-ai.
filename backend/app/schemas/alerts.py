@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.alert import AlertAggregation, AlertCondition, AlertEventStatus, AlertMetricType, AlertSeverity
 
@@ -15,6 +15,7 @@ class CreateAlertRuleRequest(BaseModel):
     condition: AlertCondition | None = None
     threshold_value: float | None = None
     anomaly_columns: list[str] = []
+    email_recipient_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _validate_shape_matches_metric_type(self):
@@ -33,6 +34,8 @@ class UpdateAlertRuleRequest(BaseModel):
     is_active: bool | None = None
     threshold_value: float | None = None
     severity: AlertSeverity | None = None
+    # An empty list stops the emails; omit it to leave recipients unchanged.
+    email_recipient_ids: list[uuid.UUID] | None = Field(default=None, max_length=20)
 
 
 class AlertRuleOut(BaseModel):
@@ -45,6 +48,7 @@ class AlertRuleOut(BaseModel):
     condition: AlertCondition | None
     threshold_value: float | None
     anomaly_columns: list[str]
+    email_recipient_ids: list[uuid.UUID] = []
     severity: AlertSeverity
     is_active: bool
     created_at: datetime

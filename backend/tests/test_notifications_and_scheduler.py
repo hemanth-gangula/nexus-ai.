@@ -43,7 +43,7 @@ async def test_triggered_alert_notifies_every_member(async_client, tmp_path, mon
         alert = [n for n in body["items"] if n["kind"] == "alert.triggered"]
         assert len(alert) == 1
         assert alert[0]["title"] == "Alert: Revenue too high"
-        assert alert[0]["link"] == f"/dashboard/datasets/{dataset_id}/alerts"
+        assert alert[0]["link"] == "/dashboard/alerts"
         assert body["unread"] >= 1
 
 

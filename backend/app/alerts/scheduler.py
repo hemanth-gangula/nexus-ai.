@@ -13,6 +13,7 @@ import pandas as pd
 from sqlalchemy import select
 
 from app.alerts.evaluator import AlertEvaluationError
+from app.email.sender import get_email_sender
 from app.models.alert import AlertRule
 from app.models.dataset import Dataset
 from app.services.alert_service import AlertService
@@ -31,7 +32,7 @@ async def evaluate_active_rules(session) -> dict:
     summary = {"checked": 0, "triggered": 0, "new_events": 0, "failed": 0}
     rules = (await session.execute(select(AlertRule).where(AlertRule.is_active.is_(True)))).scalars().all()
     frames: dict[uuid.UUID, pd.DataFrame] = {}
-    service = AlertService(session)
+    service = AlertService(session, email_sender=get_email_sender())
     for rule in rules:
         summary["checked"] += 1
         try:

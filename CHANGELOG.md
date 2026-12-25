@@ -150,3 +150,9 @@
 - Admins can create organization API keys (Organization → API keys) for n8n and scripts. A key works in one organization, never has more access than its creator, can't manage people or other keys, and can be revoked at any time. Its secret is shown once.
 - The n8n templates now authenticate with an API key and run end to end against a real n8n: the dataset quality check and revenue alert run fully and report back, and "Ask the AI agents" takes your question on the Automation page and shows the agents' answer in the history.
 - Fixed the n8n templates for n8n 2.x (request bodies, profiling call, condition steps, response mode).
+
+## 2026-12-25 — Reports and Alerts pages, alert emails
+
+- New Reports page: every report in the organization in one place, filterable by dataset and format, with download.
+- New Alerts page: open alerts across every dataset with acknowledge and resolve, all rules with "Check now" and pause, and counts of open alerts, active rules and rules that send email. Alert notifications now open this page.
+- Alert rules can email chosen members when they trigger (pick people when creating a rule, or with "Emails" on the Alerts page). Only members of the organization can be chosen, and people who leave stop getting them. Scheduled checks email too, but don't repeat while an alert is unacknowledged. Real emails need `RESEND_API_KEY`; without it, development writes them to the server log.
