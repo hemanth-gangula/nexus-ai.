@@ -11,6 +11,12 @@ from app.models.user import User
 from app.security.jwt import TokenError, create_access_token, create_refresh_token, decode_claims, refresh_token_lifetime
 
 
+# Two tabs that load at the same moment both refresh with the same cookie.
+# The second one, arriving within this window of the first, is let through
+# (the session is still live) instead of being taken for a stolen token.
+REUSE_GRACE_SECONDS = 20
+
+
 class RefreshRejected(Exception):
     """The refresh token can't be used; the client must sign in again."""
 
@@ -56,7 +62,11 @@ class TokenService:
         if row is None or row.user_id != claims["sub"]:
             raise RefreshRejected("Invalid refresh token")
         if row.revoked_at is not None:
-            # Reuse of a token that was already exchanged: treat as stolen.
+            if await self._recently_rotated(row):
+                user = await self.session.get(User, row.user_id)
+                if user is not None and user.is_active and claims.get("ver", 0) == user.token_version:
+                    return await self.issue(user, family_id=row.family_id, user_agent=user_agent)
+            # Reuse of a token that was exchanged a while ago: treat as stolen.
             await self.revoke_family(row.family_id)
             raise RefreshRejected("This session was ended. Please sign in again.")
         if _aware(row.expires_at) <= _now():
@@ -68,6 +78,22 @@ class TokenService:
 
         row.revoked_at = _now()
         return await self.issue(user, family_id=row.family_id, user_agent=user_agent)
+
+    async def _recently_rotated(self, row: RefreshToken) -> bool:
+        """Exchanged moments ago, and the session it belongs to is still
+        live (a sign-out revokes the whole family, leaving nothing live)."""
+        if (_now() - _aware(row.revoked_at)).total_seconds() > REUSE_GRACE_SECONDS:
+            return False
+        live = await self.session.scalar(
+            select(RefreshToken.id)
+            .where(
+                RefreshToken.family_id == row.family_id,
+                RefreshToken.revoked_at.is_(None),
+                RefreshToken.expires_at > _now(),
+            )
+            .limit(1)
+        )
+        return live is not None
 
     async def revoke_family(self, family_id: uuid.UUID) -> None:
         await self.session.execute(

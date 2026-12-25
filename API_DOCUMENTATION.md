@@ -8,14 +8,16 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `GET /api/v1/health` — app status, `database_configured`, `groq_configured` flags.
 
 ### Auth (`/api/v1/auth`)
-- `POST /auth/register` — body `{email, password, full_name, organization_name}` → creates a new org (caller becomes OWNER) + user, returns `{access_token, refresh_token}`. 409 on duplicate email.
-- `POST /auth/login` — body `{email, password}` → tokens. 401 on bad credentials.
-- `POST /auth/refresh` — body `{refresh_token}` → a new `{access_token, refresh_token}` pair. Each refresh token works once; reusing one returns 401 and ends that whole session. 30/min per IP.
+- Sessions: sign-in responses return `{access_token, token_type}` and set the refresh token as an HttpOnly cookie, `nexus_refresh` (path `/api/v1/auth`; see `SECURITY.md`). Browsers must send requests with credentials (`withCredentials` / `credentials: "include"`).
+- `POST /auth/register` — body `{email, password, full_name, organization_name}` → creates a new org (caller becomes OWNER) + user, returns the access token and sets the cookie. 409 on duplicate email.
+- `POST /auth/login` — body `{email, password}` → access token and cookie. 401 on bad credentials.
+- `POST /auth/refresh` — no body needed: exchanges the cookie for a new access token and a new cookie. Each refresh token works once. Reusing one returns 401, ends that whole session and removes the cookie; within 20 s of its exchange it is accepted once more, so tabs that load together stay signed in. 401 without a cookie; 403 from an origin outside `CORS_ALLOWED_ORIGINS`. A body `{refresh_token}` is still accepted, for sessions started before the cookie existed. 30/min per IP.
 - `POST /auth/forgot-password` — body `{email}` → `202` whether or not the email has an account (no account discovery). Emails a one-time link to `FRONTEND_BASE_URL/reset-password?token=…`, valid `PASSWORD_RESET_EXPIRE_MINUTES` (60). A new request cancels older links. 5/min per IP.
 - `POST /auth/reset-password/check` — body `{token}` → `204` if the link is still usable, `400` otherwise.
 - `POST /auth/reset-password` — body `{token, new_password}` → `204`; signs out every session. `400` for a used, expired or unknown link. Audited.
-- `POST /auth/logout` — body `{refresh_token}` → `204` (always); the session can't be refreshed afterwards.
-- `POST /auth/logout-all` (signed in) → `204`; every access and refresh token of the user stops working.
+- `POST /auth/logout` → `204` (always), using the cookie (or a legacy body `{refresh_token}`); the session can't be refreshed afterwards and the cookie is removed. 403 from an origin outside `CORS_ALLOWED_ORIGINS`.
+- `POST /auth/logout-all` (signed in) → `204`; every access and refresh token of the user stops working, and the cookie is removed.
+- `POST /auth/change-password` → access token for this session, plus a new cookie.
 - `GET /auth/me` — bearer auth required → current user + memberships (org id/name/role).
 
 - `POST /auth/change-password` (signed in) — body `{current_password, new_password}` → `200` with fresh tokens for this session; every other session is signed out. `400` if the current password is wrong. Audited.

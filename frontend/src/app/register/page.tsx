@@ -39,7 +39,7 @@ function RegisterForm() {
   const searchParams = useSearchParams();
   const inviteToken = searchParams.get("invite");
   const invitedEmail = searchParams.get("email") ?? "";
-  const setTokens = useAuthStore((s) => s.setTokens);
+  const setAccessToken = useAuthStore((s) => s.setAccessToken);
   const setUser = useAuthStore((s) => s.setUser);
 
   const {
@@ -59,7 +59,7 @@ function RegisterForm() {
         ? { full_name: values.full_name, email: values.email, password: values.password, invite_token: inviteToken }
         : values;
       const { data } = await apiClient.post<TokenResponse>("/auth/register", payload);
-      setTokens(data.access_token, data.refresh_token);
+      setAccessToken(data.access_token);
 
       const me = await apiClient.get<UserOut>("/auth/me", {
         headers: { Authorization: `Bearer ${data.access_token}` },

@@ -201,7 +201,8 @@ test.describe("document and agent workflows against the real database", () => {
     await expect(page.getByTestId("document-row")).toHaveCount(1, { timeout: 30_000 });
 
     await page.getByTestId("search-quality-link").click();
-    await expect(page.getByTestId("eval-no-cases")).toBeVisible();
+    // First visit compiles the page in dev mode: give it the dashboard's headroom.
+    await expect(page.getByTestId("eval-no-cases")).toBeVisible({ timeout: DASHBOARD_TIMEOUT });
     await expect(page.getByTestId("run-evaluation")).toBeDisabled();
 
     await page.getByTestId("eval-question").fill("How much money did we make in the third quarter?");

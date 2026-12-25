@@ -45,17 +45,20 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
+    """The access token only: the refresh token is set as an HttpOnly cookie."""
+
     access_token: str
-    refresh_token: str
     token_type: str = "bearer"
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str = Field(max_length=4096)
+    # Sessions now use the cookie. A token in the body is still accepted so
+    # a browser signed in before the cookie existed can move over to it once.
+    refresh_token: str | None = Field(default=None, max_length=4096)
 
 
 class LogoutRequest(BaseModel):
-    refresh_token: str = Field(max_length=4096)
+    refresh_token: str | None = Field(default=None, max_length=4096)
 
 
 class MembershipOut(BaseModel):

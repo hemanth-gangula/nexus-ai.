@@ -43,6 +43,31 @@ test("full register -> dashboard -> logout -> login round trip against the real 
   await expect(page.getByTestId("current-user-email")).toHaveText(email);
 });
 
+test("the session survives a reload through the HttpOnly cookie, with no token in localStorage", async ({ page, context }) => {
+  const email = uniqueEmail("e2e-cookie");
+  await registerNewAccount(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
+
+  const stored = await page.evaluate(() => localStorage.getItem("nexus-ai-auth") ?? "");
+  expect(stored).not.toContain("eyJ"); // no JWT of any kind
+  expect(await page.evaluate(() => document.cookie)).not.toContain("nexus_refresh");
+  const cookie = (await context.cookies()).find((c) => c.name === "nexus_refresh");
+  expect(cookie?.httpOnly).toBe(true);
+  expect(cookie?.path).toBe("/api/v1/auth");
+
+  await page.reload();
+  await expect(page.getByTestId("current-user-email")).toHaveText(email, { timeout: DASHBOARD_TIMEOUT });
+
+  // Signing out removes the cookie, so a reload no longer restores anything.
+  await page.getByTestId("logout").click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect
+    .poll(async () => (await context.cookies()).some((c) => c.name === "nexus_refresh"), { timeout: 10_000 })
+    .toBe(false);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("registering with an already-used email shows a clear error, not a crash", async ({ page }) => {
   const email = uniqueEmail("e2e-duplicate");
 

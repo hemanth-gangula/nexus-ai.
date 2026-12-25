@@ -2,7 +2,8 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session_user
@@ -23,6 +24,12 @@ from app.schemas.auth import (
     UserOut,
 )
 from app.security.rate_limit import AUTH_LIMIT, ip_key, limiter
+from app.security.refresh_cookie import (
+    clear_refresh_cookie,
+    read_refresh_cookie,
+    require_allowed_origin,
+    set_refresh_cookie,
+)
 from app.services.audit_service import RequestMeta, get_request_meta
 from app.services.auth_service import AuthService
 from app.services.organization_service import OrgServiceError
@@ -37,6 +44,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @limiter.limit(AUTH_LIMIT, key_func=ip_key)
 async def register(
     request: Request,
+    response: Response,
     data: RegisterRequest,
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
@@ -50,13 +58,15 @@ async def register(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
     access_token, refresh_token = await service.issue_tokens(user)
-    return TokenResponse(access_token=access_token, refresh_token=refresh_token)
+    set_refresh_cookie(response, refresh_token)
+    return TokenResponse(access_token=access_token)
 
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit(AUTH_LIMIT, key_func=ip_key)
 async def login(
     request: Request,
+    response: Response,
     data: LoginRequest,
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
@@ -68,36 +78,59 @@ async def login(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
     access_token, refresh_token = await service.issue_tokens(user)
-    return TokenResponse(access_token=access_token, refresh_token=refresh_token)
+    set_refresh_cookie(response, refresh_token)
+    return TokenResponse(access_token=access_token)
 
 
 @router.post("/refresh", response_model=TokenResponse)
 @limiter.limit("30/minute", key_func=ip_key)
 async def refresh(
     request: Request,
-    data: RefreshRequest,
+    response: Response,
+    data: RefreshRequest | None = None,
     session: AsyncSession = Depends(get_db),
     meta: RequestMeta = Depends(get_request_meta),
 ):
-    """Exchanges a refresh token for a new pair. Each refresh token works once."""
+    """Exchanges the refresh cookie for a new access token and a new cookie.
+    Each refresh token works once (see TokenService.rotate)."""
+    require_allowed_origin(request)
+    token = read_refresh_cookie(request) or (data.refresh_token if data else None)
+    if not token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not signed in")
     try:
-        access_token, refresh_token = await TokenService(session).rotate(data.refresh_token, meta.user_agent)
+        access_token, refresh_token = await TokenService(session).rotate(token, meta.user_agent)
     except RefreshRejected as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
-    return TokenResponse(access_token=access_token, refresh_token=refresh_token)
+        # The error response must carry the cookie removal, so build it here.
+        failure = JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": str(exc)})
+        clear_refresh_cookie(failure)
+        return failure
+    set_refresh_cookie(response, refresh_token)
+    return TokenResponse(access_token=access_token)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(data: LogoutRequest, session: AsyncSession = Depends(get_db)):
-    """Ends this session: its refresh token stops working. Always 204."""
-    await TokenService(session).revoke_token(data.refresh_token)
+async def logout(
+    request: Request,
+    response: Response,
+    data: LogoutRequest | None = None,
+    session: AsyncSession = Depends(get_db),
+):
+    """Ends this session: its refresh token stops working and the cookie is removed. Always 204."""
+    require_allowed_origin(request)
+    token = read_refresh_cookie(request) or (data.refresh_token if data else None)
+    if token:
+        await TokenService(session).revoke_token(token)
+    clear_refresh_cookie(response)
 
 
 @router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
-async def logout_all(current_user: User = Depends(get_session_user), session: AsyncSession = Depends(get_db)):
+async def logout_all(
+    response: Response, current_user: User = Depends(get_session_user), session: AsyncSession = Depends(get_db)
+):
     """Signs the user out on every device, this one included."""
     await TokenService(session).revoke_all(current_user)
     await session.commit()
+    clear_refresh_cookie(response)
 
 
 @router.get("/me", response_model=UserOut)
@@ -178,6 +211,7 @@ async def reset_password(
 @limiter.limit(AUTH_LIMIT, key_func=ip_key)
 async def change_password(
     request: Request,
+    response: Response,
     data: ChangePasswordRequest,
     current_user: User = Depends(get_session_user),
     session: AsyncSession = Depends(get_db),
@@ -190,4 +224,5 @@ async def change_password(
     except InvalidCredentialsError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     access_token, refresh_token = await service.issue_tokens(current_user)
-    return TokenResponse(access_token=access_token, refresh_token=refresh_token)
+    set_refresh_cookie(response, refresh_token)
+    return TokenResponse(access_token=access_token)

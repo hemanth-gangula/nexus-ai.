@@ -1,12 +1,23 @@
 import type { NextConfig } from "next";
 
-const apiOrigin = (() => {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1").origin;
-  } catch {
-    return "http://localhost:8000";
-  }
-})();
+const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+// A relative base ("/api/v1") means the API is proxied through this app
+// (API_PROXY_TARGET below), so 'self' already covers it.
+const apiOrigin = apiBase.startsWith("/")
+  ? ""
+  : (() => {
+      try {
+        return new URL(apiBase).origin;
+      } catch {
+        return "http://localhost:8000";
+      }
+    })();
+
+// Optional: serve the API from this app's own domain. The sign-in cookie is
+// then first-party, which browsers that block third-party cookies (Safari)
+// require when the API is hosted on another site. Set NEXT_PUBLIC_API_BASE_URL
+// to "/api/v1" and API_PROXY_TARGET to the API's address.
+const apiProxyTarget = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
 const isDev = process.env.NODE_ENV !== "production";
 
 // Content-Security-Policy: scripts and styles only from this app (Next.js
@@ -41,6 +52,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
+  },
+  async rewrites() {
+    return apiProxyTarget ? [{ source: "/api/v1/:path*", destination: `${apiProxyTarget}/api/v1/:path*` }] : [];
   },
   // The dev-mode "Static route" (appIsrStatus) badge renders in the
   // bottom-left corner of the viewport and was found to intercept clicks on

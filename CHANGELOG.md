@@ -180,3 +180,10 @@
 - New "Search quality" page (from the Document library). Write questions your documents should answer, plus a phrase the right passage contains, and run an evaluation.
 - Shows how often search finds the right passage, how high it ranks it (MRR, nDCG) and recall/precision, and compares the search in use with meaning-only, keyword-only and non-reranked search on the same questions. Misses are listed first, with what search returned instead.
 
+## 2026-12-25 — Sign-in tokens out of browser storage
+
+- The long-lived sign-in token is now an HttpOnly cookie that page scripts can't read, and the short-lived one is kept in memory only. Nothing that signs you in is stored in the browser's localStorage any more.
+- Reloading a page restores the session from the cookie. Opening several tabs at once no longer risks signing you out.
+- Existing sessions move over automatically on the next visit.
+- Deploying: see `DEPLOYMENT.md` for serving the API from the frontend's domain, so the cookie works in Safari too.
+

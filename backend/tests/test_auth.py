@@ -15,7 +15,9 @@ async def test_register_creates_account_and_returns_tokens(async_client):
     assert response.status_code == 201
     body = response.json()
     assert "access_token" in body
-    assert "refresh_token" in body
+    # The refresh token is only in the HttpOnly cookie, never readable by page scripts.
+    assert "refresh_token" not in body
+    assert response.cookies.get("nexus_refresh")
 
 
 @pytest.mark.asyncio

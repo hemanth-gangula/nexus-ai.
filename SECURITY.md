@@ -60,6 +60,12 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 
 - **Sessions**: every refresh token is recorded server-side (`refresh_tokens`) and works once. Refreshing rotates it; presenting an already-used token is treated as theft and revokes that whole sign-in "family". `POST /auth/logout` revokes the session; `POST /auth/logout-all` and a password change bump `users.token_version`, which invalidates every outstanding access token immediately (checked on each request) and revokes all refresh tokens. The password-change response carries fresh tokens so the current session continues.
 - **Frontend**: a 401 triggers one shared refresh attempt and a retry instead of an immediate sign-out (users were previously logged out every 30 minutes). Sign-out calls the server.
+- **Refresh token in an HttpOnly cookie (2026-12-25)**: the refresh token is never in a response body or in `localStorage`.
+  - The cookie: `nexus_refresh`, `HttpOnly`, `Path=/api/v1/auth` (only the auth endpoints receive it), `SameSite=Lax` by default, `Secure` in production.
+  - The access token is kept in memory only. On page load the app exchanges the cookie for a new one, so nothing an injected script can read outlives the tab, and an access token lasts at most its 30 minutes.
+  - `/auth/refresh` and `/auth/logout` refuse requests whose `Origin` isn't an allowed frontend origin (403). Pages elsewhere can't make the browser use the cookie, for example to sign the user out.
+  - Two tabs loading at once both refresh with the same cookie. A token exchanged within the last 20 seconds is therefore accepted once more, but only while its session is still live; a signed-out session is never revived. Later reuse still counts as theft.
+  - Sessions started before this change move over once: the old stored token is sent in the body, answered with a cookie, and removed from `localStorage`.
 - **Production guard**: with `APP_ENV=production` the API refuses to start without a ≥32-character `JWT_SECRET_KEY`, a `DATABASE_URL`, and exact CORS origins (no `*`). The interactive API docs are disabled in production.
 - **Headers**: the API sets `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and (production) HSTS on every response. The frontend sends a Content-Security-Policy (scripts/styles from the app only; network calls only to the app and the API; no framing), plus the same headers.
 - **Errors**: unhandled exceptions return a generic message and a request ID; the stack trace goes only to the server log. Every response carries `X-Request-ID`; production logs are JSON lines with the request ID, status and duration.
@@ -74,7 +80,7 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 
 ## Planned (tracked in MASTER_PROGRESS.md)
 
-- Tokens are kept in `localStorage`, so an XSS bug could read them. The CSP reduces that risk; moving the refresh token to an `HttpOnly` cookie would remove it.
+- An XSS bug could still read the in-memory access token (30 minutes) of the open tab, but not the refresh token. The CSP reduces that risk.
 - The CSP still allows `'unsafe-inline'` and `'unsafe-eval'` scripts (Next.js bootstrapping and Plotly). Nonce-based CSP is the next step.
 - A retention window (e.g. 90 days) for `ai_interactions` / `ai_llm_calls`.
 - No secrets or tokens written to logs — true today by inspection, not yet covered by an automated test.

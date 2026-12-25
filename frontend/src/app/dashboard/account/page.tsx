@@ -25,7 +25,7 @@ type FormValues = z.infer<typeof schema>;
 
 export default function AccountPage() {
   const user = useAuthStore((s) => s.user);
-  const setTokens = useAuthStore((s) => s.setTokens);
+  const setAccessToken = useAuthStore((s) => s.setAccessToken);
   const logout = useAuthStore((s) => s.logout);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -49,12 +49,12 @@ export default function AccountPage() {
 
   async function onSubmit(values: FormValues) {
     try {
-      const { data } = await apiClient.post<{ access_token: string; refresh_token: string }>("/auth/change-password", {
+      const { data } = await apiClient.post<{ access_token: string }>("/auth/change-password", {
         current_password: values.current_password,
         new_password: values.new_password,
       });
       // Every other session was signed out; this one continues with fresh tokens.
-      setTokens(data.access_token, data.refresh_token);
+      setAccessToken(data.access_token);
       toast.success("Password changed", { description: "You were signed out on your other devices." });
       reset();
     } catch (error) {

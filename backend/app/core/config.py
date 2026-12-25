@@ -88,6 +88,28 @@ class Settings(BaseSettings):
     # Where links in emails point (the frontend's public address).
     frontend_base_url: str = Field(default="http://localhost:3000", alias="FRONTEND_BASE_URL")
     password_reset_expire_minutes: int = Field(default=60, alias="PASSWORD_RESET_EXPIRE_MINUTES")
+    # The refresh token lives in an HttpOnly cookie. Secure defaults to on in
+    # production. SameSite "lax" needs the frontend and API on the same site
+    # (e.g. app.example.com and api.example.com); use "none" only if they
+    # can't be, and expect browsers that block third-party cookies to sign
+    # users out when their access token expires.
+    refresh_cookie_secure: bool | None = Field(default=None, alias="REFRESH_COOKIE_SECURE")
+    refresh_cookie_samesite: str = Field(default="lax", alias="REFRESH_COOKIE_SAMESITE")
+    refresh_cookie_domain: str | None = Field(default=None, alias="REFRESH_COOKIE_DOMAIN")
+
+    @property
+    def refresh_cookie_is_secure(self) -> bool:
+        return self.is_production if self.refresh_cookie_secure is None else self.refresh_cookie_secure
+
+    @model_validator(mode="after")
+    def _cookie_samesite(self) -> "Settings":
+        value = self.refresh_cookie_samesite.lower()
+        if value not in ("lax", "strict", "none"):
+            raise ValueError("REFRESH_COOKIE_SAMESITE must be lax, strict or none")
+        if value == "none" and not self.refresh_cookie_is_secure:
+            raise ValueError("REFRESH_COOKIE_SAMESITE=none needs REFRESH_COOKIE_SECURE (browsers drop it otherwise)")
+        self.refresh_cookie_samesite = value
+        return self
 
     @property
     def is_production(self) -> bool:
@@ -105,6 +127,8 @@ class Settings(BaseSettings):
                 problems.append("CORS_ALLOWED_ORIGINS must list exact origins, not '*'")
             if not self.database_url:
                 problems.append("DATABASE_URL must be set")
+            if self.refresh_cookie_secure is False:
+                problems.append("REFRESH_COOKIE_SECURE can't be false in production")
             if problems:
                 raise ValueError("Unsafe production configuration: " + "; ".join(problems))
         return self

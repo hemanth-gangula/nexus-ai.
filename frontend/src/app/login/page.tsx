@@ -22,7 +22,7 @@ type FormValues = z.infer<typeof schema>;
 
 export default function LoginPage() {
   const router = useRouter();
-  const setTokens = useAuthStore((s) => s.setTokens);
+  const setAccessToken = useAuthStore((s) => s.setAccessToken);
   const setUser = useAuthStore((s) => s.setUser);
   const [justReset, setJustReset] = useState(false);
 
@@ -40,7 +40,7 @@ export default function LoginPage() {
   async function onSubmit(values: FormValues) {
     try {
       const { data } = await apiClient.post<TokenResponse>("/auth/login", values);
-      setTokens(data.access_token, data.refresh_token);
+      setAccessToken(data.access_token);
 
       const me = await apiClient.get<UserOut>("/auth/me", {
         headers: { Authorization: `Bearer ${data.access_token}` },
