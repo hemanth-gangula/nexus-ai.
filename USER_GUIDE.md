@@ -172,9 +172,11 @@ Results are kept, so you can see whether search improves as documents change.
 
 ## AI Agents
 
-**AI Agents** is a team of specialist AIs for questions that need more than one skill, for example "Why did revenue drop last month and what should we expect next quarter?". Optionally choose a dataset, then press **Ask the team**.
+**AI Agents** is a chat with a team of specialist AIs, for questions that need more than one skill, for example "Why did revenue drop last month and what should we expect next quarter?". Optionally choose a dataset at the top of the chat, type a question and press Enter (Shift+Enter for a new line), or pick one of the suggested questions.
 
-A supervisor decides which specialists to use: data quality, data queries, business figures, forecasting, document research or automation. The **Execution trace** shows each step, how long it took and whether it succeeded. A final answer brings the results together and keeps facts separate from predictions.
+A supervisor decides which specialists to use: data quality, data queries, business figures, forecasting, document research or automation. Each answer keeps facts, predictions, assumptions and recommendations apart. Under it, **How the team worked** lists each step, how long it took and whether it succeeded.
+
+You can ask follow-ups such as "and which one was lowest?". The team rewrites a follow-up into a full question from the conversation and shows it as "Understood as: …", so you can check it read you right. The chat stays in your browser tab until you close it or press **New chat**; it isn't saved on the server.
 
 If the question asks for a workflow ("send the weekly report"), the automation specialist records a **request** but never runs it. An admin can press **Approve & run** on the request card, or handle it on the Automation page (**Open Automation**).
 

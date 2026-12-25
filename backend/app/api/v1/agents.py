@@ -4,8 +4,10 @@ import uuid
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.agents.context import AgentContext
+from app.agents.followup import standalone_question
 from app.agents.graph import run_agent_graph
 from app.ai.groq_client import ChatClient, get_chat_client
 from app.api.deps import get_current_user
@@ -87,12 +89,15 @@ async def ask_agents(
     obs = AIObservabilityService(session)
     dataset_uuid = uuid.UUID(body.dataset_id) if body.dataset_id else None
     started = time.perf_counter()
+    question = body.question
     try:
-        result = await run_agent_graph(context, body.question, str(organization_id), body.dataset_id)
+        history = [t.model_dump() for t in body.history]
+        question = await run_in_threadpool(standalone_question, client, history, body.question)
+        result = await run_agent_graph(context, question, str(organization_id), body.dataset_id)
     except Exception as exc:
         http_error = await record_failure(
             obs, exc, organization_id=organization_id, user_id=current_user.id, kind="agents",
-            dataset_id=dataset_uuid, question=body.question, trace=trace,
+            dataset_id=dataset_uuid, question=question, trace=trace,
             latency_ms=int((time.perf_counter() - started) * 1000),
         )
         if http_error is not None:
@@ -100,14 +105,14 @@ async def ask_agents(
         raise
     latency_ms = int((time.perf_counter() - started) * 1000)
 
-    checks, grounding = evaluate_agents(result, body.question)
+    checks, grounding = evaluate_agents(result, question)
     sql_result = result.get("sql_analyst_result") or {}
     interaction = await obs.record_interaction(
         organization_id=organization_id,
         user_id=current_user.id,
         kind="agents",
         dataset_id=dataset_uuid,
-        question=body.question,
+        question=question,
         outcome="blocked" if result.get("blocked") else "answered",
         trace=trace,
         total_latency_ms=latency_ms,
@@ -116,4 +121,10 @@ async def ask_agents(
         checks=checks,
         grounding=grounding,
     )
-    return AgentAskResponseOut(**result, interaction_id=interaction.id, checks=checks, grounding=grounding)
+    return AgentAskResponseOut(
+        **result,
+        resolved_question=question if question != body.question else None,
+        interaction_id=interaction.id,
+        checks=checks,
+        grounding=grounding,
+    )

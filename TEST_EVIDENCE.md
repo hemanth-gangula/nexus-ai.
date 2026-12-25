@@ -288,3 +288,9 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Playwright: the AI observability dashboard test also switches the test set and checks the description and button (passed).
 - Full backend suite after the change: **443/443** passed.
 
+## 2026-12-25 — AI Agents chat
+
+- `tests/test_agents_followup.py`, 6 tests: no history means no extra model call; a follow-up is rewritten from the conversation; empty, multi-line, over-long or failed rewrites fall back to the question as asked; only the last 3 turns are sent and long answers are cut; the API runs the agents on the rewritten question and returns `resolved_question`; a question over 2,000 characters is 422. With the existing agents API tests: 11 passed.
+- Playwright: the live-Groq agents test now also asks "And which one was lowest?" and checks the rewritten question and "North" in the second answer (passed, 32 s). Its first run failed because it looked for the internal agent names the trace no longer shows.
+- Browser, live Groq: question, follow-up (understood correctly; North, 3,851 behind), chat kept after leaving the page and coming back, New chat clears it. Found and fixed two bugs while testing: a crash on sending (effect returned the Promise from `scrollIntoView`) and the stored chat overwritten on load (effect save under React's development double-mount).
+

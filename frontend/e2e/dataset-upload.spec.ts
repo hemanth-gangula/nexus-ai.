@@ -218,7 +218,7 @@ test.describe("document and agent workflows against the real database", () => {
   });
 
   test("asking the multi-agent team about a dataset runs agents and returns a synthesized answer (live Groq)", async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(240_000);
     await registerNewAccount(page, uniqueEmail("e2e-agent-flow"));
     await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
 
@@ -235,10 +235,17 @@ test.describe("document and agent workflows against the real database", () => {
 
     const log = page.getByTestId("agent-execution-log");
     await expect(log).toBeVisible({ timeout: 90_000 });
-    await expect(log).toContainText("supervisor");
-    await expect(log).toContainText("reporting");
+    await expect(log).toContainText("Supervisor");
+    await expect(log).toContainText("Final answer");
     await expect(log.locator("li", { hasText: /^error / })).toHaveCount(0);
     await expect(page.getByTestId("agent-final-answer")).toContainText("East", { timeout: 10_000 });
+
+    // A follow-up is understood from the conversation and shown as a full question.
+    await page.getByTestId("agent-question-input").fill("And which one was lowest?");
+    await page.getByTestId("agent-question-input").press("Enter");
+    await expect(page.getByTestId("agent-turn")).toHaveCount(2, { timeout: 90_000 });
+    await expect(page.getByTestId("agent-resolved-question")).toContainText(/region/i);
+    await expect(page.getByTestId("agent-final-answer").nth(1)).toContainText("North");
   });
 
   test("requesting a workflow trigger without approval is recorded as pending", async ({ page }) => {

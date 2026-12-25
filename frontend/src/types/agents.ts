@@ -19,4 +19,6 @@ export interface AgentAskResponseOut extends AnswerQualityFields {
   rag_research_result: Record<string, unknown> | null;
   automation_result: Record<string, unknown> | null;
   final_answer: string | null;
+  /** The standalone question the agents worked on, when a follow-up was rewritten. */
+  resolved_question: string | null;
 }

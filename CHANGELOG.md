@@ -214,3 +214,9 @@
 
 - `USER_GUIDE.md` is now a full guide: getting started, roles, and every page (datasets and their tabs, documents, reports and alerts, AI agents, automation, AI observability, team, API keys, audit log, account, notifications), using the app's own button names.
 
+## 2026-12-25 — AI Agents chat
+
+- The AI Agents page is now a chat. Ask follow-up questions: the team understands them from the conversation and shows how it read them ("Understood as: …").
+- Answers are formatted (headings, bold, lists). Each one has a folded "How the team worked" trace, and the latest is open.
+- Suggested first questions, and New chat. The chat stays in your browser tab only.
+
