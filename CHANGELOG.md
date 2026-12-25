@@ -174,3 +174,9 @@
 - Forecasts, anomaly checks and segmentations can be saved from a dataset's ML tab. Each save is numbered (v1, v2…) for its dataset and target.
 - Forecasts have two more methods (last value, 3-month average) and a "Compare methods" button that scores all three on the same held-out months.
 - Tick saved models to compare them side by side, with their forecasts on one chart. "Check accuracy" compares a saved forecast with actual values in a newer upload.
+
+## 2026-12-25 — Search quality for documents
+
+- New "Search quality" page (from the Document library). Write questions your documents should answer, plus a phrase the right passage contains, and run an evaluation.
+- Shows how often search finds the right passage, how high it ranks it (MRR, nDCG) and recall/precision, and compares the search in use with meaning-only, keyword-only and non-reranked search on the same questions. Misses are listed first, with what search returned instead.
+

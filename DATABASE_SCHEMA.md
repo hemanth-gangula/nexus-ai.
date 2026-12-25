@@ -60,6 +60,9 @@ A run: `suite`, `model`, `status`, `case_count`, `passed_count`, `metrics` (JSON
 ### alert_rules / alert_events
 A rule: `organization_id`, `dataset_id`, `created_by_user_id`, `name`, `metric_type` (threshold | anomaly), `severity`, `is_active`, threshold fields (`metric_column`, `aggregation`, `condition`, `threshold_value`), `anomaly_columns` (JSON), `email_recipient_ids` (JSON list of member user ids, migration 0013). An event: `alert_rule_id`, `organization_id`, `observed_value`, `message`, `severity`, `status` (triggered | acknowledged | resolved), `details` (JSON; `emails: {sent, failed}` when emails went out), timestamps.
 
+### rag_eval_cases / rag_eval_runs (migration 0015)
+A case: `organization_id` (cascade), `created_by_user_id`, `question`, `expected_text` (a phrase the relevant passage contains), `document_id` (optional; not a foreign key, so a deleted document leaves the case unmatched and reported rather than gone), timestamps. A run: `organization_id` (cascade), `created_by_user_id`, `k`, `cases_scored`, `cases_skipped`, `passages` (searched), `summary` (JSON: per strategy, `hit_rate`, `recall`, `precision`, `mrr`, `ndcg`), `cases` (JSON: per question, per-strategy scores and the top-k passages of the search in use), timestamps.
+
 ### ml_models (migration 0014)
 A saved ML run: `organization_id` and `dataset_id` (both cascade), `created_by_user_id`, `kind` (forecast | anomaly | segmentation), `name`, `target` (the metric, or the sorted columns used), `version` (counts up per org, dataset, kind and target), `method`, `parameters` (JSON, the run endpoint's body), `metrics` (JSON), `result` (JSON; anomalies capped at 100, per-row segment assignments dropped), `dataset_rows`, `note`, timestamps.
 

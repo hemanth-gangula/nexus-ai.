@@ -50,3 +50,49 @@ export interface AskDocumentsResponseOut {
   interaction_id: string | null;
   checks: QualityCheck[];
 }
+
+export type RetrievalMode = "semantic" | "keyword" | "hybrid" | "hybrid_rerank";
+export type RetrievalMetric = "hit_rate" | "recall" | "precision" | "mrr" | "ndcg";
+
+export interface EvalCaseOut {
+  id: string;
+  question: string;
+  expected_text: string;
+  document_id: string | null;
+  created_at: string;
+  relevant_passages: number;
+}
+
+export interface EvalCaseModeScore {
+  hit: boolean;
+  recall: number;
+  precision: number;
+  reciprocal_rank: number;
+  ndcg: number;
+  first_relevant_rank: number | null;
+}
+
+export interface EvalCaseResult {
+  case_id: string;
+  question: string;
+  expected_text: string;
+  relevant_passages: number;
+  modes: Partial<Record<RetrievalMode, EvalCaseModeScore>>;
+  retrieved: { document_name: string; chunk_index: number; page_number: number | null; relevant: boolean }[];
+}
+
+export interface EvalRunSummaryOut {
+  id: string;
+  created_by_user_id: string;
+  k: number;
+  cases_scored: number;
+  cases_skipped: number;
+  passages: number;
+  summary: Record<RetrievalMode, Record<RetrievalMetric, number | null>>;
+  created_at: string;
+}
+
+export interface EvalRunOut extends EvalRunSummaryOut {
+  cases: EvalCaseResult[];
+  modes: Record<RetrievalMode, string>;
+}

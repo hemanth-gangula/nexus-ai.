@@ -14,11 +14,21 @@ from app.models.user import User
 from app.repositories.document_repository import DocumentRepository
 from app.observability.checks import evaluate_rag
 from app.observability.recording import record_failure, traced
+from app.rag import evaluation
 from app.rag.answering import answer_from_excerpts
+from app.rag.embeddings import embed_texts
+from app.rag.reranker import rerank
+from app.models.rag_evaluation import RagEvalCase, RagEvalRun
+from sqlalchemy import func, select
 from app.schemas.rag import (
     AskDocumentsRequest,
     AskDocumentsResponseOut,
     DocumentOut,
+    EvalCaseCreate,
+    EvalCaseOut,
+    EvalRunOut,
+    EvalRunRequest,
+    EvalRunSummaryOut,
     SearchRequest,
     SearchResponseOut,
 )
@@ -169,3 +179,169 @@ async def ask_documents(
         grounding=grounding,
     )
     return AskDocumentsResponseOut(**result, reranked=reranked, interaction_id=interaction.id, checks=checks, grounding=grounding)
+
+
+# Retrieval evaluation
+
+MAX_EVAL_CASES = 200
+
+
+async def _cases(session: AsyncSession, organization_id: uuid.UUID) -> list[RagEvalCase]:
+    stmt = select(RagEvalCase).where(RagEvalCase.organization_id == organization_id).order_by(RagEvalCase.created_at)
+    return list((await session.execute(stmt)).scalars())
+
+
+def _case_out(case: RagEvalCase, chunks: list[dict]) -> EvalCaseOut:
+    out = EvalCaseOut.model_validate(case)
+    document_id = str(case.document_id) if case.document_id else None
+    out.relevant_passages = len(evaluation.relevant_keys(chunks, case.expected_text, document_id))
+    return out
+
+
+@router.get("/evaluation/cases", response_model=list[EvalCaseOut])
+async def list_eval_cases(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    chunks = await RagService(session).chunk_dicts(organization_id)
+    return [_case_out(c, chunks) for c in await _cases(session, organization_id)]
+
+
+@router.post("/evaluation/cases", response_model=EvalCaseOut, status_code=status.HTTP_201_CREATED)
+async def create_eval_case(
+    organization_id: uuid.UUID,
+    body: EvalCaseCreate,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """A test question with the text its answer passage contains. Refused
+    when no passage contains that text, so every saved case can be scored."""
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
+    count = await session.scalar(select(func.count()).select_from(RagEvalCase).where(RagEvalCase.organization_id == organization_id))
+    if count >= MAX_EVAL_CASES:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"An organization can have at most {MAX_EVAL_CASES} test questions.")
+    if body.document_id is not None and await DocumentRepository(session).get_by_id_for_org(body.document_id, organization_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    chunks = await RagService(session).chunk_dicts(organization_id, [body.document_id] if body.document_id else None)
+    if not evaluation.relevant_keys(chunks, body.expected_text, str(body.document_id) if body.document_id else None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No passage in your documents contains that text. Copy a short phrase exactly as it appears in the document.",
+        )
+    case = RagEvalCase(
+        organization_id=organization_id,
+        created_by_user_id=current_user.id,
+        question=body.question.strip(),
+        expected_text=body.expected_text.strip(),
+        document_id=body.document_id,
+    )
+    session.add(case)
+    await session.commit()
+    return _case_out(case, chunks)
+
+
+@router.delete("/evaluation/cases/{case_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_eval_case(
+    case_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
+    case = await session.scalar(
+        select(RagEvalCase).where(RagEvalCase.id == case_id, RagEvalCase.organization_id == organization_id)
+    )
+    if case is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test question not found")
+    await session.delete(case)
+    await session.commit()
+
+
+@router.post("/evaluation/runs", response_model=EvalRunOut, status_code=status.HTTP_201_CREATED)
+async def run_evaluation(
+    organization_id: uuid.UUID,
+    body: EvalRunRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Scores every retrieval strategy on the organization's test questions."""
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
+    cases = await _cases(session, organization_id)
+    if not cases:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Add a test question first.")
+    chunks = await RagService(session).chunk_dicts(organization_id)
+    case_dicts = [
+        {
+            "id": str(c.id),
+            "question": c.question,
+            "expected_text": c.expected_text,
+            "document_id": str(c.document_id) if c.document_id else None,
+        }
+        for c in cases
+    ]
+    # Embedding and reranking are CPU-bound: keep them off the event loop.
+    result = await run_in_threadpool(evaluation.evaluate, case_dicts, chunks, body.k, embed_texts, rerank)
+    if result["cases_scored"] == 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="None of the test questions match a passage any more. Were their documents deleted?",
+        )
+    run = RagEvalRun(
+        organization_id=organization_id,
+        created_by_user_id=current_user.id,
+        k=body.k,
+        cases_scored=result["cases_scored"],
+        cases_skipped=result["cases_skipped"],
+        passages=len(chunks),
+        summary=result["summary"],
+        cases=result["cases"],
+    )
+    session.add(run)
+    await session.commit()
+    production = result["summary"][evaluation.PRODUCTION_MODE]
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.RAG_EVALUATION_RUN, current_user, "rag_eval_run", run.id,
+        {"k": body.k, "cases_scored": run.cases_scored, "hit_rate": production["hit_rate"], "mrr": production["mrr"]},
+        meta,
+    )
+    out = EvalRunOut.model_validate(run)
+    out.modes = evaluation.MODES
+    return out
+
+
+@router.get("/evaluation/runs", response_model=list[EvalRunSummaryOut])
+async def list_evaluation_runs(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    stmt = (
+        select(RagEvalRun)
+        .where(RagEvalRun.organization_id == organization_id)
+        .order_by(RagEvalRun.created_at.desc())
+        .limit(50)
+    )
+    return [EvalRunSummaryOut.model_validate(r) for r in (await session.execute(stmt)).scalars()]
+
+
+@router.get("/evaluation/runs/{run_id}", response_model=EvalRunOut)
+async def get_evaluation_run(
+    run_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    run = await session.scalar(
+        select(RagEvalRun).where(RagEvalRun.id == run_id, RagEvalRun.organization_id == organization_id)
+    )
+    if run is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evaluation run not found")
+    out = EvalRunOut.model_validate(run)
+    out.modes = evaluation.MODES
+    return out
+

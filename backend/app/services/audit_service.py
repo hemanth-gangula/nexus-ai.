@@ -47,6 +47,7 @@ class AuditAction:
     API_KEY_REVOKED = "api_key.revoked"
     ML_MODEL_SAVED = "ml_model.saved"
     ML_MODEL_DELETED = "ml_model.deleted"
+    RAG_EVALUATION_RUN = "rag.evaluation_run"
 
 
 @dataclass(frozen=True)

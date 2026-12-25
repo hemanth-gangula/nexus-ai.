@@ -2,7 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { MessageSquareText, UploadCloud } from "lucide-react";
+import { FlaskConical, MessageSquareText, UploadCloud } from "lucide-react";
+import Link from "next/link";
 import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
 
@@ -98,6 +99,13 @@ export default function DocumentsPage() {
           Upload PDF, DOCX, TXT, or CSV files, then ask questions. Answers come only from your documents and
           cite the excerpts they use.
         </p>
+        <Link
+          href="/dashboard/documents/evaluation"
+          className="mt-3 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+          data-testid="search-quality-link"
+        >
+          <FlaskConical className="h-4 w-4" /> Search quality
+        </Link>
       </div>
 
       {roleAtLeast(membership?.role, "analyst") ? (

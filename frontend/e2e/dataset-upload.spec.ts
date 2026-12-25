@@ -191,6 +191,31 @@ test.describe("document and agent workflows against the real database", () => {
     await expect(page.getByTestId("quality-check")).toHaveCount(3);
   });
 
+  test("labelling a test question and running the search quality evaluation scores retrieval", async ({ page }) => {
+    test.setTimeout(150_000);
+    await registerNewAccount(page, uniqueEmail("e2e-rag-eval"));
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
+
+    await page.goto("/dashboard/documents");
+    await page.getByTestId("document-file-input").setInputFiles(path.join(__dirname, "fixtures", "sample-report.txt"));
+    await expect(page.getByTestId("document-row")).toHaveCount(1, { timeout: 30_000 });
+
+    await page.getByTestId("search-quality-link").click();
+    await expect(page.getByTestId("eval-no-cases")).toBeVisible();
+    await expect(page.getByTestId("run-evaluation")).toBeDisabled();
+
+    await page.getByTestId("eval-question").fill("How much money did we make in the third quarter?");
+    await page.getByTestId("eval-expected").fill("$5.2 million");
+    await page.getByTestId("add-eval-case").click();
+    await expect(page.getByTestId("eval-case")).toContainText("1 matching passage");
+
+    await page.getByTestId("eval-k").selectOption("1");
+    await page.getByTestId("run-evaluation").click();
+    await expect(page.getByTestId("eval-metric-hit_rate")).toHaveText("100%", { timeout: 60_000 });
+    await expect(page.getByTestId("eval-mode-row")).toHaveCount(4);
+    await expect(page.getByTestId("eval-case-result")).toHaveAttribute("data-hit", "true");
+  });
+
   test("asking the multi-agent team about a dataset runs agents and returns a synthesized answer (live Groq)", async ({ page }) => {
     test.setTimeout(150_000);
     await registerNewAccount(page, uniqueEmail("e2e-agent-flow"));

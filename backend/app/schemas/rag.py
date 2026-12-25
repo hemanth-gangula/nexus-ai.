@@ -72,3 +72,44 @@ class AskDocumentsResponseOut(BaseModel):
     interaction_id: uuid.UUID | None = None
     checks: list[dict[str, Any]] = []
     grounding: dict[str, Any] | None = None
+
+
+class EvalCaseCreate(BaseModel):
+    question: str = Field(min_length=3, max_length=2000)
+    expected_text: str = Field(min_length=3, max_length=500)
+    document_id: uuid.UUID | None = None
+
+
+class EvalCaseOut(BaseModel):
+    id: uuid.UUID
+    question: str
+    expected_text: str
+    document_id: uuid.UUID | None
+    created_at: datetime
+    # Passages that contain the expected text right now.
+    relevant_passages: int = 0
+
+    model_config = {"from_attributes": True}
+
+
+class EvalRunRequest(BaseModel):
+    k: int = Field(default=5, ge=1, le=10)
+
+
+class EvalRunSummaryOut(BaseModel):
+    id: uuid.UUID
+    created_by_user_id: uuid.UUID
+    k: int
+    cases_scored: int
+    cases_skipped: int
+    passages: int
+    summary: dict[str, dict[str, float | None]]
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class EvalRunOut(EvalRunSummaryOut):
+    cases: list[dict[str, Any]]
+    modes: dict[str, str] = {}
+

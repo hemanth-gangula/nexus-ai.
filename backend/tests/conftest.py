@@ -23,6 +23,7 @@ from app.models import (  # noqa: F401
     notification,
     organization,
     password_reset,
+    rag_evaluation,
     refresh_token,
     report,
     user,

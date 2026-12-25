@@ -8,7 +8,7 @@ from app.rag.chunking import chunk_pages
 from app.rag.context_assembly import extract_citations
 from app.rag.embeddings import embed_query, embed_texts
 from app.rag.reranker import rerank
-from app.rag.retrieval import hybrid_search
+from app.rag.evaluation import rank
 from app.rag.text_extraction import DocumentParseError, UnsupportedDocumentTypeError, extract_pages
 from app.repositories.document_repository import DocumentRepository
 
@@ -75,10 +75,29 @@ class RagService:
         top_k: int = 5,
         use_reranker: bool = True,
     ) -> dict:
-        all_chunks = await self.documents.list_chunks_for_org(organization_id, document_ids)
-        if not all_chunks:
+        chunk_dicts = await self.chunk_dicts(organization_id, document_ids)
+        if not chunk_dicts:
             return {"query": query, "results": [], "citations": [], "reranked": False}
 
+        query_embedding = embed_query(query)
+        # A wider candidate pool than top_k is reranked with the (slower but
+        # more accurate) cross-encoder before truncating - this is what
+        # "reranking" means here, not a cosmetic second pass. The same steps
+        # are what the retrieval evaluation measures (app/rag/evaluation.py).
+        mode = "hybrid_rerank" if use_reranker else "hybrid"
+        candidate_pool = rank(mode, query, query_embedding, chunk_dicts, top_k, rerank)
+        reranked = use_reranker and len(candidate_pool) > 1
+
+        top_results = candidate_pool[:top_k]
+        return {
+            "query": query,
+            "results": top_results,
+            "citations": extract_citations(top_results),
+            "reranked": reranked,
+        }
+
+    async def chunk_dicts(self, organization_id: uuid.UUID, document_ids: list[uuid.UUID] | None = None) -> list[dict]:
+        all_chunks = await self.documents.list_chunks_for_org(organization_id, document_ids)
         document_name_by_id = {}
         chunk_dicts = []
         for chunk in all_chunks:
@@ -95,25 +114,5 @@ class RagService:
                     "embedding": chunk.embedding,
                 }
             )
+        return chunk_dicts
 
-        query_embedding = embed_query(query)
-        ranked = hybrid_search(query, query_embedding, chunk_dicts)
-
-        # Retrieve a wider candidate pool than top_k, then rerank with the
-        # (slower but more accurate) cross-encoder before truncating - this
-        # is what "reranking" means here, not a cosmetic second pass.
-        candidate_pool = ranked[: max(top_k * 4, 10)]
-        reranked = use_reranker and len(candidate_pool) > 1
-        if reranked:
-            scores = rerank(query, [c["text"] for c in candidate_pool])
-            for chunk, score in zip(candidate_pool, scores):
-                chunk["rerank_score"] = score
-            candidate_pool.sort(key=lambda c: c["rerank_score"], reverse=True)
-
-        top_results = candidate_pool[:top_k]
-        return {
-            "query": query,
-            "results": top_results,
-            "citations": extract_citations(top_results),
-            "reranked": reranked,
-        }
