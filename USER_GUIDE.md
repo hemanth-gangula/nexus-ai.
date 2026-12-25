@@ -85,19 +85,19 @@ Open a dataset to see its tabs: **Profile**, **Clean / Transform**, **Analytics*
 Below the score, a table shows each column's type, % missing, number of distinct values and outliers.
 
 ### Clean / Transform
-Build a list of cleaning steps, preview them, then apply them. The steps available are:
+Build a list of cleaning steps, preview them, then apply them. Each step reads like a sentence you fill in:
 
-- standardize text
-- convert a column's type
-- fill missing values
-- filter rows
-- drop duplicate rows
-- rename columns
-- aggregate (group by)
+- **Filter rows**: keep rows where a column *is*, *is not*, *is greater than*, *is at least*, *is less than*, *is at most* or *contains* a value, or *is empty* / *is not empty*.
+- **Fill missing values**: fill empty cells with the average, the median, the most common value, or a value you type.
+- **Tidy text**: trim spaces and make letter case consistent (lower, UPPER or Title).
+- **Change type**: treat a column as a decimal or whole number, text, a date, or yes/no. Values that can't be converted become empty.
+- **Rename column**: give a column a new name.
+- **Remove duplicates**: remove rows that are exact copies of another row.
+- **Group and summarise**: one row per group, with the total, average, count, smallest or largest of a column.
 
-1. Add steps and choose their columns.
-2. **Preview** shows the result and the row count before and after. Nothing is saved.
-3. **Apply (creates a new dataset)** saves the result as a new dataset. **The original is never changed.** To undo, simply keep using the earlier dataset.
+1. Add steps and fill in their settings. Steps run from top to bottom; use the arrows to reorder them. Later steps see the columns earlier steps produce, so after renaming `region` to `area` you group by `area`. A step that isn't complete says what's missing, and Preview waits until every step is complete.
+2. **Preview** shows the first 20 rows of the result and the row count before and after. Nothing is saved.
+3. **Apply (creates a new dataset)** saves the result as a new dataset, under a name you choose or a generated one. It needs analyst access. **The original is never changed.** To undo, simply keep using the earlier dataset.
 
 **Transformation history** lists every step applied, with row counts before and after.
 

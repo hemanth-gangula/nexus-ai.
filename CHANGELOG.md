@@ -226,3 +226,9 @@
 - Coming back to the page reopens the chat you had open.
 - AI data retention also removes inactive agent chats.
 
+## 2026-12-25 — Clean / Transform step settings
+
+- Every Clean / Transform step now has its full settings, written as a sentence: filter conditions and values, fill methods, letter case, target types, new names, and group-by with total/average/count/smallest/largest.
+- Later steps offer the columns earlier steps produce; incomplete steps say what's missing; steps can be reordered; Preview shows the first 20 rows; Apply can name the new dataset.
+- A step with a missing setting now gets a clear message instead of a server error.
+

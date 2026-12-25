@@ -22,8 +22,17 @@ def _require_column(df: pd.DataFrame, column: str) -> None:
 
 
 def rename_columns(df: pd.DataFrame, mapping: dict[str, str]) -> tuple[pd.DataFrame, str]:
-    for col in mapping:
+    if not isinstance(mapping, dict) or not mapping:
+        raise InvalidTransformationError("Choose a column to rename")
+    for col, new_name in mapping.items():
         _require_column(df, col)
+        if not isinstance(new_name, str) or not new_name.strip():
+            raise InvalidTransformationError(f"Enter a new name for '{col}'")
+    mapping = {col: new_name.strip() for col, new_name in mapping.items()}
+    resulting = [mapping.get(c, c) for c in df.columns]
+    clashes = sorted({c for c in resulting if resulting.count(c) > 1})
+    if clashes:
+        raise InvalidTransformationError(f"Renaming would give two columns the name '{clashes[0]}'")
     new_df = df.rename(columns=mapping)
     return new_df, f"Renamed columns: {mapping}"
 
@@ -32,6 +41,9 @@ def filter_rows(df: pd.DataFrame, column: str, operator: str, value=None) -> tup
     _require_column(df, column)
     if operator not in _FILTER_OPERATORS:
         raise InvalidTransformationError(f"Unknown filter operator '{operator}'. Supported: {sorted(_FILTER_OPERATORS)}")
+
+    if operator not in {"is_null", "not_null"} and (value is None or str(value).strip() == ""):
+        raise InvalidTransformationError(f"Enter a value to compare '{column}' with")
 
     series = df[column]
     if operator == "is_null":
@@ -100,6 +112,8 @@ def fill_missing(df: pd.DataFrame, column: str, strategy: str, constant_value=No
     null_count_before = int(new_df[column].isna().sum())
 
     if strategy == "constant":
+        if constant_value is None or str(constant_value) == "":
+            raise InvalidTransformationError(f"Enter the value to fill missing '{column}' cells with")
         fill_value = constant_value
     elif strategy == "mode":
         mode_values = new_df[column].mode(dropna=True)
@@ -124,9 +138,13 @@ def drop_duplicate_rows(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
 def aggregate(
     df: pd.DataFrame, groupby_columns: list[str], agg_column: str, agg_func: str
 ) -> tuple[pd.DataFrame, str]:
+    if not isinstance(groupby_columns, list) or not groupby_columns:
+        raise InvalidTransformationError("Choose at least one column to group by")
     for col in groupby_columns:
         _require_column(df, col)
     _require_column(df, agg_column)
+    if agg_column in groupby_columns:
+        raise InvalidTransformationError(f"'{agg_column}' can't be both grouped by and summarised")
     if agg_func not in _AGG_FUNCS:
         raise InvalidTransformationError(f"Unknown aggregation '{agg_func}'. Supported: {sorted(_AGG_FUNCS)}")
 
@@ -170,13 +188,19 @@ def apply_steps(df: pd.DataFrame, steps: list[dict]) -> tuple[pd.DataFrame, list
     preview and apply safe to share."""
     working = df.copy()
     summaries = []
-    for step in steps:
+    for number, step in enumerate(steps, start=1):
         step_type = step.get("type")
         handler = STEP_HANDLERS.get(step_type)
         if handler is None:
             raise InvalidTransformationError(
                 f"Unknown transformation type '{step_type}'. Supported: {sorted(STEP_HANDLERS)}"
             )
-        working, summary = handler(working, step.get("params", {}))
+        try:
+            working, summary = handler(working, step.get("params") or {})
+        except KeyError as exc:
+            # A setting the step needs wasn't sent: a clear 422, not a server error.
+            raise InvalidTransformationError(f"Step {number} ({step_type}) is missing the '{exc.args[0]}' setting") from None
+        except InvalidTransformationError as exc:
+            raise InvalidTransformationError(f"Step {number}: {exc}") from None
         summaries.append(summary)
     return working, summaries

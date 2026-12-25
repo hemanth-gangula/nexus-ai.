@@ -136,3 +136,16 @@ async def test_invalid_step_returns_422_not_500(async_client, tmp_path, monkeypa
         json={"steps": [{"type": "rename_columns", "params": {"mapping": {"does_not_exist": "x"}}}]},
     )
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_a_step_with_missing_settings_is_a_422_not_a_server_error(async_client, tmp_path, monkeypatch):
+    token, org_id, dataset_id = await _setup(async_client, "etl-missing@example.com", tmp_path, monkeypatch)
+    r = await async_client.post(
+        f"/api/v1/etl/datasets/{dataset_id}/preview",
+        headers={"Authorization": f"Bearer {token}"},
+        params={"organization_id": org_id},
+        json={"steps": [{"type": "filter_rows", "params": {"column": "revenue"}}]},
+    )
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Step 1 (filter_rows) is missing the 'operator' setting"

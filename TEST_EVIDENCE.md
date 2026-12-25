@@ -301,3 +301,9 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Playwright: the live agents test reloads with an empty tab, finds the chat ("2 questions") in the list and reopens both turns (passed, 40 s). An earlier run failed because the test looked for the chat list before it had loaded.
 - Browser, live Groq, desktop width: a question and a follow-up saved as one chat; a fresh tab opens it from the list with both turns and the dataset; leaving the page and coming back reopens it; deleting it empties the list.
 
+## 2026-12-25 — Clean / Transform step settings
+
+- `tests/test_etl_transformations.py`: 10 new cases (missing settings name the step; empty filter and fill values; renames to an empty or existing name, trimmed names; empty or overlapping group-by; errors in later steps say "Step 2"). `tests/test_etl_api.py`: a missing setting is a 422 with that message, not a 500. ETL tests: 30 passed.
+- Playwright, "dataset-driven workflows" (10 passed): the ETL test adds a group-and-summarise step, sees "Choose at least one column to group by." with Preview disabled, groups by region, totals revenue and finds `revenue_sum` and 5,401.25 in the preview table.
+- Browser, sample-sales.csv: rename region → area, then group by area (offered as `area`) with total revenue: East 5,401.25, North 1,550.25, West 4,250. A filter on `revenue_sum` > 3000 kept East and West; moving it above the grouping step showed "There's no column 'revenue_sum' at this step." and disabled Preview. Nothing was applied.
+

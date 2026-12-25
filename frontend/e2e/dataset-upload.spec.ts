@@ -112,6 +112,18 @@ test.describe("dataset-driven workflows against the real database", () => {
     await page.getByTestId("add-step-drop_duplicate_rows").click();
     await page.getByTestId("preview-button").click();
     await expect(page.getByTestId("preview-result")).toBeVisible();
+
+    // Steps have real settings: total revenue per region.
+    await page.getByTestId("add-step-aggregate").click();
+    const step = page.getByTestId("step-1");
+    await expect(step.getByTestId("step-problem")).toHaveText("Choose at least one column to group by.");
+    await expect(page.getByTestId("preview-button")).toBeDisabled();
+    await step.getByRole("button", { name: "region" }).click();
+    await step.getByLabel("Column to summarise").selectOption("revenue");
+    await page.getByTestId("preview-button").click();
+    const table = page.getByTestId("preview-table");
+    await expect(table).toContainText("revenue_sum");
+    await expect(table).toContainText("5,401.25");
     await page.goBack();
   });
 

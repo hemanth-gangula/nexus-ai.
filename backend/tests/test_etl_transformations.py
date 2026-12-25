@@ -1,3 +1,5 @@
+import re
+
 import pandas as pd
 import pytest
 
@@ -122,3 +124,34 @@ def test_apply_steps_never_mutates_the_original_dataframe(df):
 def test_apply_steps_rejects_unknown_step_type(df):
     with pytest.raises(InvalidTransformationError):
         apply_steps(df, [{"type": "not_a_real_step", "params": {}}])
+
+
+@pytest.mark.parametrize(
+    ("step", "message"),
+    [
+        ({"type": "filter_rows", "params": {"column": "revenue"}}, "Step 1 (filter_rows) is missing the 'operator' setting"),
+        ({"type": "filter_rows", "params": {"column": "revenue", "operator": "gt", "value": " "}}, "Enter a value to compare 'revenue' with"),
+        ({"type": "fill_missing", "params": {"column": "revenue", "strategy": "constant"}}, "Enter the value to fill missing 'revenue'"),
+        ({"type": "rename_columns", "params": {"mapping": {}}}, "Choose a column to rename"),
+        ({"type": "rename_columns", "params": {"mapping": {"revenue": "  "}}}, "Enter a new name for 'revenue'"),
+        ({"type": "rename_columns", "params": {"mapping": {"revenue": "region"}}}, "two columns the name 'region'"),
+        ({"type": "aggregate", "params": {"groupby_columns": [], "agg_column": "revenue", "agg_func": "sum"}}, "at least one column to group by"),
+        ({"type": "aggregate", "params": {"groupby_columns": ["revenue"], "agg_column": "revenue", "agg_func": "sum"}}, "both grouped by and summarised"),
+        ({"type": "convert_type", "params": {}}, "missing the 'column' setting"),
+    ],
+)
+def test_incomplete_steps_get_a_clear_message(step, message):
+    df = pd.DataFrame({"region": ["East", "West"], "revenue": [1.0, None]})
+    with pytest.raises(InvalidTransformationError, match=re.escape(message)):
+        apply_steps(df, [step])
+
+
+def test_errors_name_the_step_and_renames_are_trimmed():
+    df = pd.DataFrame({"region": ["East"], "revenue": [1.0]})
+    out, _ = apply_steps(df, [{"type": "rename_columns", "params": {"mapping": {"revenue": " sales "}}}])
+    assert list(out.columns) == ["region", "sales"]
+    with pytest.raises(InvalidTransformationError, match=r"^Step 2: Column 'revenue' does not exist"):
+        apply_steps(df, [
+            {"type": "rename_columns", "params": {"mapping": {"revenue": "sales"}}},
+            {"type": "convert_type", "params": {"column": "revenue", "target_type": "float"}},
+        ])
