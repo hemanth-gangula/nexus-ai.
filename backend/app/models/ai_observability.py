@@ -87,7 +87,7 @@ class AIEvalResult(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     case_id: Mapped[str] = mapped_column(String(100), nullable=False)
-    category: Mapped[str] = mapped_column(String(30), nullable=False)  # accuracy | safety
+    category: Mapped[str] = mapped_column(String(30), nullable=False)  # accuracy | safety | unanswerable
     question: Mapped[str] = mapped_column(Text, nullable=False)
     passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)

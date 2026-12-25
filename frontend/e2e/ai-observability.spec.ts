@@ -31,6 +31,11 @@ test.describe("AI observability", () => {
     await expect(owner.getByTestId("model-status")).toContainText("openai/gpt-oss-120b");
     await expect(owner.getByTestId("model-status")).toContainText("fallback");
     await expect(owner.getByText("No evaluation runs yet.")).toBeVisible();
+    // Two test sets; switching changes the description and the button (no run: it spends quota).
+    await expect(owner.getByTestId("run-eval-button")).toHaveText("Run data questions");
+    await owner.getByTestId("eval-suite-rag_golden_v1").click();
+    await expect(owner.getByTestId("eval-suite-help")).toContainText("13 fixed questions on 5 sample company documents");
+    await expect(owner.getByTestId("run-eval-button")).toHaveText("Run document answers");
   });
 
   test("a real AI answer shows its checks, takes feedback, and appears on the dashboard", async () => {

@@ -1,0 +1,10 @@
+Kestrel Outdoor Gear - IT Security Policy
+
+Lost or stolen devices
+A lost or stolen laptop or phone must be reported to the IT security desk within 1 hour of noticing it is missing, so the device can be locked and wiped remotely. Report it by calling the security desk on extension 4400.
+
+Passwords and sign-in
+Passwords must be at least 14 characters long. Multi-factor authentication is required for email, the HR system and the finance system. Passwords must never be shared, including with IT staff.
+
+Laptops
+All company laptops are encrypted. Laptops must be locked whenever they are left unattended, and must not be left in vehicles overnight.

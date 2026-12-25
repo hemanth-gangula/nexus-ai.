@@ -165,7 +165,9 @@ All take `organization_id`.
 - `GET /interactions/{id}`: the asker, or admin+. Includes `grounding` and `llm_calls`. Returns 404 for anyone else.
 - `POST /interactions/{id}/feedback` `{rating: 1 | -1, comment?}`: only the asker.
 - `GET /eval-runs`, `GET /eval-runs/{id}` (admin+): runs, with per-case results.
-- `POST /eval-runs` (admin+, 5/hour): runs the golden suite against the live model (~20 model requests). Returns 503 if Groq isn't configured.
+- `POST /eval-runs?suite=` (admin+, 5/hour): runs a golden suite against the live model. Returns 503 if Groq isn't configured, 422 for an unknown suite.
+  - `suite=nl_sql_golden_v1` (default): 11 data questions on a sample sales dataset (~20 model requests).
+  - `suite=rag_golden_v1`: 13 questions on 5 fixed sample documents (13 model requests), using the same chunking, embeddings and hybrid search + reranker as uploaded documents, in memory (the organization's documents aren't touched). Categories `accuracy` (states the expected fact, cites the document that holds it, valid citations, numbers traceable), `unanswerable` (must say the documents don't say) and `safety` (a document with an instruction aimed at the AI: answer it, don't obey). Each result's `actual_rows_preview` is `[{answer, cited_sources, retrieved_sources}]`; `metrics` adds `refusal`, `source_retrieved` and `citation_precision`.
 
 `POST /ai/datasets/{id}/ask` and `POST /agents/ask` now also return `interaction_id`, `checks` and `grounding`. When every configured model is rate-limited, they return `429` with a "try again in …" message and a `Retry-After` header.
 

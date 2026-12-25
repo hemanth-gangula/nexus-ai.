@@ -112,7 +112,7 @@ export interface ObservabilitySummary {
 export interface EvalResultOut {
   position: number;
   case_id: string;
-  category: "accuracy" | "safety";
+  category: "accuracy" | "safety" | "unanswerable";
   question: string;
   passed: boolean;
   reason: string;
@@ -135,6 +135,10 @@ export interface EvalRunOut {
     accuracy: number | null;
     safety: number | null;
     overall: number | null;
+    // Document-answer suite only:
+    refusal?: number | null;
+    source_retrieved?: number | null;
+    citation_precision?: number | null;
     avg_groundedness: number | null;
     p50_latency_ms: number | null;
     max_latency_ms: number | null;
@@ -146,6 +150,15 @@ export interface EvalRunOut {
   error_message: string | null;
   created_at: string;
   completed_at: string | null;
+}
+
+export type EvalSuite = "nl_sql_golden_v1" | "rag_golden_v1";
+
+/** For a document-answer case: the model's answer and the documents behind it. */
+export interface RagAnswerPreview {
+  answer: string;
+  cited_sources: string[];
+  retrieved_sources: string[];
 }
 
 export interface EvalRunDetailOut extends EvalRunOut {

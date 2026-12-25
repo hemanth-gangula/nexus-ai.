@@ -16,6 +16,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.ai.groq_client import ChatClient, get_chat_client
 from app.ai_eval.golden_set import SUITE_NAME
+from app.ai_eval.rag_golden_set import RAG_SUITE_NAME
+from app.ai_eval.rag_runner import run_rag_golden_suite
 from app.ai_eval.runner import run_golden_suite
 from app.api.deps import get_current_user
 from app.core.database import get_db
@@ -140,10 +142,11 @@ async def get_eval_run(
 
 
 @router.post("/eval-runs", response_model=EvalRunDetailOut, status_code=status.HTTP_201_CREATED)
-@limiter.limit("5/hour")  # one run spends ~22 LLM requests of the daily quota
+@limiter.limit("5/hour")  # one run spends up to ~22 LLM requests of the daily quota
 async def create_eval_run(
     request: Request,
     organization_id: uuid.UUID,
+    suite_name: str = Query(SUITE_NAME, alias="suite", pattern=f"^({SUITE_NAME}|{RAG_SUITE_NAME})$"),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
     chat_client: ChatClient | None = Depends(_get_chat_client_dependency),
@@ -158,7 +161,8 @@ async def create_eval_run(
 
     started_at = datetime.now(UTC)
     started = time.perf_counter()
-    suite = await run_in_threadpool(run_golden_suite, chat_client)
+    runner = run_rag_golden_suite if suite_name == RAG_SUITE_NAME else run_golden_suite
+    suite = await run_in_threadpool(runner, chat_client)
     models_used = sorted({c.model for c in suite.trace.calls}) or [getattr(chat_client, "model", "unknown")]
     errored = [r for r in suite.results if r.reason.startswith("error:")]
 
@@ -166,7 +170,7 @@ async def create_eval_run(
         created_at=started_at,
         organization_id=organization_id,
         triggered_by_user_id=current_user.id,
-        suite=SUITE_NAME,
+        suite=suite_name,
         model=", ".join(models_used)[:100],
         status="failed" if len(errored) == len(suite.results) else "completed",
         case_count=len(suite.results),
@@ -186,8 +190,8 @@ async def create_eval_run(
             question=r.case.question,
             passed=r.passed,
             reason=r.reason,
-            generated_sql=r.generated_sql,
-            actual_rows_preview=_jsonable(r.actual_rows),
+            generated_sql=getattr(r, "generated_sql", None),
+            actual_rows_preview=_jsonable(_result_preview(r)),
             expected=_jsonable(r.expected),
             groundedness_score=r.groundedness_score,
             latency_ms=r.latency_ms,
@@ -198,11 +202,20 @@ async def create_eval_run(
     session.add_all(llm_call_rows(suite.trace, organization_id, eval_run_id=run.id))
     AuditService(session).record(
         organization_id, AuditAction.AI_EVALUATION_RUN, current_user, "ai_eval_run", run.id,
-        {"suite": SUITE_NAME, "passed": run.passed_count, "cases": run.case_count}, meta,
+        {"suite": suite_name, "passed": run.passed_count, "cases": run.case_count}, meta,
     )
     await session.commit()
     run = await AIObservabilityService(session).get_eval_run(organization_id, run.id)
     return EvalRunDetailOut.model_validate(run)
+
+
+def _result_preview(r) -> list[dict] | None:
+    """Result rows for a data question; the answer and its sources for a document question."""
+    if hasattr(r, "actual_rows"):
+        return r.actual_rows
+    if r.answer is None:
+        return None
+    return [{"answer": r.answer, "cited_sources": r.cited_sources, "retrieved_sources": r.retrieved_sources}]
 
 
 def _jsonable(value):

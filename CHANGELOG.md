@@ -203,3 +203,10 @@
 - Admins can dismiss a workflow request instead of running it, with an optional reason. Whoever made the request can withdraw it.
 - The request stays in the history as "Dismissed", showing who decided, when and why, and the requester gets a notification.
 - Pending requests now show who asked for them, including requests made through the AI agents.
+
+## 2026-12-25 — Test questions for document answers
+
+- AI Observability can now run a second evaluation, "Document answers": 13 fixed questions on 5 sample company documents. It checks that answers are right and cite the right document, say so when the documents don't have the answer, and ignore instructions hidden in a document.
+- Each result shows the model's answer and the documents it cites.
+- Also available from the command line: `python -m app.ai_eval.cli --rag`.
+

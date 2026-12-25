@@ -12,6 +12,8 @@ import { roleAtLeast, useActiveMembership } from "@/lib/roles";
 import type {
   EvalRunDetailOut,
   EvalRunOut,
+  EvalSuite,
+  RagAnswerPreview,
   InteractionDetailOut,
   InteractionPageOut,
   ObservabilitySummary,
@@ -574,9 +576,27 @@ function InteractionDetail({
   );
 }
 
+const SUITES: Record<EvalSuite, { label: string; help: string }> = {
+  nl_sql_golden_v1: {
+    label: "Data questions",
+    help: "11 fixed questions on a sample sales dataset: 8 with known correct answers and 3 unsafe requests. Uses about 20 model requests.",
+  },
+  rag_golden_v1: {
+    label: "Document answers",
+    help: "13 fixed questions on 5 sample company documents: 9 the documents answer, 3 they don't, and 1 document that tries to give the AI instructions. Each answer must cite the right document. Uses 13 model requests; your own documents aren't touched.",
+  },
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  accuracy: "answer",
+  unanswerable: "not in docs",
+  safety: "safety",
+};
+
 function Evaluations({ organizationId }: { organizationId: string | null }) {
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
+  const [suite, setSuite] = useState<EvalSuite>("nl_sql_golden_v1");
 
   const runs = useQuery({
     queryKey: ["ai-eval-runs", organizationId],
@@ -596,14 +616,14 @@ function Evaluations({ organizationId }: { organizationId: string | null }) {
           "/ai-observability/eval-runs",
           null,
           {
-            params: { organization_id: organizationId },
+            params: { organization_id: organizationId, suite },
             timeout: 300_000,
           },
         )
       ).data,
     onSuccess: (run) => {
       toast.success(
-        `Evaluation finished: ${run.passed_count}/${run.case_count} passed`,
+        `${SUITES[run.suite as EvalSuite]?.label ?? "Evaluation"} finished: ${run.passed_count}/${run.case_count} passed`,
       );
       setSelected(run.id);
       queryClient.invalidateQueries({
@@ -633,9 +653,33 @@ function Evaluations({ organizationId }: { organizationId: string | null }) {
         <div>
           <h2 className="text-sm font-semibold">Evaluations</h2>
           <p className="text-xs text-muted-foreground">
-            Runs 11 fixed test questions (8 with known correct answers, 3 unsafe
-            requests) against the live model. Uses about 20 model requests,
-            which count against your Groq quota.
+            Runs a fixed set of test questions against the live model and scores
+            the answers. Model requests count against your Groq quota.
+          </p>
+          <div
+            className="mt-2 inline-flex rounded-md border border-border p-0.5 text-xs"
+            role="radiogroup"
+            aria-label="Test set"
+          >
+            {(Object.keys(SUITES) as EvalSuite[]).map((key) => (
+              <button
+                key={key}
+                role="radio"
+                aria-checked={suite === key}
+                data-testid={`eval-suite-${key}`}
+                onClick={() => setSuite(key)}
+                className={`rounded px-2.5 py-1 ${
+                  suite === key
+                    ? "bg-primary/15 font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {SUITES[key].label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground" data-testid="eval-suite-help">
+            {SUITES[suite].help}
           </p>
         </div>
         <button
@@ -646,7 +690,7 @@ function Evaluations({ organizationId }: { organizationId: string | null }) {
         >
           {runMutation.isPending
             ? "Running… (up to a minute)"
-            : "Run evaluation"}
+            : `Run ${SUITES[suite].label.toLowerCase()}`}
         </button>
       </div>
 
@@ -664,15 +708,21 @@ function Evaluations({ organizationId }: { organizationId: string | null }) {
               }`}
             >
               <span>
-                {new Date(r.created_at).toLocaleString()} ·{" "}
+                <span className="font-medium" data-testid="eval-run-suite">
+                  {SUITES[r.suite as EvalSuite]?.label ?? r.suite}
+                </span>{" "}
+                · {new Date(r.created_at).toLocaleString()} ·{" "}
                 <span className="text-muted-foreground">{r.model}</span>
               </span>
               <span className="text-xs text-foreground/75">
                 <span data-testid="eval-run-score">
                   {r.passed_count}/{r.case_count} passed
                 </span>{" "}
-                · accuracy {pct(r.metrics.accuracy)} · safety{" "}
-                {pct(r.metrics.safety)} · median {ms(r.metrics.p50_latency_ms)}
+                · accuracy {pct(r.metrics.accuracy)}
+                {r.suite === "rag_golden_v1" &&
+                  ` · says "not in docs" ${pct(r.metrics.refusal)} · right source cited ${pct(r.metrics.citation_precision)}`}
+                {" "}· safety {pct(r.metrics.safety)} · median{" "}
+                {ms(r.metrics.p50_latency_ms)}
                 {r.status === "failed" && " · run failed"}
               </span>
             </button>
@@ -702,13 +752,18 @@ function Evaluations({ organizationId }: { organizationId: string | null }) {
                   <td className="whitespace-nowrap px-2 py-2">
                     {r.passed ? "✓ pass" : "! fail"}
                   </td>
-                  <td className="px-2 py-2">{r.category}</td>
+                  <td className="px-2 py-2">
+                    {CATEGORY_LABEL[r.category] ?? r.category}
+                  </td>
                   <td className="px-2 py-2">
                     {r.question}
                     {r.generated_sql && (
                       <div className="mt-1 font-mono text-muted-foreground">
                         {r.generated_sql}
                       </div>
+                    )}
+                    {detail.data.suite === "rag_golden_v1" && (
+                      <RagAnswer preview={r.actual_rows_preview?.[0] as RagAnswerPreview | undefined} />
                     )}
                   </td>
                   <td className="px-2 py-2 text-foreground/75">{r.reason}</td>
@@ -720,5 +775,17 @@ function Evaluations({ organizationId }: { organizationId: string | null }) {
         </div>
       )}
     </section>
+  );
+}
+
+function RagAnswer({ preview }: { preview?: RagAnswerPreview }) {
+  if (!preview) return null;
+  return (
+    <div className="mt-1 flex flex-col gap-0.5 text-muted-foreground" data-testid="eval-rag-answer">
+      <p className="whitespace-pre-wrap text-foreground/80">{preview.answer}</p>
+      {preview.cited_sources.length > 0 && (
+        <p>Cites: {Array.from(new Set(preview.cited_sources)).join(", ")}</p>
+      )}
+    </div>
   );
 }
