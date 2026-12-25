@@ -14,7 +14,14 @@ from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
-from app.schemas.agents import AgentAskRequest, AgentAskResponseOut
+from app.schemas.agents import (
+    AgentAskRequest,
+    AgentAskResponseOut,
+    AgentConversationDetailOut,
+    AgentConversationOut,
+    AgentTurnOut,
+)
+from app.services.agent_chat_service import AgentChatNotFound, AgentChatService
 from app.services.rag_service import RagService
 from app.models.membership import OrgRole
 from app.security.rbac import require_org_role, role_at_least
@@ -46,8 +53,25 @@ async def ask_agents(
 ):
     membership = require_org_role(current_user, organization_id, OrgRole.VIEWER)
 
+    chats = AgentChatService(session)
+    conversation = None
+    if body.conversation_id:
+        try:
+            conversation = await chats.get(organization_id, current_user.id, body.conversation_id)
+        except AgentChatNotFound:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found") from None
+        # A saved chat's own turns are the history, not what the client sends.
+        history = [
+            {"question": t.question, "answer": t.response.get("final_answer") or ""}
+            for t in conversation.turns
+            if t.response.get("final_answer")
+        ]
+    else:
+        history = [t.model_dump() for t in body.history]
+
     df: pd.DataFrame | None = None
     columns: list[dict] = []
+    dataset_name: str | None = None
     if body.dataset_id:
         dataset = await DatasetRepository(session).get_by_id_for_org(uuid.UUID(body.dataset_id), organization_id)
         if dataset is None:
@@ -58,6 +82,7 @@ async def ask_agents(
             else pd.read_excel(dataset.storage_path)
         )
         columns = [{"name": c.name, "inferred_type": c.inferred_type} for c in dataset.columns]
+        dataset_name = dataset.name
 
     rag_service = RagService(session)
 
@@ -91,7 +116,6 @@ async def ask_agents(
     started = time.perf_counter()
     question = body.question
     try:
-        history = [t.model_dump() for t in body.history]
         question = await run_in_threadpool(standalone_question, client, history, body.question)
         result = await run_agent_graph(context, question, str(organization_id), body.dataset_id)
     except Exception as exc:
@@ -121,10 +145,89 @@ async def ask_agents(
         checks=checks,
         grounding=grounding,
     )
-    return AgentAskResponseOut(
+    response = AgentAskResponseOut(
         **result,
         resolved_question=question if question != body.question else None,
         interaction_id=interaction.id,
         checks=checks,
         grounding=grounding,
     )
+    if conversation is not None or body.save:
+        if conversation is None:
+            conversation = await chats.create(organization_id, current_user.id, body.question)
+        await chats.add_turn(
+            conversation,
+            question=body.question,
+            dataset_id=dataset_uuid,
+            dataset_name=dataset_name,
+            response=response.model_dump(mode="json", exclude={"conversation_id"}),
+            interaction_id=interaction.id,
+        )
+        response.conversation_id = conversation.id
+    return response
+
+
+def _conversation_out(conversation, turn_count: int) -> AgentConversationOut:
+    return AgentConversationOut(
+        id=conversation.id,
+        title=conversation.title,
+        turn_count=turn_count,
+        created_at=conversation.created_at,
+        updated_at=conversation.updated_at,
+    )
+
+
+@router.get("/conversations", response_model=list[AgentConversationOut])
+async def list_conversations(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Your saved agent chats in this organization, most recent first (up to 100)."""
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    rows = await AgentChatService(session).list_for_user(organization_id, current_user.id)
+    return [_conversation_out(conv, count) for conv, count in rows]
+
+
+@router.get("/conversations/{conversation_id}", response_model=AgentConversationDetailOut)
+async def get_conversation(
+    conversation_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    try:
+        conv = await AgentChatService(session).get(organization_id, current_user.id, conversation_id)
+    except AgentChatNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found") from None
+    return AgentConversationDetailOut(
+        **_conversation_out(conv, len(conv.turns)).model_dump(),
+        turns=[
+            AgentTurnOut(
+                id=t.id,
+                question=t.question,
+                dataset_id=t.dataset_id,
+                dataset_name=t.dataset_name,
+                created_at=t.created_at,
+                result=AgentAskResponseOut(**t.response, conversation_id=conv.id),
+            )
+            for t in conv.turns
+        ],
+    )
+
+
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_conversation(
+    conversation_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    chats = AgentChatService(session)
+    try:
+        conv = await chats.get(organization_id, current_user.id, conversation_id)
+    except AgentChatNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found") from None
+    await chats.delete(conv)

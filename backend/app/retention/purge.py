@@ -6,7 +6,7 @@ retention period.
   complete; the question, answer, SQL, errors, check details, grounding
   and feedback comment are cleared, along with the model responses of
   their LLM calls.
-- Dataset chats are deleted when nothing was said in them for the period.
+- Dataset chats and AI Agents chats are deleted when nothing was said in them for the period.
 - Workflow runs requested by the AI agents lose the question they carried.
 """
 
@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.agent_chat import AgentConversation, AgentTurn
 from app.models.ai_observability import AIInteraction, AILLMCall
 from app.models.chat import ChatConversation, ChatMessage
 from app.models.organization import Organization
@@ -31,7 +32,7 @@ def _now() -> datetime:
 async def purge_organization(session: AsyncSession, organization: Organization, now: datetime | None = None) -> dict:
     """Applies the organization's policy. Commits. Returns counts."""
     now = now or _now()
-    counts = {"interactions": 0, "llm_calls": 0, "conversations": 0, "workflow_runs": 0}
+    counts = {"interactions": 0, "llm_calls": 0, "conversations": 0, "agent_conversations": 0, "workflow_runs": 0}
     days = organization.ai_retention_days
     if not days:
         return counts
@@ -84,6 +85,20 @@ async def purge_organization(session: AsyncSession, organization: Organization, 
         await session.execute(delete(ChatMessage).where(ChatMessage.conversation_id.in_(stale)))
         await session.execute(delete(ChatConversation).where(ChatConversation.id.in_(stale)))
     counts["conversations"] = len(stale)
+
+    stale_agent = list(
+        (
+            await session.execute(
+                select(AgentConversation.id).where(
+                    AgentConversation.organization_id == org_id, AgentConversation.updated_at < cutoff
+                )
+            )
+        ).scalars()
+    )
+    if stale_agent:
+        await session.execute(delete(AgentTurn).where(AgentTurn.conversation_id.in_(stale_agent)))
+        await session.execute(delete(AgentConversation).where(AgentConversation.id.in_(stale_agent)))
+    counts["agent_conversations"] = len(stale_agent)
 
     runs = (
         await session.execute(

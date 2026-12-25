@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
+from app.models.agent_chat import AgentConversation, AgentTurn
 from app.models.ai_observability import AIInteraction, AILLMCall
 from app.models.chat import ChatConversation, ChatMessage
 from app.models.organization import Organization
@@ -41,6 +42,12 @@ async def _seed(db, org_id: uuid.UUID, user_id: uuid.UUID, age_days: int, label:
     db.add(dataset_free_chat)
     await db.flush()
     db.add(ChatMessage(conversation_id=dataset_free_chat.id, position=0, role="user", kind="text", content=label, created_at=created))
+    agent_chat = AgentConversation(
+        organization_id=org_id, user_id=user_id, title=f"agents {label}", created_at=created, updated_at=created,
+    )
+    db.add(agent_chat)
+    await db.flush()
+    db.add(AgentTurn(conversation_id=agent_chat.id, position=0, question=label, response={"final_answer": label}, created_at=created))
     db.add(WorkflowExecution(
         organization_id=org_id, workflow_name="weekly_report", direction=WorkflowDirection.OUTBOUND,
         status=WorkflowStatus.PENDING_APPROVAL, payload={"requested_by": "ai_agents", "question": f"q {label}", "dataset_id": "x"},
@@ -67,7 +74,7 @@ async def test_purge_removes_old_ai_text_but_keeps_the_numbers(async_client, db_
 
     r = await async_client.post(f"{_url(org)}/purge", headers=auth(token))
     assert r.status_code == 200, r.text
-    assert r.json() == {"interactions": 1, "llm_calls": 1, "conversations": 1, "workflow_runs": 1}
+    assert r.json() == {"interactions": 1, "llm_calls": 1, "conversations": 1, "agent_conversations": 1, "workflow_runs": 1}
 
     old = await db_session.get(AIInteraction, old_id)
     await db_session.refresh(old)
@@ -86,6 +93,9 @@ async def test_purge_removes_old_ai_text_but_keeps_the_numbers(async_client, db_
     titles = {c.title for c in (await db_session.execute(select(ChatConversation).where(ChatConversation.organization_id == org_id))).scalars()}
     assert titles == {"chat new"}
     assert len((await db_session.execute(select(ChatMessage))).scalars().all()) == 1
+    agent_titles = {c.title for c in (await db_session.execute(select(AgentConversation))).scalars()}
+    assert agent_titles == {"agents new"}
+    assert [t.question for t in (await db_session.execute(select(AgentTurn))).scalars()] == ["new"]
     payloads = [w.payload for w in (await db_session.execute(select(WorkflowExecution).where(WorkflowExecution.organization_id == org_id))).scalars()]
     assert sorted("question" in p for p in payloads) == [False, True]
 
@@ -97,7 +107,7 @@ async def test_purge_removes_old_ai_text_but_keeps_the_numbers(async_client, db_
 
     # Running again finds nothing new; the audit log has both actions.
     again = (await async_client.post(f"{_url(org)}/purge", headers=auth(token))).json()
-    assert again == {"interactions": 0, "llm_calls": 0, "conversations": 0, "workflow_runs": 0}
+    assert again == {"interactions": 0, "llm_calls": 0, "conversations": 0, "agent_conversations": 0, "workflow_runs": 0}
     log = (await async_client.get(f"/api/v1/organizations/{org}/audit-logs", headers=auth(token))).json()["items"]
     actions = [e["action"] for e in log]
     assert "organization.ai_retention_changed" in actions and actions.count("ai.data_purged") == 2

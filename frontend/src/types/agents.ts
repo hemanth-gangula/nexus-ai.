@@ -21,4 +21,27 @@ export interface AgentAskResponseOut extends AnswerQualityFields {
   final_answer: string | null;
   /** The standalone question the agents worked on, when a follow-up was rewritten. */
   resolved_question: string | null;
+  /** The saved chat this turn was added to, if any. */
+  conversation_id: string | null;
+}
+
+export interface AgentConversation {
+  id: string;
+  title: string;
+  turn_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentTurnOut {
+  id: string;
+  question: string;
+  dataset_id: string | null;
+  dataset_name: string | null;
+  created_at: string;
+  result: AgentAskResponseOut;
+}
+
+export interface AgentConversationDetail extends AgentConversation {
+  turns: AgentTurnOut[];
 }

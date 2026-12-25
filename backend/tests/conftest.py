@@ -10,6 +10,7 @@ from app.main import app
 
 # Imported so every model registers on Base.metadata before create_all runs.
 from app.models import (  # noqa: F401
+    agent_chat,
     ai_observability,
     alert,
     api_key,

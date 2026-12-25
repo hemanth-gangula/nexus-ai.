@@ -220,3 +220,9 @@
 - Answers are formatted (headings, bold, lists). Each one has a folded "How the team worked" trace, and the latest is open.
 - Suggested first questions, and New chat. The chat stays in your browser tab only.
 
+## 2026-12-25 — Saved AI Agents chats
+
+- AI Agents chats are now saved on the server and private to you. "Your chats" lists them; open one to carry on from any tab or device, or delete it.
+- Coming back to the page reopens the chat you had open.
+- AI data retention also removes inactive agent chats.
+

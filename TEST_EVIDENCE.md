@@ -294,3 +294,10 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Playwright: the live-Groq agents test now also asks "And which one was lowest?" and checks the rewritten question and "North" in the second answer (passed, 32 s). Its first run failed because it looked for the internal agent names the trace no longer shows.
 - Browser, live Groq: question, follow-up (understood correctly; North, 3,851 behind), chat kept after leaving the page and coming back, New chat clears it. Found and fixed two bugs while testing: a crash on sending (effect returned the Promise from `scrollIntoView`) and the stored chat overwritten on load (effect save under React's development double-mount).
 
+## 2026-12-25 — Saved AI Agents chats
+
+- `tests/test_agent_chats.py`, 3 tests: titles from the first question; without `save` nothing is stored; a saved chat is continued with its own turns as history (client-sent history ignored), listed with its turn count, opened with every turn's full response and dataset name, and deleted; chats are private (another member, even an admin, gets nothing in the list and 404 on open, continue and delete). `tests/test_ai_retention.py` now also checks that an inactive agent chat is deleted and a recent one kept. With the agents tests: 17 passed.
+- Migration 0020 applied to Neon.
+- Playwright: the live agents test reloads with an empty tab, finds the chat ("2 questions") in the list and reopens both turns (passed, 40 s). An earlier run failed because the test looked for the chat list before it had loaded.
+- Browser, live Groq, desktop width: a question and a follow-up saved as one chat; a fresh tab opens it from the list with both turns and the dataset; leaving the page and coming back reopens it; deleting it empties the list.
+

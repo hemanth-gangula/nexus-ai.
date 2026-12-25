@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Bot, ChevronRight, MessageSquarePlus, Workflow } from "lucide-react";
+import { ArrowUp, Bot, ChevronRight, MessageSquarePlus, Trash2, Workflow } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -10,8 +10,9 @@ import { AnswerQuality } from "@/components/answer-quality";
 import { SimpleMarkdown } from "@/components/ui/simple-markdown";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { timeAgo } from "@/lib/overview";
 import { roleAtLeast, useActiveMembership } from "@/lib/roles";
-import type { AgentAskResponseOut } from "@/types/agents";
+import type { AgentAskResponseOut, AgentConversation, AgentConversationDetail } from "@/types/agents";
 import type { WorkflowExecutionOut } from "@/types/automation";
 import type { DatasetOut } from "@/types/dataset";
 
@@ -22,9 +23,8 @@ type Turn = {
   result: AgentAskResponseOut;
 };
 
-const MAX_TURNS_KEPT = 30;
-const HISTORY_TURNS_SENT = 3;
-const storageKey = (organizationId: string) => `nexus-agents-chat:${organizationId}`;
+// Only which chat is open is remembered in the tab, so coming back to the page reopens it.
+const openChatKey = (organizationId: string) => `nexus-agents-open-chat:${organizationId}`;
 
 const SUGGESTIONS = {
   dataset: [
@@ -46,39 +46,28 @@ const AGENT_LABEL: Record<string, string> = {
   reporting: "Final answer",
 };
 
-/** The chat lives in this browser tab only (sessionStorage): closing the tab or "New chat" clears it. */
-function loadTurns(organizationId: string | null): Turn[] {
-  if (!organizationId || typeof window === "undefined") return [];
+function rememberOpenChat(organizationId: string | null, id: string | null) {
+  if (!organizationId) return;
   try {
-    const raw = window.sessionStorage.getItem(storageKey(organizationId));
-    return raw ? (JSON.parse(raw) as Turn[]) : [];
+    if (id) window.sessionStorage.setItem(openChatKey(organizationId), id);
+    else window.sessionStorage.removeItem(openChatKey(organizationId));
   } catch {
-    return [];
+    /* storage blocked: the page just opens on a new chat */
   }
 }
 
 export default function AgentsPage() {
   const organizationId = useAuthStore((s) => s.activeOrganizationId);
+  const queryClient = useQueryClient();
+  const params = { organization_id: organizationId };
   const [draft, setDraft] = useState("");
   const [datasetId, setDatasetId] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState<{ question: string; datasetName: string | null } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
-    setTurns(loadTurns(organizationId));
-  }, [organizationId]);
-  // Saved where the chat changes, not in an effect: an effect would also run
-  // with the empty initial list and overwrite the stored chat before it loads.
-  const saveTurns = (next: Turn[]) => {
-    if (!organizationId) return;
-    try {
-      window.sessionStorage.setItem(storageKey(organizationId), JSON.stringify(next));
-    } catch {
-      /* storage full or blocked: the chat still works for this page view */
-    }
-  };
   useEffect(() => {
     // Block body on purpose: newer browsers return a Promise from scrollIntoView,
     // and an effect must not return anything but a cleanup function.
@@ -98,27 +87,61 @@ export default function AgentsPage() {
   const readyDatasets = datasetsQuery.data?.filter((d) => d.status === "ready") ?? [];
   const datasetName = readyDatasets.find((d) => d.id === datasetId)?.name ?? null;
 
+  const conversations = useQuery({
+    queryKey: ["agent-conversations", organizationId],
+    queryFn: async () => (await apiClient.get<AgentConversation[]>("/agents/conversations", { params })).data,
+    enabled: !!organizationId,
+  });
+
+  const openConversation = useMutation({
+    mutationFn: async (id: string) =>
+      (await apiClient.get<AgentConversationDetail>(`/agents/conversations/${id}`, { params })).data,
+    onSuccess: (detail) => {
+      setConversationId(detail.id);
+      setTurns(detail.turns.map((t) => ({ id: t.id, question: t.question, datasetName: t.dataset_name, result: t.result })));
+      const last = detail.turns[detail.turns.length - 1];
+      setDatasetId(last?.dataset_id ?? "");
+      rememberOpenChat(organizationId, detail.id);
+    },
+    onError: (e) => {
+      rememberOpenChat(organizationId, null); // deleted elsewhere, or retention removed it
+      toast.error(extractErrorMessage(e));
+    },
+  });
+
+  // Reopen the chat that was open when the person left the page.
+  const { mutate: reopen } = openConversation;
+  useEffect(() => {
+    if (!organizationId) return;
+    setConversationId(null);
+    setTurns([]);
+    let saved: string | null = null;
+    try {
+      saved = window.sessionStorage.getItem(openChatKey(organizationId));
+    } catch {
+      saved = null;
+    }
+    if (saved) reopen(saved);
+  }, [organizationId, reopen]);
+
   const send = useMutation({
     mutationFn: async (question: string) => {
-      const history = turns
-        .filter((t) => t.result.final_answer)
-        .slice(-HISTORY_TURNS_SENT)
-        .map((t) => ({ question: t.question, answer: (t.result.final_answer ?? "").slice(0, 4000) }));
       const { data } = await apiClient.post<AgentAskResponseOut>(
         "/agents/ask",
-        { question, dataset_id: datasetId || null, history },
-        { params: { organization_id: organizationId }, timeout: 180_000 }
+        conversationId
+          ? { question, dataset_id: datasetId || null, conversation_id: conversationId }
+          : { question, dataset_id: datasetId || null, save: true },
+        { params, timeout: 180_000 }
       );
       return data;
     },
     onSuccess: (result, question) => {
-      setTurns((prev) => {
-        const next = [...prev, { id: result.interaction_id ?? `${Date.now()}`, question, datasetName, result }].slice(
-          -MAX_TURNS_KEPT
-        );
-        saveTurns(next);
-        return next;
-      });
+      setTurns((prev) => [...prev, { id: result.interaction_id ?? `${Date.now()}`, question, datasetName, result }]);
+      if (result.conversation_id) {
+        setConversationId(result.conversation_id);
+        rememberOpenChat(organizationId, result.conversation_id);
+      }
+      queryClient.invalidateQueries({ queryKey: ["agent-conversations", organizationId] });
     },
     onError: (error, question) => {
       toast.error(extractErrorMessage(error));
@@ -130,6 +153,15 @@ export default function AgentsPage() {
     },
   });
 
+  const deleteConversation = useMutation({
+    mutationFn: async (id: string) => apiClient.delete(`/agents/conversations/${id}`, { params }),
+    onSuccess: (_, id) => {
+      if (id === conversationId) startNew();
+      queryClient.invalidateQueries({ queryKey: ["agent-conversations", organizationId] });
+    },
+    onError: (e) => toast.error(extractErrorMessage(e)),
+  });
+
   const submit = (text: string) => {
     const question = text.trim();
     if (!question || send.isPending) return;
@@ -138,14 +170,16 @@ export default function AgentsPage() {
     send.mutate(question);
   };
 
-  const startNew = () => {
+  function startNew() {
+    setConversationId(null);
     setTurns([]);
-    saveTurns([]);
     setDraft("");
+    rememberOpenChat(organizationId, null);
     inputRef.current?.focus();
-  };
+  }
 
   const empty = turns.length === 0 && !pending;
+  const busy = send.isPending || openConversation.isPending;
 
   return (
     <div className="flex flex-col gap-5">
@@ -161,111 +195,168 @@ export default function AgentsPage() {
         </p>
       </div>
 
-      <section className="card flex h-[calc(100dvh-13rem)] min-h-[480px] flex-col overflow-hidden sm:h-[calc(100dvh-16rem)]">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
-              <Bot className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="text-sm font-medium">Agent team</div>
-              <div className="text-xs text-muted-foreground">Follow-up questions understand the conversation.</div>
+      <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside className="hidden lg:block">
+          <button type="button" onClick={startNew} disabled={send.isPending} className="btn-secondary btn-sm mb-3 w-full" data-testid="agent-new-chat-side">
+            <MessageSquarePlus className="h-4 w-4" /> New chat
+          </button>
+          <div className="eyebrow-plain mb-2 text-foreground/60">Your chats</div>
+          <ul className="flex flex-col gap-0.5" data-testid="agent-conversation-list">
+            {conversations.data?.length === 0 && <li className="text-xs text-muted-foreground">No chats yet.</li>}
+            {conversations.data?.map((c) => (
+              <li key={c.id} className="group flex items-center">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => openConversation.mutate(c.id)}
+                  data-testid="agent-conversation"
+                  className={`min-w-0 flex-1 rounded-md px-2 py-1.5 text-left text-sm transition-colors ${
+                    c.id === conversationId ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  }`}
+                >
+                  <span className="block truncate">{c.title}</span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    {timeAgo(c.updated_at)} · {c.turn_count} {c.turn_count === 1 ? "question" : "questions"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete chat ${c.title}`}
+                  data-testid="agent-conversation-delete"
+                  onClick={() => deleteConversation.mutate(c.id)}
+                  className="ml-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-danger focus:opacity-100 group-hover:opacity-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <section className="card flex h-[calc(100dvh-13rem)] min-h-[480px] flex-col overflow-hidden sm:h-[calc(100dvh-16rem)]">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                <Bot className="h-4 w-4" />
+              </span>
+              <div>
+                <div className="text-sm font-medium">Agent team</div>
+                <div className="text-xs text-muted-foreground">Follow-up questions understand the conversation.</div>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              className="input h-8 max-w-[14rem] py-0 text-xs"
-              aria-label="Dataset"
-              data-testid="agent-dataset-select"
-              value={datasetId}
-              onChange={(e) => setDatasetId(e.target.value)}
-            >
-              <option value="">No dataset</option>
-              {readyDatasets.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-            {!empty && (
-              <button
-                type="button"
-                onClick={startNew}
-                disabled={send.isPending}
-                className="btn-secondary btn-sm"
-                data-testid="agent-new-chat"
+            <div className="flex items-center gap-2">
+              <select
+                className="input h-8 max-w-[14rem] py-0 text-xs"
+                aria-label="Dataset"
+                data-testid="agent-dataset-select"
+                value={datasetId}
+                onChange={(e) => setDatasetId(e.target.value)}
               >
-                <MessageSquarePlus className="h-4 w-4" />
-                <span className="hidden sm:inline">New chat</span>
-              </button>
+                <option value="">No dataset</option>
+                {readyDatasets.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+              {(conversations.data?.length ?? 0) > 0 && (
+                <select
+                  aria-label="Open a chat"
+                  className="input h-8 max-w-[9rem] py-0 text-xs lg:hidden"
+                  value={conversationId ?? ""}
+                  disabled={busy}
+                  onChange={(e) => (e.target.value ? openConversation.mutate(e.target.value) : startNew())}
+                >
+                  <option value="">New chat</option>
+                  {conversations.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {!empty && (
+                <button
+                  type="button"
+                  onClick={startNew}
+                  disabled={send.isPending}
+                  className="btn-secondary btn-sm lg:hidden"
+                  data-testid="agent-new-chat"
+                  aria-label="New chat"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </header>
+
+          <div className="flex-1 overflow-y-auto px-5 py-5" data-testid="agent-thread" aria-live="polite">
+            {openConversation.isPending && turns.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Opening chat…</p>
+            ) : empty ? (
+              <EmptyState hasDataset={!!datasetId} onPick={submit} />
+            ) : (
+              <div className="flex flex-col gap-6">
+                {turns.map((t, i) => (
+                  <div key={t.id} className="flex flex-col gap-3" data-testid="agent-turn">
+                    <UserBubble text={t.question} datasetName={t.datasetName} />
+                    {organizationId && (
+                      <AgentReply turn={t} organizationId={organizationId} latest={i === turns.length - 1 && !pending} />
+                    )}
+                  </div>
+                ))}
+                {pending && (
+                  <div className="flex flex-col gap-3">
+                    <UserBubble text={pending.question} datasetName={pending.datasetName} />
+                    <Thinking />
+                  </div>
+                )}
+                <div ref={bottomRef} />
+              </div>
             )}
           </div>
-        </header>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5" data-testid="agent-thread" aria-live="polite">
-          {empty ? (
-            <EmptyState hasDataset={!!datasetId} onPick={submit} />
-          ) : (
-            <div className="flex flex-col gap-6">
-              {turns.map((t, i) => (
-                <div key={t.id} className="flex flex-col gap-3" data-testid="agent-turn">
-                  <UserBubble text={t.question} datasetName={t.datasetName} />
-                  {organizationId && (
-                    <AgentReply turn={t} organizationId={organizationId} latest={i === turns.length - 1 && !pending} />
-                  )}
-                </div>
-              ))}
-              {pending && (
-                <div className="flex flex-col gap-3">
-                  <UserBubble text={pending.question} datasetName={pending.datasetName} />
-                  <Thinking />
-                </div>
-              )}
-              <div ref={bottomRef} />
+          <form
+            className="border-t border-border p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit(draft);
+            }}
+          >
+            <div className="flex items-end gap-2 rounded-xl border border-border bg-background/60 p-2 focus-within:border-primary/50">
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    submit(draft);
+                  }
+                }}
+                maxLength={2000}
+                data-testid="agent-question-input"
+                aria-label="Message"
+                placeholder={empty ? "e.g. Why did revenue decrease this month?" : "Ask a follow-up…"}
+                className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground"
+              />
+              <button
+                type="submit"
+                data-testid="agent-ask-button"
+                disabled={!draft.trim() || busy}
+                aria-label="Ask the team"
+                className="btn-primary h-10 w-10 shrink-0 p-0"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
             </div>
-          )}
-        </div>
-
-        <form
-          className="border-t border-border p-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit(draft);
-          }}
-        >
-          <div className="flex items-end gap-2 rounded-xl border border-border bg-background/60 p-2 focus-within:border-primary/50">
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  submit(draft);
-                }
-              }}
-              maxLength={2000}
-              data-testid="agent-question-input"
-              aria-label="Message"
-              placeholder={empty ? "e.g. Why did revenue decrease this month?" : "Ask a follow-up…"}
-              className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground"
-            />
-            <button
-              type="submit"
-              data-testid="agent-ask-button"
-              disabled={!draft.trim() || send.isPending}
-              aria-label="Ask the team"
-              className="btn-primary h-10 w-10 shrink-0 p-0"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
-          </div>
-          <p className="mt-1.5 px-1 text-[11px] text-muted-foreground">
-            Enter to send · Shift+Enter for a new line · The chat stays in this browser tab only
-          </p>
-        </form>
-      </section>
+            <p className="mt-1.5 px-1 text-[11px] text-muted-foreground">
+              Enter to send · Shift+Enter for a new line · Chats are saved and only you can see them
+            </p>
+          </form>
+        </section>
+      </div>
     </div>
   );
 }

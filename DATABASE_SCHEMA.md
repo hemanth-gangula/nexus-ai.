@@ -69,6 +69,9 @@ A saved ML run: `organization_id` and `dataset_id` (both cascade), `created_by_u
 ### api_keys (migration 0012)
 `organization_id` (cascade), `created_by_user_id`, `name`, `prefix` (first 12 characters, for display), `key_hash` (SHA-256 of the secret, unique), `role` (viewer | analyst | admin), `expires_at`, `last_used_at` (updated at most once a minute), `revoked_at`, timestamps.
 
+### agent_conversations / agent_turns (migration 0020)
+An AI Agents chat: `organization_id`, `user_id` (owner; private), `title` (first question), timestamps. Its turns: `position` (order), `question` (as asked), `dataset_id` (nullable) and `dataset_name` (as it was then), `response` (JSON: the full `/agents/ask` response shown: plan, trace, specialist results, answer, checks, `resolved_question`), `interaction_id` (AI observability record). Deleted by AI data retention when the chat had no activity for the period.
+
 ### chat_conversations / chat_messages (migration 0011)
 A conversation: `organization_id`, `dataset_id`, `user_id` (owner; private), `title` (first message), timestamps. Its messages: `position` (order), `role` (user | assistant), `kind` (text | answer | change | reply | error), `content`, `data` (JSON: query result or change proposal), `status` (proposed | applied | cancelled, changes only), `interaction_id` (AI observability record).
 

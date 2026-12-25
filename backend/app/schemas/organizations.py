@@ -103,6 +103,7 @@ class AIRetentionPurgeOut(BaseModel):
     interactions: int
     llm_calls: int
     conversations: int
+    agent_conversations: int = 0
     workflow_runs: int
 
 

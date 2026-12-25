@@ -246,6 +246,17 @@ test.describe("document and agent workflows against the real database", () => {
     await expect(page.getByTestId("agent-turn")).toHaveCount(2, { timeout: 90_000 });
     await expect(page.getByTestId("agent-resolved-question")).toContainText(/region/i);
     await expect(page.getByTestId("agent-final-answer").nth(1)).toContainText("North");
+
+    // The chat is saved: after a reload it's in the list and opens with both turns.
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await expect(page.getByTestId("agent-question-input")).toBeVisible();
+    await expect(page.getByTestId("agent-turn")).toHaveCount(0);
+    // Desktop width: the chat list is in the sidebar.
+    await expect(page.getByTestId("agent-conversation")).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.getByTestId("agent-conversation")).toContainText("2 questions");
+    await page.getByTestId("agent-conversation").click();
+    await expect(page.getByTestId("agent-turn")).toHaveCount(2, { timeout: 20_000 });
   });
 
   test("requesting a workflow trigger without approval is recorded as pending", async ({ page }) => {

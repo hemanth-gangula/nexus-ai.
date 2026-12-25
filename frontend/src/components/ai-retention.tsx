@@ -17,6 +17,7 @@ type PurgeResult = {
   interactions: number;
   llm_calls: number;
   conversations: number;
+  agent_conversations: number;
   workflow_runs: number;
 };
 
@@ -58,7 +59,7 @@ export function AiRetention({ organizationId }: { organizationId: string }) {
     mutationFn: async () => (await apiClient.post<PurgeResult>(`${url}/purge`)).data,
     onSuccess: (r) => {
       toast.success(
-        `Removed text from ${r.interactions} AI question(s) and deleted ${r.conversations} chat(s)`,
+        `Removed text from ${r.interactions} AI question(s) and deleted ${r.conversations + r.agent_conversations} chat(s)`,
       );
       queryClient.invalidateQueries({ queryKey: ["ai-retention", organizationId] });
       queryClient.invalidateQueries({ queryKey: ["ai-interactions"] });

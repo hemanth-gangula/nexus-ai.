@@ -176,7 +176,7 @@ Results are kept, so you can see whether search improves as documents change.
 
 A supervisor decides which specialists to use: data quality, data queries, business figures, forecasting, document research or automation. Each answer keeps facts, predictions, assumptions and recommendations apart. Under it, **How the team worked** lists each step, how long it took and whether it succeeded.
 
-You can ask follow-ups such as "and which one was lowest?". The team rewrites a follow-up into a full question from the conversation and shows it as "Understood as: …", so you can check it read you right. The chat stays in your browser tab until you close it or press **New chat**; it isn't saved on the server.
+You can ask follow-ups such as "and which one was lowest?". The team rewrites a follow-up into a full question from the conversation and shows it as "Understood as: …", so you can check it read you right. Chats are saved, and only you can see them. **Your chats** (on the left on wide screens, or the picker at the top of the chat on small ones) lists them; open one to carry on, or delete it. **New chat** starts another. Coming back to the page reopens the chat you had open. If your organization has an AI data retention period, chats with no new question in that period are deleted.
 
 If the question asks for a workflow ("send the weekly report"), the automation specialist records a **request** but never runs it. An admin can press **Approve & run** on the request card, or handle it on the Automation page (**Open Automation**).
 
