@@ -49,7 +49,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ workflow_name: \"weekly_report\", action: \"generate_report\", payload: { dataset_id: $env.NEXUS_DATASET_ID, format: \"pdf\", metric_column: $env.NEXUS_REVENUE_COLUMN || null, date_column: $env.NEXUS_DATE_COLUMN || null, include_forecast: false } }) }}",
+        "jsonBody": "={{ JSON.stringify({ workflow_name: \"weekly_report\", action: \"generate_report\", payload: { dataset_id: ($json.body && $json.body.dataset_id) || $env.NEXUS_DATASET_ID, format: \"pdf\", metric_column: ($json.body && $json.body.dataset_id) ? null : ($env.NEXUS_REVENUE_COLUMN || null), date_column: ($json.body && $json.body.dataset_id) ? null : ($env.NEXUS_DATE_COLUMN || null), include_forecast: false } }) }}",
         "options": {}
       },
       "name": "Generate Report in NEXUS AI",

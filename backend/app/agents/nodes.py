@@ -1,6 +1,7 @@
 import asyncio
 import time
 
+from app.agents.automation import available_workflows, choose_workflow
 from app.agents.context import AgentContext
 from app.agents.param_inference import infer_default_kpi_params
 from app.agents.state import ALLOWED_AGENTS, AgentState
@@ -154,16 +155,47 @@ def make_rag_research_node(context: AgentContext):
 def make_automation_node(context: AgentContext):
     async def automation_node(state: AgentState) -> dict:
         started_at = time.monotonic()
-        # Module 9 (n8n automation) is not yet implemented - this is an
-        # honest stub, not a fake success. Per spec, automation actions
-        # also require human approval before executing; since there is no
-        # automation to execute yet, that checkpoint has nothing to gate.
-        result = {
-            "status": "not_available",
-            "message": "Automation requires Module 9 (n8n integration), which is not yet implemented. No action was taken.",
-            "requires_human_approval": True,
-        }
-        log_entry = _timed_entry("automation", "skipped", "Module 9 not implemented", started_at)
+        # Per spec, automation needs human approval: this node only ever
+        # *requests* a workflow (recorded as pending approval); an admin
+        # decides on the Automation page whether it is sent to n8n.
+        workflow, reason = await asyncio.to_thread(choose_workflow, context.chat_client, state["question"])
+        available = [w.title for w in available_workflows()]
+        if workflow is None:
+            result = {
+                "status": "no_match",
+                "message": f"No workflow matches this request, so nothing was requested. Available: {', '.join(available)}.",
+                "reason": reason,
+                "requires_human_approval": True,
+            }
+            log_entry = _timed_entry("automation", "skipped", "no matching workflow", started_at)
+        else:
+            payload = {"requested_by": "ai_agents", "question": state["question"][:500]}
+            if state.get("dataset_id"):
+                payload["dataset_id"] = state["dataset_id"]
+            result = {
+                "workflow_name": workflow.name,
+                "workflow_title": workflow.title,
+                "reason": reason,
+                "payload": payload,
+                "requires_human_approval": True,
+            }
+            if context.request_workflow_fn is None:
+                result.update(
+                    status="not_allowed",
+                    message=f"{context.request_blocked_reason} “{workflow.title}” was not requested and nothing ran.",
+                )
+                log_entry = _timed_entry("automation", "skipped", "user may not request workflows", started_at)
+            else:
+                recorded = await context.request_workflow_fn(workflow.name, payload)
+                result.update(
+                    status="awaiting_approval",
+                    execution_id=recorded.get("execution_id"),
+                    message=(
+                        f"Requested “{workflow.title}”. It has NOT run yet: an admin must approve it on the "
+                        "Automation page before anything is sent to n8n."
+                    ),
+                )
+                log_entry = _timed_entry("automation", "ok", f"requested {workflow.name}, awaiting approval", started_at)
         return {
             "automation_result": result,
             "plan_index": state.get("plan_index", 0) + 1,
@@ -181,8 +213,16 @@ REPORTING_SYSTEM_PROMPT = (
     "ASSUMPTIONS (anything inferred rather than directly observed), "
     "RECOMMENDATIONS (actionable suggestions). "
     "Never state that a correlation implies causation. If the agent outputs don't contain enough "
-    "information to answer the question, say so plainly in FACTS rather than inventing numbers."
+    "information to answer the question, say so plainly in FACTS rather than inventing numbers. "
+    "If the automation agent requested a workflow, say it is waiting for an admin's approval; never "
+    "say a workflow ran, was sent or was completed."
 )
+
+
+def _automation_summary(result: dict | None) -> dict | None:
+    if not result:
+        return None
+    return {k: result[k] for k in ("status", "workflow_title", "message") if k in result}
 
 
 def make_reporting_node(context: AgentContext):
@@ -198,7 +238,8 @@ def make_reporting_node(context: AgentContext):
             "business_analyst": state.get("business_analyst_result"),
             "forecasting": state.get("forecasting_result"),
             "rag_research": state.get("rag_research_result"),
-            "automation": state.get("automation_result"),
+            # Only what the user needs: ids and payloads just clutter the answer.
+            "automation": _automation_summary(state.get("automation_result")),
         }
         with llm_purpose("agents.report"):  # to_thread copies this context into the worker
             final_answer = await asyncio.to_thread(

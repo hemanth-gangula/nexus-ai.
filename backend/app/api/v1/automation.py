@@ -12,6 +12,7 @@ from app.automation.n8n_client import HttpPoster, check_n8n, get_n8n_poster
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.user import User
+from app.repositories.dataset_repository import DatasetRepository
 from app.repositories.user_repository import UserRepository
 from app.security.api_keys import is_api_key
 from app.services.api_key_service import ApiKeyService
@@ -24,6 +25,7 @@ from app.schemas.automation import (
 )
 from app.services.automation_service import AutomationService, InvalidWebhookSignatureError
 from app.models.membership import OrgRole
+from app.models.workflow import WorkflowDirection, WorkflowStatus
 from app.security.rbac import require_org_role, role_at_least
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
@@ -82,6 +84,15 @@ async def trigger_workflow(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Unknown workflow '{body.workflow_name}'. Choose one of: {', '.join(WORKFLOWS)}.",
         )
+    # Templates put dataset_id into API URLs, so it must be a dataset of this organization.
+    if "dataset_id" in body.payload:
+        try:
+            dataset_uuid = uuid.UUID(str(body.payload["dataset_id"]))
+        except ValueError:
+            dataset_uuid = None
+        if dataset_uuid is None or await DatasetRepository(session).get_by_id_for_org(dataset_uuid, organization_id) is None:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="dataset_id is not a dataset in this organization")
+        body.payload["dataset_id"] = str(dataset_uuid)
     service = AutomationService(session, poster)
     execution = await service.trigger_outbound(
         organization_id, current_user.id, workflow.name, workflow.path, body.payload, body.approved
@@ -90,6 +101,34 @@ async def trigger_workflow(
     await AuditService(session).record_and_commit(
         organization_id, action, current_user, "workflow_execution", execution.id,
         {"workflow_name": body.workflow_name, "status": execution.status.value}, meta,
+    )
+    return WorkflowExecutionOut.model_validate(execution)
+
+
+@router.post("/executions/{execution_id}/approve", response_model=WorkflowExecutionOut)
+async def approve_execution(
+    execution_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+    poster: HttpPoster | None = Depends(_get_n8n_poster_dependency),
+):
+    """An admin approves a pending request (from the Automation page or the
+    AI agents). It is sent with the payload saved at request time."""
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    execution = await WorkflowRepository(session).get_for_org(execution_id, organization_id)
+    if execution is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not found")
+    if execution.direction != WorkflowDirection.OUTBOUND or execution.status != WorkflowStatus.PENDING_APPROVAL:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This request isn't waiting for approval.")
+    workflow = WORKFLOWS.get(execution.workflow_name)
+    if workflow is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This workflow is no longer available.")
+    execution = await AutomationService(session, poster).approve_pending(execution, workflow.path)
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.WORKFLOW_TRIGGERED, current_user, "workflow_execution", execution.id,
+        {"workflow_name": execution.workflow_name, "status": execution.status.value, "approved_request": True}, meta,
     )
     return WorkflowExecutionOut.model_validate(execution)
 

@@ -105,6 +105,24 @@ export default function AutomationPage() {
     onError: (error) => toast.error(extractErrorMessage(error)),
   });
 
+  // Approving updates the pending request itself (sent with its saved payload), so it can't run twice.
+  const approveMutation = useMutation({
+    mutationFn: async (executionId: string) =>
+      (
+        await apiClient.post<WorkflowExecutionOut>(
+          `/automation/executions/${executionId}/approve`,
+          {},
+          { params: { organization_id: organizationId }, timeout: 100_000 }
+        )
+      ).data,
+    onSuccess: (data) => {
+      if (data.status === "success") toast.success("Sent to n8n");
+      else toast.error(data.error_message || "The workflow could not be started");
+      queryClient.invalidateQueries({ queryKey: ["automation-history", organizationId] });
+    },
+    onError: (error) => toast.error(extractErrorMessage(error)),
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -241,11 +259,9 @@ export default function AutomationPage() {
                   <button
                     className="btn-secondary btn-sm"
                     data-testid="approve-pending-button"
-                    disabled={triggerMutation.isPending || n8nDown}
+                    disabled={approveMutation.isPending || n8nDown}
                     title={n8nDown ? "n8n isn't reachable, so the run would fail" : undefined}
-                    onClick={() =>
-                      triggerMutation.mutate({ name: exec.workflow_name, approved: true, payload: exec.payload ?? {} })
-                    }
+                    onClick={() => approveMutation.mutate(exec.id)}
                   >
                     Approve &amp; run
                   </button>

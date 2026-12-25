@@ -88,6 +88,24 @@ class AutomationService:
         await self.session.commit()
         return execution
 
+    async def approve_pending(self, execution: WorkflowExecution, workflow_path: str) -> WorkflowExecution:
+        """Sends a pending request to n8n with the payload saved when it was
+        requested, and records the outcome on that same request, so it can't
+        be approved twice. Caller checks it is outbound and pending."""
+        if self.poster is None:
+            execution.status = WorkflowStatus.FAILED
+            execution.error_message = "N8N_BASE_URL is not configured."
+        else:
+            try:
+                execution.response = await self.poster.post(build_webhook_url(workflow_path), execution.payload)
+                execution.status = WorkflowStatus.SUCCESS
+                execution.error_message = ""
+            except N8nTriggerError as exc:
+                execution.status = WorkflowStatus.FAILED
+                execution.error_message = str(exc)
+        await self.session.commit()
+        return execution
+
     async def handle_inbound_webhook(
         self,
         organization_id: uuid.UUID,

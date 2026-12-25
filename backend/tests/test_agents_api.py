@@ -129,3 +129,59 @@ async def test_agents_ask_requires_membership(async_client, tmp_path, monkeypatc
         json={"question": "anything", "dataset_id": dataset_id},
     )
     assert response.status_code == 403
+
+
+async def _ask(async_client, token, org_id, dataset_id, question, responses):
+    fake = FakeChatClient(responses)
+    app.dependency_overrides[_get_chat_client_dependency] = lambda: fake
+    try:
+        return await async_client.post(
+            "/api/v1/agents/ask",
+            headers={"Authorization": f"Bearer {token}"},
+            params={"organization_id": org_id},
+            json={"question": question, "dataset_id": dataset_id},
+        )
+    finally:
+        del app.dependency_overrides[_get_chat_client_dependency]
+
+
+_AUTOMATION_REPLIES = [
+    '["automation"]',
+    '{"workflow": "weekly_report", "reason": "Asked for a PDF report."}',
+    "FACTS: a report was requested and awaits approval.\nPREDICTIONS: none.\nASSUMPTIONS: none.\nRECOMMENDATIONS: none.",
+]
+
+
+@pytest.mark.asyncio
+async def test_agents_request_a_workflow_that_waits_for_approval(async_client, tmp_path, monkeypatch):
+    from tests.org_helpers import add_member
+
+    token, org_id, dataset_id = await _setup_dataset(async_client, "agentapi-auto@example.com", tmp_path, monkeypatch)
+    response = await _ask(async_client, token, org_id, dataset_id, "Make a PDF report of this dataset", _AUTOMATION_REPLIES)
+    assert response.status_code == 200, response.text
+    automation = response.json()["automation_result"]
+    assert automation["status"] == "awaiting_approval"
+
+    history = (await async_client.get(
+        "/api/v1/automation/history", headers={"Authorization": f"Bearer {token}"}, params={"organization_id": org_id}
+    )).json()
+    assert len(history) == 1
+    assert history[0]["id"] == automation["execution_id"]
+    assert history[0]["status"] == "pending_approval"
+    assert history[0]["workflow_name"] == "weekly_report"
+    assert history[0]["payload"]["dataset_id"] == dataset_id
+
+    log = (await async_client.get(
+        f"/api/v1/organizations/{org_id}/audit-logs", headers={"Authorization": f"Bearer {token}"},
+        params={"action": "workflow.trigger_requested"},
+    )).json()
+    assert log["items"][0]["details"]["requested_by"] == "ai_agents"
+
+    # A viewer can ask the agents, but can't request workflows through them.
+    viewer = await add_member(async_client, token, org_id, "agentapi-auto-viewer@example.com", "viewer")
+    response = await _ask(async_client, viewer, org_id, dataset_id, "Make a PDF report of this dataset", _AUTOMATION_REPLIES)
+    assert response.json()["automation_result"]["status"] == "not_allowed"
+    history = (await async_client.get(
+        "/api/v1/automation/history", headers={"Authorization": f"Bearer {token}"}, params={"organization_id": org_id}
+    )).json()
+    assert len(history) == 1

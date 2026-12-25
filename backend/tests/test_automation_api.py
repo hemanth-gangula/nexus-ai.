@@ -256,3 +256,95 @@ async def test_unreachable_n8n_gets_a_message_a_person_can_act_on():
         await HttpxPoster(timeout_seconds=3).post("http://127.0.0.1:1/webhook/revenue-alert", {})
     assert "n8n isn't reachable at http://127.0.0.1:1" in str(error.value)
     assert "workflows/n8n/README.md" in str(error.value)
+
+
+@pytest.mark.asyncio
+async def test_trigger_dataset_id_must_belong_to_the_organization(async_client, tmp_path, monkeypatch):
+    from tests.org_helpers import register, upload_csv
+
+    monkeypatch.setattr("app.ingestion.file_storage.settings.upload_storage_path", str(tmp_path))
+    token, org_id = await register(async_client, "auto-ds@example.com")
+    other_token, other_org = await register(async_client, "auto-ds-other@example.com", "Other")
+    other_dataset = (await upload_csv(async_client, other_token, other_org)).json()["dataset"]["id"]
+    headers = {"Authorization": f"Bearer {token}"}
+    for bad in (other_dataset, "../../alerts/rules", "not-a-uuid"):
+        r = await async_client.post(
+            "/api/v1/automation/trigger", headers=headers, params={"organization_id": org_id},
+            json={"workflow_name": "weekly_report", "payload": {"dataset_id": bad}, "approved": False},
+        )
+        assert r.status_code == 422, bad
+    own = (await upload_csv(async_client, token, org_id)).json()["dataset"]["id"]
+    r = await async_client.post(
+        "/api/v1/automation/trigger", headers=headers, params={"organization_id": org_id},
+        json={"workflow_name": "weekly_report", "payload": {"dataset_id": own}, "approved": False},
+    )
+    assert r.status_code == 201
+
+
+class PayloadRecordingPoster(FakePoster):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.sent = []
+
+    async def post(self, url, json):
+        self.sent.append((url, json))
+        return await super().post(url, json)
+
+
+@pytest.mark.asyncio
+async def test_approving_a_request_sends_its_saved_payload_once(async_client):
+    from tests.org_helpers import add_member
+
+    token, org_id = await _setup(async_client, "auto-approve@example.com")
+    analyst = await add_member(async_client, token, org_id, "auto-approve-analyst@example.com", "analyst")
+    _other, other_org = await _setup(async_client, "auto-approve-other@example.com")
+    params = {"organization_id": org_id}
+
+    requested = await async_client.post(
+        "/api/v1/automation/trigger", headers={"Authorization": f"Bearer {analyst}"}, params=params,
+        json={"workflow_name": "revenue_threshold_alert", "payload": {"note": "from analyst"}, "approved": False},
+    )
+    exec_id = requested.json()["id"]
+    url = f"/api/v1/automation/executions/{exec_id}/approve"
+
+    # Analysts can request but not approve; another organization can't see it.
+    assert (await async_client.post(url, headers={"Authorization": f"Bearer {analyst}"}, params=params)).status_code == 403
+    other_token = _other
+    assert (await async_client.post(url, headers={"Authorization": f"Bearer {other_token}"}, params={"organization_id": other_org})).status_code == 404
+
+    poster = PayloadRecordingPoster(response={"executionId": "n8n-1"})
+    app.dependency_overrides[_get_n8n_poster_dependency] = lambda: poster
+    try:
+        approved = await async_client.post(url, headers={"Authorization": f"Bearer {token}"}, params=params)
+        assert approved.status_code == 200, approved.text
+        assert approved.json()["id"] == exec_id
+        assert approved.json()["status"] == "success"
+        assert poster.sent == [(poster.sent[0][0], {"note": "from analyst"})]
+        assert poster.sent[0][0].endswith("/webhook/revenue-alert")
+
+        again = await async_client.post(url, headers={"Authorization": f"Bearer {token}"}, params=params)
+        assert again.status_code == 409
+        assert len(poster.sent) == 1
+    finally:
+        del app.dependency_overrides[_get_n8n_poster_dependency]
+
+    history = (await async_client.get("/api/v1/automation/history", headers={"Authorization": f"Bearer {token}"}, params=params)).json()
+    assert [(e["id"], e["status"]) for e in history] == [(exec_id, "success")]
+
+
+@pytest.mark.asyncio
+async def test_approving_records_an_n8n_failure_on_the_request(async_client):
+    token, org_id = await _setup(async_client, "auto-approve-fail@example.com")
+    params = {"organization_id": org_id}
+    headers = {"Authorization": f"Bearer {token}"}
+    exec_id = (await async_client.post(
+        "/api/v1/automation/trigger", headers=headers, params=params,
+        json={"workflow_name": "weekly_report", "payload": {}, "approved": False},
+    )).json()["id"]
+    app.dependency_overrides[_get_n8n_poster_dependency] = lambda: FakePoster(raise_error=True)
+    try:
+        r = await async_client.post(f"/api/v1/automation/executions/{exec_id}/approve", headers=headers, params=params)
+    finally:
+        del app.dependency_overrides[_get_n8n_poster_dependency]
+    assert r.json()["status"] == "failed"
+    assert "no n8n instance running" in r.json()["error_message"]

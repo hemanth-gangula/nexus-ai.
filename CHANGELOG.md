@@ -163,3 +163,8 @@
 - The dataset quality check and revenue alert now put their findings in everyone's notification bell. New "Weekly report" workflow generates a PDF every Monday (or on "Run now") and tells members it's ready.
 - The Automation page says what each n8n reply did and updates by itself after a run.
 - Fixed: generating a report with a metric but no date column failed.
+
+## 2026-12-25 — The AI agents can request workflows
+
+- Ask the AI agents to "make a PDF report" or "run the data quality check" and they request the matching n8n workflow for the dataset you picked. Nothing runs until an admin clicks "Approve & run" (on the agents' answer or the Automation page). Viewers get a suggestion only.
+- Approving now updates the request itself, so a request can't be approved twice and no longer stays "Needs approval" after it ran.

@@ -52,7 +52,7 @@ A workflow must be **Active** in n8n for its webhook to answer; otherwise the ap
 
 ### Outbound: NEXUS AI → n8n
 
-`POST /api/v1/automation/trigger` (bearer auth, membership-checked) — body `{workflow_name, workflow_path, payload, approved}`. **Nothing is sent to n8n unless `approved: true`** — per spec, sensitive external actions require explicit authorization; an unapproved call is recorded as `pending_approval` and nothing is dispatched. When approved, NEXUS AI POSTs `payload` as JSON to `{N8N_BASE_URL}/webhook/{workflow_path}`.
+`POST /api/v1/automation/trigger` (bearer auth, membership-checked) — body `{workflow_name, workflow_path, payload, approved}`. **Nothing is sent to n8n unless `approved: true`** — per spec, sensitive external actions require explicit authorization; an unapproved call is recorded as `pending_approval` and nothing is dispatched. When approved, NEXUS AI POSTs `payload` as JSON to `{N8N_BASE_URL}/webhook/{workflow_path}`. A pending request (from the Automation page or the AI agents) is approved with `POST /api/v1/automation/executions/{id}/approve` (admin), which sends the payload saved with the request. When the payload has a `dataset_id` (it must be one of the organization's datasets), the quality check and weekly report use that dataset instead of `NEXUS_DATASET_ID`.
 
 ### Inbound: n8n (or anything) → NEXUS AI
 

@@ -40,7 +40,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/profiling/datasets/{{$env.NEXUS_DATASET_ID}}",
+        "url": "={{$env.NEXUS_API_BASE_URL}}/api/v1/profiling/datasets/{{ ($json.body && $json.body.dataset_id) || $env.NEXUS_DATASET_ID }}",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -98,7 +98,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ workflow_name: \"scheduled_dataset_analysis\", action: \"notify\", payload: { title: \"Data quality is \" + $json.quality_score.overall_score + \"/100\", body: \"The daily n8n check found this dataset's quality score below 70. Open its profile to see why.\", link: \"/dashboard/datasets/\" + $env.NEXUS_DATASET_ID + \"/profile\", dataset_id: $env.NEXUS_DATASET_ID, quality_score: $json.quality_score.overall_score } }) }}",
+        "jsonBody": "={{ JSON.stringify({ workflow_name: \"scheduled_dataset_analysis\", action: \"notify\", payload: { title: \"Data quality is \" + $json.quality_score.overall_score + \"/100\", body: \"The daily n8n check found this dataset's quality score below 70. Open its profile to see why.\", link: \"/dashboard/datasets/\" + $json.dataset_id + \"/profile\", dataset_id: $json.dataset_id, quality_score: $json.quality_score.overall_score } }) }}",
         "options": {}
       },
       "name": "Notify NEXUS AI",

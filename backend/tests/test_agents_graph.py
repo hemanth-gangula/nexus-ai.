@@ -107,11 +107,70 @@ async def test_graph_with_no_dataset_selected_agents_report_gracefully():
     assert statuses["business_analyst"] == "skipped"
 
 
+REPORT = "FACTS: none.\nPREDICTIONS: none.\nASSUMPTIONS: none.\nRECOMMENDATIONS: none."
+
+
+def _recorder():
+    calls = []
+
+    async def request_workflow_fn(name: str, payload: dict) -> dict:
+        calls.append((name, payload))
+        return {"execution_id": "exec-1"}
+
+    return calls, request_workflow_fn
+
+
 @pytest.mark.asyncio
-async def test_graph_automation_node_is_an_honest_stub_not_a_fake_success():
-    fake = FakeChatClient(['["automation"]', "FACTS: automation unavailable.\nPREDICTIONS: none.\nASSUMPTIONS: none.\nRECOMMENDATIONS: none."])
-    context = AgentContext(df=_df(), columns=COLUMNS, chat_client=fake, document_search_fn=_no_documents_search)
+async def test_automation_requests_the_chosen_workflow_and_never_runs_it():
+    calls, fn = _recorder()
+    fake = FakeChatClient(['["automation"]', '{"workflow": "weekly_report", "reason": "User asked for a PDF report."}', REPORT])
+    context = AgentContext(df=_df(), columns=COLUMNS, chat_client=fake, document_search_fn=_no_documents_search, request_workflow_fn=fn)
+    result = await run_agent_graph(context, "make me a PDF report of this", "org1", "ds1")
+
+    automation = result["automation_result"]
+    assert automation["status"] == "awaiting_approval"
+    assert automation["workflow_name"] == "weekly_report" and automation["execution_id"] == "exec-1"
+    assert automation["requires_human_approval"] is True
+    assert "NOT run yet" in automation["message"]
+    assert calls == [("weekly_report", {"requested_by": "ai_agents", "question": "make me a PDF report of this", "dataset_id": "ds1"})]
+    assert {e["agent"]: e["status"] for e in result["execution_log"]}["automation"] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_automation_requests_nothing_when_no_workflow_fits():
+    calls, fn = _recorder()
+    fake = FakeChatClient(['["automation"]', '{"workflow": null, "reason": "Sending emails is not a workflow."}', REPORT])
+    context = AgentContext(df=_df(), columns=COLUMNS, chat_client=fake, document_search_fn=_no_documents_search, request_workflow_fn=fn)
     result = await run_agent_graph(context, "send an email to the team", "org1", "ds1")
 
-    assert result["automation_result"]["status"] == "not_available"
-    assert result["automation_result"]["requires_human_approval"] is True
+    assert result["automation_result"]["status"] == "no_match"
+    assert "Weekly report" in result["automation_result"]["message"]
+    assert calls == []
+
+
+@pytest.mark.asyncio
+async def test_automation_ignores_a_made_up_workflow_and_falls_back_to_keywords():
+    calls, fn = _recorder()
+    # An unknown name is never used; the request's own words decide.
+    fake = FakeChatClient(['["automation"]', '{"workflow": "delete_everything"}', REPORT])
+    context = AgentContext(df=_df(), columns=COLUMNS, chat_client=fake, document_search_fn=_no_documents_search, request_workflow_fn=fn)
+    result = await run_agent_graph(context, "run the data quality check", "org1", None)
+    assert result["automation_result"]["workflow_name"] == "scheduled_dataset_analysis"
+    assert calls == [("scheduled_dataset_analysis", {"requested_by": "ai_agents", "question": "run the data quality check"})]
+
+    calls.clear()
+    fake = FakeChatClient(['["automation"]', "I can't decide", REPORT])
+    context = AgentContext(df=_df(), columns=COLUMNS, chat_client=fake, document_search_fn=_no_documents_search, request_workflow_fn=fn)
+    result = await run_agent_graph(context, "do the thing", "org1", None)
+    assert result["automation_result"]["status"] == "no_match"
+    assert calls == []
+
+
+@pytest.mark.asyncio
+async def test_automation_requests_nothing_for_someone_who_may_not():
+    fake = FakeChatClient(['["automation"]', '{"workflow": "weekly_report", "reason": "PDF"}', REPORT])
+    context = AgentContext(df=_df(), columns=COLUMNS, chat_client=fake, document_search_fn=_no_documents_search)
+    result = await run_agent_graph(context, "make a PDF report", "org1", "ds1")
+    assert result["automation_result"]["status"] == "not_allowed"
+    assert "analyst" in result["automation_result"]["message"]
+    assert "execution_id" not in result["automation_result"]
