@@ -249,5 +249,16 @@ test.describe("document and agent workflows against the real database", () => {
     await page.getByTestId("trigger-workflow-button").click();
     await expect(page.getByTestId("automation-history-row").first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("automation-history-row").first()).toContainText("Needs approval");
+    await expect(page.getByTestId("automation-requested-by").first()).toHaveText("Requested by you");
+
+    // The person who asked can withdraw it; it stays in the history, closed.
+    await page.getByTestId("dismiss-pending-button").first().click();
+    await page.getByTestId("dismiss-reason-input").fill("Asked by mistake");
+    await page.getByTestId("confirm-dismiss-button").click();
+    const row = page.getByTestId("automation-history-row").first();
+    await expect(row).toHaveAttribute("data-status", "dismissed", { timeout: 15_000 });
+    await expect(page.getByTestId("automation-dismissed-by").first()).toContainText("Withdrawn by you");
+    await expect(page.getByTestId("automation-dismissed-by").first()).toContainText("Asked by mistake");
+    await expect(row.getByTestId("approve-pending-button")).toHaveCount(0);
   });
 });

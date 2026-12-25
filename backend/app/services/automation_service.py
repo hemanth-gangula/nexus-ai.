@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -88,10 +89,14 @@ class AutomationService:
         await self.session.commit()
         return execution
 
-    async def approve_pending(self, execution: WorkflowExecution, workflow_path: str) -> WorkflowExecution:
+    async def approve_pending(
+        self, execution: WorkflowExecution, workflow_path: str, approver_id: uuid.UUID | None = None
+    ) -> WorkflowExecution:
         """Sends a pending request to n8n with the payload saved when it was
         requested, and records the outcome on that same request, so it can't
         be approved twice. Caller checks it is outbound and pending."""
+        execution.decided_by_user_id = approver_id
+        execution.decided_at = datetime.now(UTC)
         if self.poster is None:
             execution.status = WorkflowStatus.FAILED
             execution.error_message = "N8N_BASE_URL is not configured."
@@ -103,6 +108,18 @@ class AutomationService:
             except N8nTriggerError as exc:
                 execution.status = WorkflowStatus.FAILED
                 execution.error_message = str(exc)
+        await self.session.commit()
+        return execution
+
+    async def dismiss_pending(
+        self, execution: WorkflowExecution, user_id: uuid.UUID, reason: str | None
+    ) -> WorkflowExecution:
+        """Closes a pending request without running it. Caller checks it is
+        outbound and pending, and that the user may dismiss it."""
+        execution.status = WorkflowStatus.DISMISSED
+        execution.decided_by_user_id = user_id
+        execution.decided_at = datetime.now(UTC)
+        execution.dismiss_reason = (reason or "").strip() or None
         await self.session.commit()
         return execution
 

@@ -47,6 +47,14 @@ class NotificationService:
             count += 1
         return count
 
+    def notify_user(
+        self, organization_id: uuid.UUID, user_id: uuid.UUID, *, kind: str, title: str, body: str = "", link: str | None = None
+    ) -> None:
+        """Adds one notification for one person. Does not commit."""
+        self.session.add(
+            Notification(organization_id=organization_id, user_id=user_id, kind=kind, title=title[:255], body=body, link=link)
+        )
+
     async def list_for_user(self, organization_id: uuid.UUID, user_id: uuid.UUID) -> tuple[list[Notification], int]:
         own = (Notification.organization_id == organization_id, Notification.user_id == user_id)
         items = (

@@ -45,6 +45,7 @@ class AuditAction:
     DOCUMENT_DELETED = "document.deleted"
     WORKFLOW_TRIGGER_REQUESTED = "workflow.trigger_requested"
     WORKFLOW_TRIGGERED = "workflow.triggered"
+    WORKFLOW_REQUEST_DISMISSED = "workflow.request_dismissed"
     AUTOMATION_ACTION_RUN = "automation.action_run"
     AI_EVALUATION_RUN = "ai.evaluation_run"
     API_KEY_CREATED = "api_key.created"

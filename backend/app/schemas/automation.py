@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.workflow import WorkflowDirection, WorkflowStatus
 
@@ -44,5 +44,13 @@ class WorkflowExecutionOut(BaseModel):
     response: dict[str, Any] | None
     error_message: str
     created_at: datetime
+    triggered_by_user_id: uuid.UUID | None = None
+    decided_by_user_id: uuid.UUID | None = None
+    decided_at: datetime | None = None
+    dismiss_reason: str | None = None
 
     model_config = {"from_attributes": True}
+
+
+class DismissRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)

@@ -18,6 +18,7 @@ from app.security.api_keys import is_api_key
 from app.services.api_key_service import ApiKeyService
 from app.repositories.workflow_repository import WorkflowRepository
 from app.schemas.automation import (
+    DismissRequest,
     N8nStatusOut,
     TriggerWorkflowRequest,
     WorkflowDefinitionOut,
@@ -28,6 +29,7 @@ from app.models.membership import OrgRole
 from app.models.workflow import WorkflowDirection, WorkflowStatus
 from app.security.rbac import require_org_role, role_at_least
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
+from app.services.notification_service import NotificationService
 
 router = APIRouter(prefix="/automation", tags=["automation"])
 settings = get_settings()
@@ -125,10 +127,53 @@ async def approve_execution(
     workflow = WORKFLOWS.get(execution.workflow_name)
     if workflow is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This workflow is no longer available.")
-    execution = await AutomationService(session, poster).approve_pending(execution, workflow.path)
+    execution = await AutomationService(session, poster).approve_pending(execution, workflow.path, current_user.id)
     await AuditService(session).record_and_commit(
         organization_id, AuditAction.WORKFLOW_TRIGGERED, current_user, "workflow_execution", execution.id,
         {"workflow_name": execution.workflow_name, "status": execution.status.value, "approved_request": True}, meta,
+    )
+    return WorkflowExecutionOut.model_validate(execution)
+
+
+@router.post("/executions/{execution_id}/dismiss", response_model=WorkflowExecutionOut)
+async def dismiss_execution(
+    execution_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    body: DismissRequest | None = None,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Closes a pending request without running it: an admin turns it down,
+    or the person who asked withdraws it. It stays in the history."""
+    membership = require_org_role(current_user, organization_id, OrgRole.ANALYST)
+    execution = await WorkflowRepository(session).get_for_org(execution_id, organization_id)
+    if execution is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Request not found")
+    own_request = execution.triggered_by_user_id == current_user.id
+    if not own_request and not role_at_least(membership.role, OrgRole.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only admins can dismiss other people's requests."
+        )
+    if execution.direction != WorkflowDirection.OUTBOUND or execution.status != WorkflowStatus.PENDING_APPROVAL:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This request isn't waiting for approval.")
+
+    reason = body.reason if body else None
+    execution = await AutomationService(session, poster=None).dismiss_pending(execution, current_user.id, reason)
+    if execution.triggered_by_user_id and not own_request:
+        title = WORKFLOWS[execution.workflow_name].title if execution.workflow_name in WORKFLOWS else execution.workflow_name
+        NotificationService(session).notify_user(
+            organization_id,
+            execution.triggered_by_user_id,
+            kind="workflow.request_dismissed",
+            title=f"Request dismissed: {title}",
+            body=execution.dismiss_reason or "An admin dismissed your request without running it.",
+            link="/dashboard/automation",
+        )
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.WORKFLOW_REQUEST_DISMISSED, current_user, "workflow_execution", execution.id,
+        {"workflow_name": execution.workflow_name, "withdrawn_by_requester": own_request,
+         "reason": execution.dismiss_reason}, meta,
     )
     return WorkflowExecutionOut.model_validate(execution)
 

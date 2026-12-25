@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useOrgMembers } from "@/components/alert-recipients";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { timeAgo } from "@/lib/overview";
@@ -16,12 +17,14 @@ const STATUS_LABEL: Record<WorkflowExecutionOut["status"], string> = {
   pending_approval: "Needs approval",
   success: "Sent to n8n",
   failed: "Failed",
+  dismissed: "Dismissed",
 };
 
 const STATUS_STYLE: Record<WorkflowExecutionOut["status"], string> = {
   pending_approval: "bg-warning/10 text-warning",
   success: "bg-success/10 text-success",
   failed: "bg-danger/10 text-danger",
+  dismissed: "bg-muted text-muted-foreground",
 };
 
 export default function AutomationPage() {
@@ -32,6 +35,16 @@ export default function AutomationPage() {
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
+  const myId = useAuthStore((s) => s.user?.id);
+  const members = useOrgMembers(organizationId);
+  const nameOf = (userId: string | null) => {
+    if (!userId) return "someone";
+    if (userId === myId) return "you";
+    const m = members.data?.find((x) => x.user_id === userId);
+    return m ? m.full_name || m.email : "a former member";
+  };
+  const [dismissing, setDismissing] = useState<string | null>(null);
+  const [dismissReason, setDismissReason] = useState("");
 
   const workflowsQuery = useQuery({
     queryKey: ["automation-workflows", organizationId],
@@ -118,6 +131,29 @@ export default function AutomationPage() {
     onSuccess: (data) => {
       if (data.status === "success") toast.success("Sent to n8n");
       else toast.error(data.error_message || "The workflow could not be started");
+      queryClient.invalidateQueries({ queryKey: ["automation-history", organizationId] });
+    },
+    onError: (error) => toast.error(extractErrorMessage(error)),
+  });
+
+  // Admins turn down any pending request; the person who asked can withdraw their own.
+  const dismissMutation = useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) =>
+      (
+        await apiClient.post<WorkflowExecutionOut>(
+          `/automation/executions/${id}/dismiss`,
+          { reason: reason.trim() || null },
+          { params: { organization_id: organizationId } }
+        )
+      ).data,
+    onSuccess: (data) => {
+      toast.success(data.triggered_by_user_id === myId ? "Request withdrawn" : "Request dismissed");
+      setDismissing(null);
+      setDismissReason("");
+      // Show it closed right away rather than after the history refetch.
+      queryClient.setQueryData<WorkflowExecutionOut[]>(["automation-history", organizationId], (old) =>
+        old?.map((e) => (e.id === data.id ? data : e))
+      );
       queryClient.invalidateQueries({ queryKey: ["automation-history", organizationId] });
     },
     onError: (error) => toast.error(extractErrorMessage(error)),
@@ -253,6 +289,46 @@ export default function AutomationPage() {
                 {exec.status === "failed" && exec.error_message && (
                   <div className="mt-0.5 text-xs text-danger/90">{exec.error_message}</div>
                 )}
+                {exec.status === "pending_approval" && exec.direction === "outbound" && (
+                  <div className="mt-0.5 text-xs text-muted-foreground" data-testid="automation-requested-by">
+                    Requested by {nameOf(exec.triggered_by_user_id)}
+                    {exec.payload?.requested_by === "ai_agents" && " through the AI agents"}
+                  </div>
+                )}
+                {exec.status === "dismissed" && (
+                  <div className="mt-0.5 text-xs text-muted-foreground" data-testid="automation-dismissed-by">
+                    {exec.decided_by_user_id && exec.decided_by_user_id === exec.triggered_by_user_id
+                      ? `Withdrawn by ${nameOf(exec.decided_by_user_id)}`
+                      : `Dismissed by ${nameOf(exec.decided_by_user_id)}`}
+                    {exec.decided_at && ` · ${timeAgo(exec.decided_at)}`}
+                    {exec.dismiss_reason && <> · &ldquo;{exec.dismiss_reason}&rdquo;</>}
+                  </div>
+                )}
+                {dismissing === exec.id && (
+                  <form
+                    className="mt-2 flex flex-wrap items-center gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      dismissMutation.mutate({ id: exec.id, reason: dismissReason });
+                    }}
+                  >
+                    <input
+                      className="input h-8 w-64 max-w-full text-xs"
+                      data-testid="dismiss-reason-input"
+                      placeholder={exec.triggered_by_user_id === myId ? "Why (optional)" : "Reason for the requester (optional)"}
+                      maxLength={500}
+                      autoFocus
+                      value={dismissReason}
+                      onChange={(e) => setDismissReason(e.target.value)}
+                    />
+                    <button type="submit" className="btn-danger btn-sm" data-testid="confirm-dismiss-button" disabled={dismissMutation.isPending}>
+                      {exec.triggered_by_user_id === myId ? "Withdraw request" : "Dismiss request"}
+                    </button>
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => setDismissing(null)}>
+                      Cancel
+                    </button>
+                  </form>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {exec.status === "pending_approval" && canRun && exec.direction === "outbound" && (
@@ -266,6 +342,21 @@ export default function AutomationPage() {
                     Approve &amp; run
                   </button>
                 )}
+                {exec.status === "pending_approval" &&
+                  exec.direction === "outbound" &&
+                  (canRun || (canRequest && exec.triggered_by_user_id === myId)) &&
+                  dismissing !== exec.id && (
+                    <button
+                      className="btn-ghost btn-sm"
+                      data-testid="dismiss-pending-button"
+                      onClick={() => {
+                        setDismissing(exec.id);
+                        setDismissReason("");
+                      }}
+                    >
+                      {exec.triggered_by_user_id === myId ? "Withdraw" : "Dismiss"}
+                    </button>
+                  )}
                 <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[exec.status]}`}>
                   {exec.direction === "inbound" && exec.status === "success"
                     ? typeof exec.response?.action === "string"

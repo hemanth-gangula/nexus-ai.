@@ -273,3 +273,10 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Playwright: `org-reports-and-alerts.spec.ts` **2/2** (new: connect with a rejected then a valid webhook, only the last 4 characters shown, disconnect).
 - Browser check on a test organization: a non-Slack URL is rejected; a well-formed made-up webhook connects and shows `…Z9Q7`; "Send test message" reached Slack, which answered `no_team`, shown as "The Slack workspace for this webhook no longer exists."; a rule created with "Also post to #ops-alerts" triggered on "Check now", and the alert shows "Slack failed" with that reason; disconnecting marks the rule "(not connected)". Not verified: delivery into a real Slack channel, which needs a real webhook.
 
+## 2026-12-25 — Dismissing automation requests
+
+- Backend: **434/434** passed. `tests/test_automation_dismiss.py` adds 4: an admin dismisses with a reason (stays in history, can't be approved or dismissed again, requester notified, audited); requesters withdraw their own but not others' (other analyst and viewer get 403, no self-notification); only pending outbound requests in your organization (404 other org, 409 after a run, reason over 500 characters 422); approvals record who approved.
+- Migration 0019 applied to Neon: `workflowstatus` now has `dismissed`.
+- Playwright: the pending-request test in `dataset-upload.spec.ts` now also withdraws the request. It failed once on the first run right after a cold start (routes took 27 s to compile); the failure details were overwritten before they could be read. It then passed 4 times in a row (1 + `--repeat-each=3`).
+- Browser check on a test organization with a test analyst: the owner sees "Requested by Test Analyst" with Approve & run and Dismiss; dismissing with "Duplicate of the other request" shows "Dismissed by you · “Duplicate of the other request”". As the analyst: the bell shows "Request dismissed: Revenue threshold alert" with the reason, the history shows "Dismissed by Cookie Tester", their other request offers only Withdraw (placeholder "Why (optional)"), and withdrawing shows "Withdrawn by you".
+

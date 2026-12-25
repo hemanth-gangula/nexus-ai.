@@ -197,3 +197,9 @@
 - Admins can connect a Slack channel on the Alerts page by pasting an incoming webhook, then send a test message to check it.
 - Each alert rule has a Slack switch (on the Alerts page, or "Also post to Slack" when creating it). When it triggers, the alert is posted to the channel with the dataset, the value and a link back.
 - Each alert shows whether its Slack message went out; if not, hover to see why (for example, the channel was archived).
+
+## 2026-12-25 — Dismiss automation requests
+
+- Admins can dismiss a workflow request instead of running it, with an optional reason. Whoever made the request can withdraw it.
+- The request stays in the history as "Dismissed", showing who decided, when and why, and the requester gets a notification.
+- Pending requests now show who asked for them, including requests made through the AI agents.
