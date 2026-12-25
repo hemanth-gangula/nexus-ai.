@@ -168,3 +168,9 @@
 
 - Ask the AI agents to "make a PDF report" or "run the data quality check" and they request the matching n8n workflow for the dataset you picked. Nothing runs until an admin clicks "Approve & run" (on the agents' answer or the Automation page). Viewers get a suggestion only.
 - Approving now updates the request itself, so a request can't be approved twice and no longer stays "Needs approval" after it ran.
+
+## 2026-12-25 — Saved ML models and comparison
+
+- Forecasts, anomaly checks and segmentations can be saved from a dataset's ML tab. Each save is numbered (v1, v2…) for its dataset and target.
+- Forecasts have two more methods (last value, 3-month average) and a "Compare methods" button that scores all three on the same held-out months.
+- Tick saved models to compare them side by side, with their forecasts on one chart. "Check accuracy" compares a saved forecast with actual values in a newer upload.

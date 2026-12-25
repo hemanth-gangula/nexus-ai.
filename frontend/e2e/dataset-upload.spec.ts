@@ -78,6 +78,35 @@ test.describe("dataset-driven workflows against the real database", () => {
     await page.goBack();
   });
 
+  test("saving two forecast methods versions them and compares them side by side", async () => {
+    await page.getByTestId("view-ml-link").first().click();
+    await expect(page.getByTestId("model-registry-empty")).toBeVisible();
+    await page.getByTestId("forecast-date-column").selectOption("order_date");
+    await page.getByTestId("forecast-metric-column").selectOption("revenue");
+
+    await page.getByTestId("compare-forecast-methods").click();
+    await expect(page.getByTestId("forecast-compare-row")).toHaveCount(3);
+
+    for (const method of ["linear_trend", "naive"]) {
+      await page.getByTestId("forecast-method").selectOption(method);
+      await page.getByTestId("run-forecast-button").click();
+      await expect(page.getByTestId("forecast-result")).toContainText(method === "naive" ? "Naive" : "Linear trend");
+      await page.getByTestId("save-forecast-model").click();
+    }
+    const rows = page.getByTestId("model-row");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("v2");
+
+    await page.getByTestId("model-compare-checkbox").nth(0).check();
+    await page.getByTestId("model-compare-checkbox").nth(1).check();
+    await expect(page.getByTestId("model-compare")).toContainText("Comparing 2 models");
+    await expect(page.getByTestId("model-compare-best").first()).toBeVisible();
+
+    await rows.first().getByTestId("model-accuracy-button").click();
+    await expect(page.getByTestId("model-accuracy")).toContainText("Upload newer data");
+    await page.goBack();
+  });
+
   test("previewing an ETL transformation shows a non-destructive row-count change", async () => {
     await page.getByTestId("view-etl-link").first().click();
     await page.getByTestId("add-step-drop_duplicate_rows").click();

@@ -19,6 +19,7 @@ from app.models import (  # noqa: F401
     document,
     invitation,
     membership,
+    ml_model,
     notification,
     organization,
     password_reset,

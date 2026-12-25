@@ -60,6 +60,9 @@ A run: `suite`, `model`, `status`, `case_count`, `passed_count`, `metrics` (JSON
 ### alert_rules / alert_events
 A rule: `organization_id`, `dataset_id`, `created_by_user_id`, `name`, `metric_type` (threshold | anomaly), `severity`, `is_active`, threshold fields (`metric_column`, `aggregation`, `condition`, `threshold_value`), `anomaly_columns` (JSON), `email_recipient_ids` (JSON list of member user ids, migration 0013). An event: `alert_rule_id`, `organization_id`, `observed_value`, `message`, `severity`, `status` (triggered | acknowledged | resolved), `details` (JSON; `emails: {sent, failed}` when emails went out), timestamps.
 
+### ml_models (migration 0014)
+A saved ML run: `organization_id` and `dataset_id` (both cascade), `created_by_user_id`, `kind` (forecast | anomaly | segmentation), `name`, `target` (the metric, or the sorted columns used), `version` (counts up per org, dataset, kind and target), `method`, `parameters` (JSON, the run endpoint's body), `metrics` (JSON), `result` (JSON; anomalies capped at 100, per-row segment assignments dropped), `dataset_rows`, `note`, timestamps.
+
 ### api_keys (migration 0012)
 `organization_id` (cascade), `created_by_user_id`, `name`, `prefix` (first 12 characters, for display), `key_hash` (SHA-256 of the secret, unique), `role` (viewer | analyst | admin), `expires_at`, `last_used_at` (updated at most once a minute), `revoked_at`, timestamps.
 
@@ -74,4 +77,4 @@ One row per recipient: `organization_id`, `user_id`, `kind` (`alert.triggered`, 
 
 ## Planned (not yet modeled)
 
-profiling_results, analytics_results, ml_models, ml_predictions, ai_conversations, ai_messages, agent_executions.
+profiling_results, analytics_results, ai_conversations, ai_messages, agent_executions.

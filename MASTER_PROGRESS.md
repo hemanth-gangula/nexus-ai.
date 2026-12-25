@@ -54,7 +54,8 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 - Backend: time-series forecasting (linear-trend model, with an honest backtest-on-held-out-period evaluation computed *before* the future is ever predicted — real train/eval separation, not just a vibe check; refuses to forecast with fewer than 4 historical periods rather than producing a misleading prediction), multivariate anomaly detection (Local Outlier Factor — see below for why not IsolationForest), and customer/row segmentation (KMeans on standardized features, with a silhouette score and a plain-English explanation of what it means). Three endpoints under `/ml`.
 - **Environment issue found and resolved**: this machine's Windows Application Control policy blocks a compiled DLL inside `sklearn.ensemble` (confirmed: `sklearn.linear_model`, `sklearn.cluster`, `sklearn.neighbors`, `sklearn.covariance`, `sklearn.svm` all import fine — only ensemble/gradient-boosting is blocked). Anomaly detection was switched from `IsolationForest` to `LocalOutlierFactor`, a different but equally legitimate algorithm, documented as such rather than hidden. Full detail in `BUG_FIX_LOG.md` #5–6 (including a real LOF neighbor-count bug found and fixed along the way).
 - Frontend: `/dashboard/datasets/[id]/ml` with three sections (forecast with an observed-vs-forecast line chart, anomaly detection with a multi-column picker, segmentation with cluster-profile cards), all wired to the real backend.
-- **Not done yet**: model persistence/versioning/registry, prediction history, model comparison (spec section 9, items 8–10) — current implementation computes on demand rather than storing trained models; churn prediction and generic classification/regression are not implemented (no labeled training data available in any sample dataset yet to justify them).
+- **Model registry (2026-12-25)**: forecasts, anomaly checks and segmentations can be saved (`ml_models`, migration 0014). The server re-runs the model before saving, so its metrics can't be supplied by the caller. Versions count up per dataset, kind and target. Saved forecasts can be compared side by side (table plus overlaid chart) and checked against actual values in a newer upload. Forecasting gained two baselines (naive, 3-period moving average) and a rolling backtest over the last 3 periods, used to rank methods on the same held-out data. The registry stores parameters, metrics and results, not pickled model files: these models refit in milliseconds, and loading pickles would be unsafe.
+- **Not done yet**: churn prediction and generic classification/regression are not implemented (no labeled training data available in any sample dataset yet to justify them).
 - Tests: 18 unit + 5 integration = 23 backend tests, all passing. Browser-verified against the live Neon database: running a forecast on the ML page renders observed vs. forecast points (see `e2e/dataset-upload.spec.ts`).
 
 ### Module 2 — ETL
@@ -194,7 +195,6 @@ None actively mid-implementation at time of writing.
 
 ## 3. Pending Modules (per spec order)
 
-- Module 5 (remainder): model registry/versioning, prediction history, model comparison
 - Module 8 (remainder): retrieval evaluation metrics (precision/recall against a labeled set); a golden evaluation suite for document answers
 - Module 9 (remainder): none. Live n8n verification and inbound actions are done.
 - Module 11 (remainder): Slack messages on trigger. Email to chosen members, in-app notifications, scheduled evaluation and the org-wide Alerts page are done.
