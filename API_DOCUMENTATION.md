@@ -29,7 +29,8 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `GET /ingestion/datasets?organization_id=` — list datasets for an org.
 - `GET /ingestion/datasets/{id}?organization_id=` — one dataset + its inferred columns.
 - `GET /ingestion/datasets/{id}/preview?organization_id=` — first 50 rows, re-read from the stored file.
-- `GET /ingestion/history?organization_id=` — full import audit trail, including failed attempts.
+- `GET /ingestion/history/{record_id}/problems?organization_id=` — the import problems report as a CSV download (`<file>-problems.csv`, UTF-8 with BOM): `Row in file` (the header is row 1), `Column`, `Problem`, then that row's values when the dataset's file is available. Text cells that would run as a spreadsheet formula (`=`, `+`, `-`, `@`) get a leading apostrophe. Viewer+; `404` for another organization's import.
+- `GET /ingestion/history?organization_id=` — full import audit trail, including failed attempts. Each record has `problem_counts: {duplicate, empty, other}`; the import result's `import_record` has it too.
 
 ### ETL (`/api/v1/etl`)
 - `POST /etl/datasets/{id}/preview?organization_id=` — body `{steps: [{type, params}], preview_rows}`. Applies the step sequence to an in-memory copy of the dataset and returns a row preview + before/after row counts + per-step summaries. **Never persists anything** — safe to call repeatedly while composing a pipeline. `type` is one of `rename_columns|filter_rows|convert_type|fill_missing|drop_duplicate_rows|aggregate|standardize_text`. 422 on an invalid column/step.

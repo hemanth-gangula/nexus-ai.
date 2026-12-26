@@ -5,14 +5,16 @@ import Link from "next/link";
 
 import { DatasetUploadDropzone } from "@/components/dataset-upload-dropzone";
 import { roleAtLeast, useActiveMembership } from "@/lib/roles";
-import { Database, FileSpreadsheet } from "lucide-react";
+import { Database, Download, FileSpreadsheet } from "lucide-react";
 
 import { DATASET_LINKS } from "@/components/dataset-tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
-import type { DatasetOut, ImportResultOut } from "@/types/dataset";
+import { describeProblems, downloadImportProblems } from "@/lib/import-problems";
+import { timeAgo } from "@/lib/overview";
+import type { DatasetOut, ImportRecordOut, ImportResultOut } from "@/types/dataset";
 
 export default function DatasetsPage() {
   const organizationId = useAuthStore((s) => s.activeOrganizationId);
@@ -30,8 +32,16 @@ export default function DatasetsPage() {
     enabled: !!organizationId,
   });
 
+  const historyQuery = useQuery({
+    queryKey: ["import-history", organizationId],
+    queryFn: async () =>
+      (await apiClient.get<ImportRecordOut[]>("/ingestion/history", { params: { organization_id: organizationId } })).data,
+    enabled: !!organizationId,
+  });
+
   function handleUploaded(_result: ImportResultOut) {
     queryClient.invalidateQueries({ queryKey: ["datasets", organizationId] });
+    queryClient.invalidateQueries({ queryKey: ["import-history", organizationId] });
   }
 
   if (!organizationId) {
@@ -126,6 +136,43 @@ export default function DatasetsPage() {
           ))}
         </ul>
       </section>
+
+      {historyQuery.data && historyQuery.data.length > 0 && (
+        <section>
+          <SectionTitle>Recent imports</SectionTitle>
+          <ul className="card divide-y divide-border text-sm" data-testid="import-history">
+            {historyQuery.data.slice(0, 10).map((record) => {
+              const flagged = describeProblems(record);
+              return (
+                <li key={record.id} data-testid="import-record" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+                  <span className="min-w-0 truncate font-medium">{record.filename}</span>
+                  <span
+                    className={
+                      record.status === "success" ? "badge-success" : record.status === "failed" ? "badge-danger" : "badge-warning"
+                    }
+                  >
+                    {record.status === "partial" ? "imported with problems" : record.status}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {timeAgo(record.created_at)} · {record.message}
+                    {flagged && <> · {flagged}</>}
+                  </span>
+                  {record.error_count > 0 && (
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm ml-auto"
+                      data-testid="import-problems-download"
+                      onClick={() => downloadImportProblems(record, organizationId)}
+                    >
+                      <Download className="h-3.5 w-3.5" /> Problems (CSV)
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

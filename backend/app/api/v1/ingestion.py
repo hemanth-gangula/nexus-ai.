@@ -1,7 +1,9 @@
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -10,7 +12,9 @@ from app.core.database import get_db
 from app.models.membership import OrgRole
 from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
+from app.ingestion.loading import load_dataset_frame
 from app.ingestion.parsers import FileParseError, describe_excel_sheets
+from app.ingestion.problem_report import build_problem_csv
 from app.schemas.ingestion import DatasetOut, DatasetPreviewOut, ExcelSheetOut, ImportRecordOut, ImportResultOut
 from app.services.ingestion_service import IngestionService
 from app.security.rbac import require_org_role
@@ -136,3 +140,36 @@ async def import_history(
     require_org_role(current_user, organization_id, OrgRole.VIEWER)
     records = await DatasetRepository(session).list_import_history_for_org(organization_id)
     return [ImportRecordOut.model_validate(r) for r in records]
+
+
+@router.get("/history/{record_id}/problems")
+async def download_import_problems(
+    record_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """The rows an upload flagged (duplicates, empty rows, a file that couldn't
+    be read), as a CSV: row in the file, column, problem, and the row's values."""
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    repo = DatasetRepository(session)
+    record = await repo.get_import_record_for_org(record_id, organization_id)
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Import not found")
+    df = None
+    if record.dataset_id:
+        dataset = await repo.get_by_id_for_org(record.dataset_id, organization_id)
+        if dataset is not None:
+            try:
+                df = await run_in_threadpool(load_dataset_frame, dataset)
+            except (OSError, ValueError):
+                df = None  # file gone or unreadable: the report still lists the problems
+    body = await run_in_threadpool(build_problem_csv, record.error_report, df)
+    # Header values must be plain ASCII: anything else in the name becomes "_".
+    stem = re.sub(r"[^A-Za-z0-9._ -]", "_", record.filename.rsplit(".", 1)[0]) or "import"
+    return Response(
+        content="\ufeff" + body,  # BOM so Excel opens accented text correctly
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{stem}-problems.csv"'},
+    )
+

@@ -1,7 +1,9 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, computed_field
+
+from app.ingestion.problem_report import summarize_problems
 
 from app.models.dataset import DatasetSourceType, DatasetStatus
 
@@ -49,6 +51,14 @@ class ImportRecordOut(BaseModel):
     error_count: int
     message: str
     created_at: datetime
+    # Read from the record to count problems; not sent (the download has the details).
+    error_report: list[dict] | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def problem_counts(self) -> dict[str, int]:
+        """Flagged rows by kind: duplicate, empty, other (e.g. a file that couldn't be read)."""
+        return summarize_problems(self.error_report)
 
     model_config = {"from_attributes": True}
 

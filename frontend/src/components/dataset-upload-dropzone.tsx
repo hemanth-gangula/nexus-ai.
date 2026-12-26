@@ -6,6 +6,7 @@ import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
 
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
+import { describeProblems } from "@/lib/import-problems";
 import type { ExcelSheetOut, ImportResultOut } from "@/types/dataset";
 
 // Old .xls files need the xlrd reader, which isn't installed, so only .xlsx is offered.
@@ -38,7 +39,16 @@ export function DatasetUploadDropzone({
           headers: { "Content-Type": "multipart/form-data" },
         });
         if (data.dataset) {
-          toast.success(`Imported ${data.dataset.row_count} rows from ${sheet && sheetCount > 1 ? `sheet ${sheet}` : file.name}`);
+          const source = sheet && sheetCount > 1 ? `sheet ${sheet}` : file.name;
+          const flagged = describeProblems(data.import_record);
+          if (flagged) {
+            // Flagged rows are kept in the data; the report lists them.
+            toast.warning(`Imported ${data.dataset.row_count} rows from ${source}. Flagged: ${flagged}.`, {
+              description: "Download the problems report under Recent imports.",
+            });
+          } else {
+            toast.success(`Imported ${data.dataset.row_count} rows from ${source}`);
+          }
         } else {
           toast.error(data.import_record.message || "Import failed");
         }

@@ -38,6 +38,8 @@ export interface ImportRecordOut {
   error_count: number;
   message: string;
   created_at: string;
+  /** Flagged rows by kind; "other" is e.g. a file that couldn't be read. */
+  problem_counts: { duplicate: number; empty: number; other: number };
 }
 
 export interface ImportResultOut {

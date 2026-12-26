@@ -79,6 +79,8 @@ If an Excel workbook has more than one sheet, the app lists them, each with its 
 
 While uploading, the app detects the file's encoding and each column's type (number, date, true/false, text). Duplicate and empty rows are flagged, never silently dropped. When it finishes, the dataset appears in the list with its status.
 
+If rows were flagged, the upload message says how many (for example "Flagged: 1 duplicate row, 1 empty row"). **Recent imports**, under the dataset list, shows your last 10 uploads with what was flagged. **Problems (CSV)** downloads a file you can open in Excel: one line per problem, with the row number as it appears in your file (the header is row 1), the problem, and that row's values. Anyone in the organization, viewers included, can download it.
+
 Open a dataset to see its tabs: **Profile**, **Clean / Transform**, **Analytics**, **ML**, **Ask AI**, **Reports** and **Alerts**.
 
 ### Profile: how good is the data?

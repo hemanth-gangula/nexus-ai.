@@ -36,6 +36,10 @@ class DatasetRepository:
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
+    async def get_import_record_for_org(self, record_id: uuid.UUID, organization_id: uuid.UUID) -> ImportRecord | None:
+        stmt = select(ImportRecord).where(ImportRecord.id == record_id, ImportRecord.organization_id == organization_id)
+        return (await self.session.execute(stmt)).scalar_one_or_none()
+
     async def list_import_history_for_org(self, organization_id: uuid.UUID) -> list[ImportRecord]:
         stmt = (
             select(ImportRecord)

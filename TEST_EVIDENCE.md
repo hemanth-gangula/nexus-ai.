@@ -319,3 +319,9 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Migration 0021 applied to Neon.
 - Playwright `excel-sheets.spec.ts` (passed): a 3-sheet workbook lists Sales (3 rows · 2 columns · region, revenue), Costs, and Notes as Empty and disabled; importing Costs shows "Imported 2 rows from sheet Costs", lists "multi-sheet.xlsx – Costs", and the dataset page shows "sheet Costs" with `supplier` and no `region`. "dataset-driven workflows": 10 passed.
 
+## 2026-12-26 — Import problems report
+
+- `tests/test_import_problems.py`, 3 tests: file row numbers (header = row 1), formula-looking text gets an apostrophe while negative numbers stay numbers, problems counted by kind; a real upload with a duplicate and an empty row reports `problem_counts` {duplicate 1, empty 1}, the history has it, a viewer downloads `clients-problems.csv` (text/csv, BOM) with rows 3 and 4 and their values; a failed import's report has its error; another organization gets 404.
+- Playwright `import-problems.spec.ts` (passed): uploading `with-problems.csv` shows "Imported 2 rows from with-problems.csv. Flagged: 1 duplicate row, 1 empty row.", Recent imports shows "imported with problems", and the downloaded `with-problems-problems.csv` holds the header, row 3 (duplicate, Acme, 10.0) and row 4 (empty). With "dataset-driven workflows" and the sheet picker test: 11 passed.
+- Browser: the Recent imports section on the test organization's Datasets page (sample-sales.csv, success, no download button since nothing was flagged).
+

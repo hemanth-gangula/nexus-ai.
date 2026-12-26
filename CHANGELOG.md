@@ -245,3 +245,8 @@
 - Fixed: CSV files that aren't UTF-8 uploaded but then failed to open on the other pages.
 - The upload box no longer offers `.xls`, which couldn't be read.
 
+## 2026-12-26 — Import problems report
+
+- After an upload with duplicate or empty rows, the message says what was flagged.
+- The Datasets page lists recent imports, and **Problems (CSV)** downloads the flagged rows with their row numbers in your file and their values.
+
