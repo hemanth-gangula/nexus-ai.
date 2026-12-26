@@ -139,6 +139,13 @@ Under every answer you see its **automatic checks**, for example whether every n
 ### Reports (per dataset)
 Choose PDF, Excel, CSV or JSON and press **Generate report**. The report contains the dataset's summary statistics and key figures. Generated reports are listed with a **Download** button.
 
+**Scheduled reports** (analysts): choose the format and columns, then press **Schedule this report**. Pick every day, every week (and which day) or every month (day 1 to 28), and a time. The time is in your own time zone, which the form shows. Each run adds a report to the list, marked **Scheduled**, and sends you a notification. On each schedule:
+- **Run now** makes the report straight away; the schedule doesn't change.
+- **Pause** / **Resume**. Resuming starts from the next scheduled time; runs missed while paused aren't made up.
+- **Delete** removes the schedule. Reports it already made are kept.
+
+Everyone in the organization can see the schedules. Only the person who made one, or an admin, can change it. A report runs with its creator's access: if they leave or are no longer an analyst, the schedule pauses and says why. If the server was off at a scheduled time, it makes one report when it's back, not one for every missed time.
+
 ### Alerts (per dataset)
 Create rules that watch the data:
 - **Threshold**: a total or average of a column compared with a value, for example "total revenue below 10,000" or "average discount above 0.3".
@@ -179,7 +186,7 @@ Results are kept, so you can see whether search improves as documents change.
 
 ## Reports and Alerts
 
-- **Reports** (sidebar) lists every report in the organization. Filter by dataset or format, and download.
+- **Reports** (sidebar) lists every report in the organization, scheduled ones included. Filter by dataset or format, and download. To schedule one, use a dataset's Reports tab.
 - **Alerts** (sidebar) shows the open alerts from every dataset, with **Acknowledge** and **Resolve**, and every rule with **Check now**, **Pause** and its email recipients.
 - **Slack** (on the Alerts page, admins): paste a Slack incoming-webhook address, press **Connect**, then **Send test message** to check it. Each rule then has its own Slack on/off switch.
 

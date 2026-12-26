@@ -48,17 +48,21 @@ async def lifespan(app: FastAPI):
 
     from app.alerts.scheduler import AlertScheduler
 
+    from app.reporting.scheduler import ReportScheduler
     from app.retention.scheduler import RetentionScheduler
 
     scheduler = AlertScheduler(settings.alert_check_interval_seconds)
     scheduler.start()
     retention = RetentionScheduler(settings.retention_check_interval_seconds)
     retention.start()
+    reports = ReportScheduler(settings.report_schedule_check_interval_seconds)
+    reports.start()
     try:
         yield
     finally:
         await scheduler.stop()
         await retention.stop()
+        await reports.stop()
 
 
 app = FastAPI(

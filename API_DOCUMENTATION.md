@@ -96,6 +96,16 @@ All take `organization_id`.
 - `GET /reports` (viewer) — every report in the organization, newest first. The org-wide Reports page uses this.
 - `GET /reports/{id}/download` (viewer) — the file. `404` if it is missing on disk.
 
+### Report schedules (`/api/v1/report-schedules`)
+All take `organization_id`. A scheduled run creates an ordinary report (its `parameters.schedule_id` names the schedule) and a `report.scheduled` notification for the creator (`report.schedule_failed` if it fails).
+- `GET /report-schedules?dataset_id=` (viewer) — newest first. Each: `{id, dataset_id, dataset_name, created_by_user_id, created_by_email, format, parameters, frequency, weekday, day_of_month, hour, minute, timezone, description, is_active, next_run_at, last_run_at, last_status: ok|failed|null, last_error, last_report_id, created_at}`. `description` reads like "Every Monday at 09:00 (Asia/Kolkata)".
+- `POST /report-schedules` (analyst) — `{dataset_id, format, metric_column?, groupby_column?, date_column?, include_forecast?, frequency: daily|weekly|monthly, hour 0-23, minute 0-59, weekday 0-6 (Monday = 0; weekly), day_of_month 1-28 (monthly), timezone (IANA, default UTC)}` → `201`. `422` for an unknown column or time zone, or a missing day. Audited.
+- `PATCH /report-schedules/{id}` — `{is_active}`. Resuming sets the next run from now. Creator or admin; others `403`. Audited.
+- `POST /report-schedules/{id}/run` — generates the report now without moving `next_run_at`; returns the schedule with `last_status`. Creator or admin. Audited.
+- `DELETE /report-schedules/{id}` → `204`; reports already made are kept. Creator or admin. Audited.
+
+Due schedules are looked for every `REPORT_SCHEDULE_CHECK_INTERVAL_SECONDS` (default 300), so a report runs within about 5 minutes of its time. Times are wall-clock times in the schedule's time zone (daylight-saving changes keep the local time). Each due schedule is claimed by moving `next_run_at` forward before it runs, so several API workers don't make the same report twice, and a server that was down makes one report, not one per missed time. A schedule whose creator is no longer an analyst in the organization, or whose dataset is gone, pauses itself with `last_error` saying why.
+
 ### Alerts (`/api/v1/alerts`)
 All take `organization_id`.
 - `POST /datasets/{id}/rules` (analyst) — body `{name, metric_type: threshold|anomaly, severity, metric_column, aggregation, condition, threshold_value}` for threshold rules or `{..., anomaly_columns: [...]}` for anomaly rules, plus optional `email_recipient_ids: [user ids]` (at most 20) and `notify_slack` (default false). Recipients must be members of the organization, else `400`.

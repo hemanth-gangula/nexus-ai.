@@ -20,6 +20,7 @@ function describeParameters(parameters: Record<string, unknown>): string {
   if (parameters.groupby_column) parts.push(`by ${parameters.groupby_column}`);
   if (parameters.date_column) parts.push(`over ${parameters.date_column}`);
   if (parameters.include_forecast) parts.push("with forecast");
+  if (parameters.schedule_id) parts.push("scheduled");
   return parts.join(" · ");
 }
 
@@ -60,7 +61,7 @@ export default function ReportsPage() {
         <div className="eyebrow mb-3">Workspace</div>
         <h1 className="text-[1.75rem] font-semibold leading-tight sm:text-3xl">Reports</h1>
         <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
-          Every report generated in this organization. To make a new one, open a dataset and use its Reports tab.
+          Every report generated in this organization. To make a new one or schedule one, open a dataset and use its Reports tab.
         </p>
       </div>
 

@@ -29,7 +29,7 @@ Required production settings (the API refuses to start otherwise): `APP_ENV=prod
 
 Database: the `vector` extension (pgvector 0.8+) must be available; migration 0017 enables it. Neon has it.
 
-Background jobs inside the API process: `ALERT_CHECK_INTERVAL_SECONDS` (default 900) and `RETENTION_CHECK_INTERVAL_SECONDS` (AI data retention, default 3600). `0` turns one off.
+Background jobs inside the API process: `ALERT_CHECK_INTERVAL_SECONDS` (default 900) and `RETENTION_CHECK_INTERVAL_SECONDS` (AI data retention, default 3600) and `REPORT_SCHEDULE_CHECK_INTERVAL_SECONDS` (scheduled reports, default 300). `0` turns one off.
 
 Slack alerts: set `DATA_ENCRYPTION_KEY` (any long random string) so saved Slack webhooks don't depend on `JWT_SECRET_KEY`; `SLACK_WEBHOOK_HOSTS` defaults to `hooks.slack.com`. The API needs outbound HTTPS to Slack.
 

@@ -255,3 +255,9 @@
 - Fixed: duplicate and empty rows were counted out of a dataset's rows but still used by analytics, ML, Ask AI, reports and alerts. They're now left out everywhere, so totals match the row count.
 - The Profile page says it describes the uploaded file, flagged rows included.
 
+## 2026-12-26 — Scheduled reports
+
+- A dataset's report can be scheduled every day, week or month at a time in your time zone. Each run adds a report to the list (marked Scheduled) and sends you a notification.
+- Schedules have Run now, Pause / Resume and Delete. Only their creator or an admin can change them; a schedule pauses itself if its creator loses analyst access or its dataset is gone.
+- New setting: `REPORT_SCHEDULE_CHECK_INTERVAL_SECONDS` (default 300). Migration `0022_report_schedules`.
+

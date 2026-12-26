@@ -38,6 +38,7 @@ class ReportService:
         groupby_column: str | None = None,
         date_column: str | None = None,
         include_forecast: bool = False,
+        extra_parameters: dict | None = None,
     ) -> Report:
         content = build_report_content(
             df, columns, dataset_name, metric_column, groupby_column, date_column, include_forecast
@@ -56,6 +57,7 @@ class ReportService:
                 "groupby_column": groupby_column,
                 "date_column": date_column,
                 "include_forecast": include_forecast,
+                **(extra_parameters or {}),
             },
         )
         self.reports.add(report)

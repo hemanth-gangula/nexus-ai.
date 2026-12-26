@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ReportSchedules } from "@/components/report-schedules";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { downloadReport } from "@/lib/reports";
@@ -136,6 +137,17 @@ export default function DatasetReportsPage() {
         </button>
       </div>
 
+      <ReportSchedules
+        datasetId={params.id}
+        settings={{
+          format,
+          metric_column: metricColumn || null,
+          groupby_column: groupbyColumn || null,
+          date_column: dateColumn || null,
+          include_forecast: includeForecast,
+        }}
+      />
+
       <div>
         <h2 className="eyebrow-plain mb-3 text-foreground/70">Generated reports</h2>
         {reportsQuery.data?.length === 0 && (
@@ -150,7 +162,11 @@ export default function DatasetReportsPage() {
               data-testid="report-row"
               className="flex items-center justify-between rounded-lg border border-border bg-card shadow-card px-4 py-3 text-sm"
             >
-              <span className="uppercase text-foreground/75">{report.format}</span>
+              <span className="flex items-center gap-2">
+                <span className="uppercase text-foreground/75">{report.format}</span>
+                {report.parameters.schedule_id ? <span className="badge" data-testid="report-scheduled-badge">Scheduled</span> : null}
+                <span className="text-xs text-muted-foreground">{new Date(report.created_at).toLocaleString()}</span>
+              </span>
               <button onClick={() => downloadReport(report, organizationId)} data-testid="download-report-button" className="link">
                 Download
               </button>
