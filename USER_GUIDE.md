@@ -77,14 +77,14 @@ Go to **Datasets** and drop a CSV or XLSX file on the upload area (or click it t
 
 If an Excel workbook has more than one sheet, the app lists them, each with its number of rows and columns and its first column names, and you choose one (empty sheets can't be chosen). The dataset is named after the file and the sheet, for example `budget.xlsx – Costs`, and its page shows which sheet it came from. To import another sheet, upload the file again. Old `.xls` files aren't supported yet; save them as `.xlsx` first.
 
-While uploading, the app detects the file's encoding and each column's type (number, date, true/false, text). Duplicate and empty rows are flagged, never silently dropped. When it finishes, the dataset appears in the list with its status.
+While uploading, the app detects the file's encoding and each column's type (number, date, true/false, text). Rows that repeat an earlier row exactly, and entirely empty rows, are flagged and left out of the dataset: its row count, analytics, ML, Ask AI, reports and alerts all use the same remaining rows. Nothing is lost silently: the upload says what was flagged, the problems report lists those rows, and your original file is kept unchanged. When it finishes, the dataset appears in the list with its status.
 
 If rows were flagged, the upload message says how many (for example "Flagged: 1 duplicate row, 1 empty row"). **Recent imports**, under the dataset list, shows your last 10 uploads with what was flagged. **Problems (CSV)** downloads a file you can open in Excel: one line per problem, with the row number as it appears in your file (the header is row 1), the problem, and that row's values. Anyone in the organization, viewers included, can download it.
 
 Open a dataset to see its tabs: **Profile**, **Clean / Transform**, **Analytics**, **ML**, **Ask AI**, **Reports** and **Alerts**.
 
 ### Profile: how good is the data?
-**Profile** gives a **Quality score** made of three parts you can inspect separately: completeness (missing values), uniqueness (duplicates) and consistency (values matching their column's type). Each part explains how it was calculated.
+**Profile** describes the file you uploaded, flagged rows included, so its row count can be higher than the dataset's. It gives a **Quality score** made of three parts you can inspect separately: completeness (missing values), uniqueness (duplicates) and consistency (values matching their column's type). Each part explains how it was calculated.
 
 Below the score, a table shows each column's type, % missing, number of distinct values and outliers.
 

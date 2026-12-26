@@ -325,3 +325,8 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Playwright `import-problems.spec.ts` (passed): uploading `with-problems.csv` shows "Imported 2 rows from with-problems.csv. Flagged: 1 duplicate row, 1 empty row.", Recent imports shows "imported with problems", and the downloaded `with-problems-problems.csv` holds the header, row 3 (duplicate, Acme, 10.0) and row 4 (empty). With "dataset-driven workflows" and the sheet picker test: 11 passed.
 - Browser: the Recent imports section on the test organization's Datasets page (sample-sales.csv, success, no download button since nothing was flagged).
 
+## 2026-12-26 — Row counts match the data
+
+- `tests/test_dataset_row_counts.py`, 2 tests: a file with a duplicate and an empty row gives a 2-row dataset whose column stats, preview (2 rows), KPI total (35, was 45) and ETL preview (2 before) agree, while the profile still sees 4 rows and 1 duplicate; a Clean / Transform result whose tidied rows become identical keeps all 3 rows.
+- Playwright (12 passed, with the dataset, sheet picker and problems tests): after the problems download, the dataset shows "2 rows", the profile shows "4 rows in the uploaded file" with the note, and the analytics total is 35.
+- Full backend suite: 484 passed. The first run had 2 failures in `tests/test_chat_api.py`: both used an uploaded duplicate row to exercise "Remove duplicate rows", which now has nothing to remove. The change test now drops a region (3 → 2 rows); the suggestions test checks that "Remove duplicate rows" is no longer offered.

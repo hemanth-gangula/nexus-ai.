@@ -161,7 +161,8 @@ async def download_import_problems(
         dataset = await repo.get_by_id_for_org(record.dataset_id, organization_id)
         if dataset is not None:
             try:
-                df = await run_in_threadpool(load_dataset_frame, dataset)
+                # Raw: the report's row numbers point into the original file.
+                df = await run_in_threadpool(load_dataset_frame, dataset, True)
             except (OSError, ValueError):
                 df = None  # file gone or unreadable: the report still lists the problems
     body = await run_in_threadpool(build_problem_csv, record.error_report, df)

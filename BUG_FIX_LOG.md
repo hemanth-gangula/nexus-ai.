@@ -196,6 +196,14 @@ A verification pass (triggered before continuing further work) found that Module
 
 **Fix**: `datasets.sheet_name` (migration 0021) records the sheet used, and every reader goes through one function, `app/ingestion/loading.load_dataset_frame`. The same function now also decodes non-UTF-8 CSVs the way the upload did; before, those uploaded fine and then failed on every other page. Tests: `tests/test_excel_sheets.py` imports the second sheet and checks preview, profile, KPI and ETL see it, and checks a Latin-1 CSV.
 
+### 24. A dataset's row count left out flagged rows, but every feature used them
+
+**Found by**: building the import problems report (2026-12-26). A file with a duplicate and an empty row became a "2 rows" dataset, while analytics, ML, Ask AI and the rest read all 4 rows from the stored file: its revenue total was 45 instead of 35.
+
+**Root cause**: the upload counted duplicates and empty rows out (`row_count = valid_rows`, "2/4 rows imported successfully") but stored and later read the whole file.
+
+**Fix**: the shared loader (`app/ingestion/loading.py`) leaves out the same flagged rows for uploaded datasets (`app/ingestion/validation.imported_rows`), and column stats at upload describe those rows. The original file is unchanged; the problems report and the quality profile read it as is (`raw=True`), since they describe the file. Clean / Transform results are kept exactly as their steps produced them. Tests: `tests/test_dataset_row_counts.py`; the e2e problems test checks "2 rows", the profile's "4 rows in the uploaded file" and the analytics total 35.
+
 ### Process note: Playwright cold-start timeouts are environmental, not app bugs
 
 Running a single test via `-g` when no servers are up makes Playwright start `npm run dev` cold, and Next.js dev compiles each route on first visit - registration/automation tests then hit the 30s test timeout. With the backend and frontend already running (`reuseExistingServer: true`), the same test passes in ~19s and the full suite passes 19/19. If a single-test run times out at `goto`/`toHaveURL`, start both servers first before treating it as a bug. Also: `npm run build` writes the same `.next` directory the running `next dev` uses and breaks it (500s). Stop the dev server, `rm -rf .next`, and restart after a production build.

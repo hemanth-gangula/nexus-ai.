@@ -30,4 +30,17 @@ test("an upload with problems offers a downloadable problems report", async ({ p
     "3,,Duplicate of an earlier row,Acme,10.0",
     "4,,Row is entirely empty,,",
   ]);
+
+  // The dataset is the 2 imported rows; the profile still describes the whole file.
+  await expect(page.getByTestId("dataset-row")).toContainText("2 rows");
+  await page.getByTestId("view-profile-link").first().click();
+  await expect(page.getByTestId("dataset-profile")).toContainText("4 rows in the uploaded file", { timeout: 20_000 });
+  await expect(page.getByTestId("profile-flagged-note")).toBeVisible();
+
+  // Analytics totals only the imported rows: 10 + 25, not 10 + 10 + 25.
+  await page.goBack();
+  await page.getByTestId("view-analytics-link").first().click();
+  await page.getByTestId("metric-column-select").selectOption("amount");
+  await page.getByTestId("compute-kpi-button").click();
+  await expect(page.getByTestId("kpi-result")).toContainText("35");
 });

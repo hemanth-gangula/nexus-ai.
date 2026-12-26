@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ingestion.file_storage import save_upload
 from app.ingestion.parsers import FileParseError, UnsupportedFileTypeError, parse_uploaded_file, resolve_excel_sheet
 from app.ingestion.schema_inference import infer_schema
-from app.ingestion.validation import validate_dataframe
+from app.ingestion.validation import imported_rows, validate_dataframe
 from app.models.dataset import Dataset, DatasetColumn, DatasetSourceType, DatasetStatus, ImportRecord
 from app.repositories.dataset_repository import DatasetRepository
 from app.ingestion.loading import load_dataset_frame
@@ -54,7 +54,8 @@ class IngestionService:
             return None, record
 
         validation = validate_dataframe(df)
-        schema = infer_schema(df)
+        # Column stats describe the rows the dataset is made of, not the flagged ones.
+        schema = infer_schema(imported_rows(df))
 
         dataset = Dataset(
             organization_id=organization_id,

@@ -250,3 +250,8 @@
 - After an upload with duplicate or empty rows, the message says what was flagged.
 - The Datasets page lists recent imports, and **Problems (CSV)** downloads the flagged rows with their row numbers in your file and their values.
 
+## 2026-12-26 — Row counts match the data
+
+- Fixed: duplicate and empty rows were counted out of a dataset's rows but still used by analytics, ML, Ask AI, reports and alerts. They're now left out everywhere, so totals match the row count.
+- The Profile page says it describes the uploaded file, flagged rows included.
+

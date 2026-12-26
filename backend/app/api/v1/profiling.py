@@ -29,7 +29,9 @@ async def profile_dataset_endpoint(
     if dataset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
 
-    df = load_dataset_frame(dataset)
+    # The quality profile describes the uploaded file, flagged rows included:
+    # that's where duplicates and empty rows show up and lower the score.
+    df = load_dataset_frame(dataset, raw=True)
     inferred_types = {c.name: c.inferred_type for c in dataset.columns}
 
     result = profile_dataset(df, inferred_types)

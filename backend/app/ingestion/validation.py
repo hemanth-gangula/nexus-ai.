@@ -38,6 +38,17 @@ class ValidationResult:
         ]
 
 
+def flagged_row_mask(df: pd.DataFrame) -> pd.Series:
+    """Rows the upload flags and doesn't import: exact repeats of an earlier row, and entirely empty rows."""
+    return df.duplicated(keep="first") | df.isna().all(axis=1)
+
+
+def imported_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """The rows a dataset is made of: the file minus its flagged rows (which
+    the import problems report lists). This is what `valid_rows` counts."""
+    return df[~flagged_row_mask(df)].reset_index(drop=True)
+
+
 def validate_dataframe(df: pd.DataFrame) -> ValidationResult:
     """Every row is accounted for: counted as valid, flagged with a specific
     issue, or counted among duplicates - never silently dropped."""

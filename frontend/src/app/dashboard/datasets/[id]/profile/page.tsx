@@ -38,8 +38,15 @@ export default function DatasetProfilePage() {
       <div>
         <h1 className="mb-1 text-xl font-semibold">Data Quality Profile</h1>
         <p className="text-sm text-muted-foreground">
-          {profile.row_count} rows · {profile.column_count} columns · {profile.duplicate_row_count} duplicate rows
+          {profile.row_count.toLocaleString()} rows in the uploaded file · {profile.column_count} columns ·{" "}
+          {profile.duplicate_row_count} duplicate rows
         </p>
+        {profile.duplicate_row_count > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="profile-flagged-note">
+            Duplicate and empty rows are left out of the dataset that analytics, ML and AI use. The Datasets page&apos;s
+            Recent imports has a report listing them.
+          </p>
+        )}
       </div>
 
       <div className="card-pad">

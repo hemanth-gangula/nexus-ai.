@@ -105,12 +105,13 @@ async def test_change_is_previewed_and_only_applied_on_request(async_client, tmp
     token, org_id, _ = await _setup_dataset(async_client, "chat3@example.com", tmp_path, monkeypatch)
     dataset_id = await _upload(async_client, token, org_id, CSV_WITH_DUPLICATES)
     use_client(ScriptedClient([
-        json.dumps({"intent": "change", "summary": "Remove duplicate rows", "steps": [{"type": "drop_duplicate_rows", "params": {}}]}),
+        json.dumps({"intent": "change", "summary": "Drop West", "steps": [{"type": "filter_rows", "params": {"column": "region", "operator": "ne", "value": "West"}}]}),
     ]))
-    r = await _send(async_client, token, org_id, dataset_id, "Remove duplicate rows")
+    r = await _send(async_client, token, org_id, dataset_id, "Drop the West rows")
     proposal = r.json()["messages"][1]
     assert proposal["kind"] == "change" and proposal["status"] == "proposed"
-    assert proposal["data"]["row_count_before"] == 4 and proposal["data"]["row_count_after"] == 3
+    # The upload left the duplicate East row out, so the dataset has 3 rows.
+    assert proposal["data"]["row_count_before"] == 3 and proposal["data"]["row_count_after"] == 2
     # The preview row with a missing revenue is stored as null, not NaN.
     assert any(row["revenue"] is None for row in proposal["data"]["preview_rows"])
 
@@ -121,7 +122,7 @@ async def test_change_is_previewed_and_only_applied_on_request(async_client, tmp
     assert applied.status_code == 200
     assert applied.json()["message"]["status"] == "applied"
     new_dataset = applied.json()["dataset"]
-    assert new_dataset["row_count"] == 3 and new_dataset["name"].endswith("(cleaned)")
+    assert new_dataset["row_count"] == 2 and new_dataset["name"].endswith("(cleaned)")
     assert applied.json()["message"]["data"]["result_dataset_id"] == new_dataset["id"]
 
     datasets_after = await async_client.get("/api/v1/ingestion/datasets", headers=_h(token), params={"organization_id": org_id})
@@ -227,6 +228,7 @@ async def test_suggestions_use_the_real_columns(async_client, tmp_path, monkeypa
         f"/api/v1/chat/datasets/{dataset_id}/suggestions", headers=_h(token), params={"organization_id": org_id}
     )
     texts = [s["text"] for s in r.json()]
-    assert "Remove duplicate rows" in texts
+    # The upload already left the duplicate row out, so there's nothing to remove.
+    assert "Remove duplicate rows" not in texts
     assert "Fill missing revenue values with the median" in texts
     assert "Top 5 region by total revenue" in texts
