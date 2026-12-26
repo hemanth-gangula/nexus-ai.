@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
-from app.etl.transformations import InvalidTransformationError
+from app.etl.transformations import InvalidTransformationError, joined_dataset_ids
 from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
 from app.repositories.transformation_repository import TransformationRepository
@@ -44,8 +44,9 @@ async def preview_transformation(
     dataset = await _get_dataset_or_404(session, dataset_id, organization_id)
 
     service = EtlService(session)
+    steps = [s.model_dump() for s in body.steps]
     try:
-        return service.preview(dataset, [s.model_dump() for s in body.steps], body.preview_rows)
+        return service.preview(dataset, steps, body.preview_rows, await service.load_joined(organization_id, steps))
     except InvalidTransformationError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
@@ -79,6 +80,7 @@ async def apply_transformation(
         {
             "source_dataset_id": str(dataset_id),
             "steps": [s.type for s in body.steps],
+            **({"joined_dataset_ids": ids} if (ids := joined_dataset_ids([s.model_dump() for s in body.steps])) else {}),
             "rows_before": history.row_count_before,
             "rows_after": history.row_count_after,
         }, meta,

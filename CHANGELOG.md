@@ -261,3 +261,8 @@
 - Schedules have Run now, Pause / Resume and Delete. Only their creator or an admin can change them; a schedule pauses itself if its creator loses analyst access or its dataset is gone.
 - New setting: `REPORT_SCHEDULE_CHECK_INTERVAL_SECONDS` (default 300). Migration `0022_report_schedules`.
 
+## 2026-12-26 — Dataset joins
+
+- New Clean / Transform step, **Join another dataset**: add another dataset's columns by matching rows on one or more key columns, keeping every row of this dataset, only matches, or every row of both. Previewed before applying; the result is a new dataset.
+- The Clean / Transform step buttons wait until the dataset's columns have loaded.
+

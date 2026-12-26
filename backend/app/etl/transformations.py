@@ -171,6 +171,138 @@ def standardize_text(df: pd.DataFrame, column: str, case: str = "lower", strip: 
     return new_df, f"Standardized text in '{column}' (case={case}, strip={strip})"
 
 
+_JOIN_HOWS = {
+    "left": "keep every row of this dataset",
+    "inner": "keep only rows that match",
+    "outer": "keep every row of both datasets",
+}
+# A join whose other dataset repeats keys multiplies rows; past this it's refused.
+MAX_JOIN_ROWS = 1_000_000
+
+
+def _join_key(series: pd.Series) -> pd.Series:
+    """Keys compared as text, so 7, 7.0 and "7" match and a number column can
+    join a text one. Missing keys stay missing: they never match anything."""
+    numeric = pd.to_numeric(series, errors="coerce")
+    whole = numeric.notna() & (numeric == numeric.round())
+    text = series.astype("string").str.strip()
+    text = text.where(~whole, numeric.where(whole).astype("Int64").astype("string"))
+    return text.where(series.notna() & (text != ""))
+
+
+def _label(name: str) -> str:
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    cleaned = "".join(ch if ch.isalnum() else "_" for ch in stem.lower()).strip("_")
+    return cleaned or "other"
+
+
+def join_datasets(
+    df: pd.DataFrame,
+    other: pd.DataFrame,
+    other_name: str,
+    left_on: list[str],
+    right_on: list[str],
+    how: str = "left",
+) -> tuple[pd.DataFrame, str]:
+    """Adds the other dataset's columns to each row whose key columns match.
+
+    Key columns of the other dataset are not repeated. Its other columns keep
+    their names unless this dataset already has one, which then gets
+    "_<other dataset>" on the end."""
+    if how not in _JOIN_HOWS:
+        raise InvalidTransformationError(f"Unknown join '{how}'. Supported: {sorted(_JOIN_HOWS)}")
+    if isinstance(left_on, str):
+        left_on = [left_on]
+    if isinstance(right_on, str):
+        right_on = [right_on]
+    if not isinstance(left_on, list) or not left_on or not isinstance(right_on, list) or len(left_on) != len(right_on):
+        raise InvalidTransformationError("Choose which column of each dataset to match on")
+    if len(set(left_on)) != len(left_on) or len(set(right_on)) != len(right_on):
+        raise InvalidTransformationError("Each column can be matched only once")
+    for col in left_on:
+        _require_column(df, col)
+    for col in right_on:
+        if col not in other.columns:
+            raise InvalidTransformationError(f"Column '{col}' does not exist in {other_name}")
+
+    keys = [f"__key{i}" for i in range(len(left_on))]
+    left = df.copy()
+    right = other.copy()
+    left["__lpos"] = range(len(left))
+    right["__rpos"] = range(len(right))
+    originals = [f"__orig{i}" for i in range(len(left_on))]
+    for key, original, lcol, rcol in zip(keys, originals, left_on, right_on):
+        left[key] = _join_key(left[lcol])
+        right[key] = _join_key(right[rcol])
+        right[original] = right[rcol]
+
+    # Name the other dataset's columns: its key columns go, clashes get a suffix.
+    suffix = f"_{_label(other_name)}"
+    renames = {}
+    taken = set(left.columns)
+    for col in other.columns:
+        if col in right_on:
+            continue
+        new = col if col not in taken else f"{col}{suffix}"
+        n = 2
+        while new in taken:
+            new, n = f"{col}{suffix}_{n}", n + 1
+        renames[col] = new
+        taken.add(new)
+    right = right[keys + originals + ["__rpos"] + list(renames)].rename(columns=renames)
+
+    # Refuse joins that would explode before building them.
+    left_keys = left[keys].dropna()
+    right_keys = right[keys].dropna()
+    counts = left_keys.value_counts().rename("l").to_frame().join(right_keys.value_counts().rename("r"), how="inner")
+    matched_pairs = int((counts["l"] * counts["r"]).sum()) if len(counts) else 0
+    if matched_pairs + len(df) + len(other) > MAX_JOIN_ROWS:
+        raise InvalidTransformationError(
+            f"This join would make more than {MAX_JOIN_ROWS:,} rows, because the key repeats in both datasets. "
+            "Match on more columns, or remove repeats first (e.g. Summarise by the key)."
+        )
+
+    has_key_l = left[keys].notna().all(axis=1)
+    has_key_r = right[keys].notna().all(axis=1)
+    merged = left[has_key_l].merge(right[has_key_r], on=keys, how=how, indicator=True)
+    pieces = [merged]
+    if how in ("left", "outer"):
+        pieces.append(left[~has_key_l].assign(_merge="left_only"))
+    if how == "outer":
+        pieces.append(right[~has_key_r].assign(_merge="right_only"))
+    pieces = [p for p in pieces if len(p)]
+    result = pd.concat(pieces, ignore_index=True, sort=False) if len(pieces) > 1 else (pieces[0] if pieces else merged)
+    # This dataset's row order, then rows only in the other dataset in its order.
+    result = result.sort_values(["__lpos", "__rpos"], na_position="last", kind="stable")
+
+    if how == "outer":
+        # Rows only in the other dataset: this dataset's key columns take its values.
+        only_right = result["_merge"] == "right_only"
+        for original, lcol in zip(originals, left_on):
+            result.loc[only_right, lcol] = result.loc[only_right, original]
+
+    matched = int((result["_merge"] == "both").sum())
+    unmatched_left = int((result["_merge"] == "left_only").sum())
+    unmatched_right = int((result["_merge"] == "right_only").sum())
+    ordered = list(df.columns) + list(renames.values())
+    result = result[ordered].reset_index(drop=True)
+
+    pairs = ", ".join(l if l == r else f"{l} = {r}" for l, r in zip(left_on, right_on))
+    details = [f"{matched} matched"]
+    if how != "inner" and unmatched_left:
+        details.append(f"{unmatched_left} from this dataset had no match")
+    if how == "outer" and unmatched_right:
+        details.append(f"{unmatched_right} only in {other_name}")
+    repeated = int(right_keys.duplicated().sum())
+    if repeated:
+        details.append(f"{other_name} repeats {repeated} key value{'s' if repeated != 1 else ''}, so some rows appear more than once")
+    added = ", ".join(renames.values()) or "no new columns"
+    return result, (
+        f"Joined with {other_name} on {pairs} ({_JOIN_HOWS[how]}): {len(df)} -> {len(result)} rows; "
+        f"{'; '.join(details)}. Added: {added}"
+    )
+
+
 STEP_HANDLERS = {
     "rename_columns": lambda df, p: rename_columns(df, p["mapping"]),
     "filter_rows": lambda df, p: filter_rows(df, p["column"], p["operator"], p.get("value")),
@@ -182,21 +314,46 @@ STEP_HANDLERS = {
 }
 
 
-def apply_steps(df: pd.DataFrame, steps: list[dict]) -> tuple[pd.DataFrame, list[str]]:
+def joined_dataset_ids(steps: list[dict]) -> list[str]:
+    """The other datasets that the join steps name, in order, without repeats."""
+    ids: list[str] = []
+    for step in steps:
+        if step.get("type") == "join":
+            value = str((step.get("params") or {}).get("dataset_id") or "")
+            if value and value not in ids:
+                ids.append(value)
+    return ids
+
+
+def apply_steps(
+    df: pd.DataFrame, steps: list[dict], others: dict[str, tuple[str, pd.DataFrame]] | None = None
+) -> tuple[pd.DataFrame, list[str]]:
     """Applies a sequence of transformation steps to a COPY of df, in order.
     The caller's original DataFrame is never touched - this is what makes
-    preview and apply safe to share."""
+    preview and apply safe to share.
+
+    `others` holds the datasets join steps may use, by id: (name, frame). The
+    caller loads them, after checking they belong to the same organization."""
     working = df.copy()
     summaries = []
     for number, step in enumerate(steps, start=1):
         step_type = step.get("type")
         handler = STEP_HANDLERS.get(step_type)
-        if handler is None:
+        if handler is None and step_type != "join":
             raise InvalidTransformationError(
-                f"Unknown transformation type '{step_type}'. Supported: {sorted(STEP_HANDLERS)}"
+                f"Unknown transformation type '{step_type}'. Supported: {sorted([*STEP_HANDLERS, 'join'])}"
             )
         try:
-            working, summary = handler(working, step.get("params") or {})
+            params = step.get("params") or {}
+            if step_type == "join":
+                other = (others or {}).get(str(params["dataset_id"]))
+                if other is None:
+                    raise InvalidTransformationError("The dataset to join with wasn't found")
+                working, summary = join_datasets(
+                    working, other[1], other[0], params["left_on"], params["right_on"], params.get("how", "left")
+                )
+            else:
+                working, summary = handler(working, params)
         except KeyError as exc:
             # A setting the step needs wasn't sent: a clear 422, not a server error.
             raise InvalidTransformationError(f"Step {number} ({step_type}) is missing the '{exc.args[0]}' setting") from None

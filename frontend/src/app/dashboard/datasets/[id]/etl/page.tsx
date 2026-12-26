@@ -19,11 +19,15 @@ type StepType =
   | "filter_rows"
   | "drop_duplicate_rows"
   | "rename_columns"
-  | "aggregate";
+  | "aggregate"
+  | "join";
 
 type Params = Record<string, unknown>;
 type Step = { type: StepType; params: Params };
 type Col = { name: string; type: string };
+/** The other datasets a join step can use, by id. */
+type Others = Map<string, { name: string; cols: Col[] }>;
+type KeyPair = { left: string; right: string };
 
 const STEPS: { type: StepType; label: string; hint: string }[] = [
   { type: "filter_rows", label: "Filter rows", hint: "Keep only the rows that match a condition." },
@@ -33,6 +37,7 @@ const STEPS: { type: StepType; label: string; hint: string }[] = [
   { type: "rename_columns", label: "Rename column", hint: "Give a column a new name." },
   { type: "drop_duplicate_rows", label: "Remove duplicates", hint: "Remove rows that are exact copies of another row." },
   { type: "aggregate", label: "Group and summarise", hint: "One row per group, with a total, average or count." },
+  { type: "join", label: "Join another dataset", hint: "Add columns from another dataset, matching rows on a key." },
 ];
 const LABEL = Object.fromEntries(STEPS.map((s) => [s.type, s.label])) as Record<StepType, string>;
 const HINT = Object.fromEntries(STEPS.map((s) => [s.type, s.hint])) as Record<StepType, string>;
@@ -74,6 +79,28 @@ const CASES = [
   { value: "title", label: "Title Case" },
 ];
 
+const JOIN_HOWS = [
+  { value: "left", label: "keep every row of this dataset" },
+  { value: "inner", label: "keep only rows that match" },
+  { value: "outer", label: "keep every row of both datasets" },
+];
+
+/** The suffix a clashing column from the other dataset gets (same rule as the server). */
+function joinSuffix(name: string): string {
+  const stem = name.includes(".") ? name.slice(0, name.lastIndexOf(".")) : name;
+  const cleaned = stem.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "_").replace(/^_+|_+$/g, "");
+  return `_${cleaned || "other"}`;
+}
+
+/** The first pair of columns with the same name (ignoring case), to start a join from. */
+function guessKey(cols: Col[], other: Col[]): KeyPair {
+  for (const c of cols) {
+    const match = other.find((o) => o.name.toLowerCase() === c.name.toLowerCase());
+    if (match) return { left: c.name, right: match.name };
+  }
+  return { left: "", right: "" };
+}
+
 const isNumeric = (c: Col | undefined) => c?.type === "integer" || c?.type === "float";
 
 function defaultParams(type: StepType): Params {
@@ -90,6 +117,8 @@ function defaultParams(type: StepType): Params {
       return { mapping: {} };
     case "aggregate":
       return { groupby_columns: [], agg_column: "", agg_func: "sum" };
+    case "join":
+      return { dataset_id: "", how: "left", keys: [{ left: "", right: "" }] };
     default:
       return {};
   }
@@ -102,7 +131,7 @@ const renamePair = (p: Params): [string, string] => {
 };
 
 /** What's missing or wrong in a step, given the columns it will see. */
-function stepProblem(step: Step, cols: Col[]): string | null {
+function stepProblem(step: Step, cols: Col[], others: Others): string | null {
   const p = step.params;
   const has = (name: string) => cols.some((c) => c.name === name);
   const col = cols.find((c) => c.name === p.column);
@@ -138,13 +167,24 @@ function stepProblem(step: Step, cols: Col[]): string | null {
       if (p.agg_func !== "count" && !isNumeric(agg)) return "Total, average, smallest and largest need a number column.";
       return null;
     }
+    case "join": {
+      const other = others.get(str(p.dataset_id));
+      if (!p.dataset_id) return "Choose the dataset to join.";
+      if (!other) return "That dataset is no longer available.";
+      const keys = (p.keys as KeyPair[]) ?? [];
+      if (keys.some((k) => !k.left || !k.right)) return "Choose the columns to match on.";
+      if (keys.some((k) => !has(k.left))) return "A column to match on isn't there at this step.";
+      if (new Set(keys.map((k) => k.left)).size !== keys.length || new Set(keys.map((k) => k.right)).size !== keys.length)
+        return "Each column can be matched only once.";
+      return null;
+    }
     default:
       return null;
   }
 }
 
 /** The columns (and their types) after a step, so later steps offer the right ones. */
-function columnsAfter(step: Step, cols: Col[]): Col[] {
+function columnsAfter(step: Step, cols: Col[], others: Others): Col[] {
   const p = step.params;
   switch (step.type) {
     case "rename_columns": {
@@ -160,6 +200,22 @@ function columnsAfter(step: Step, cols: Col[]): Col[] {
         ...cols.filter((c) => groups.includes(c.name)),
         { name: `${p.agg_column}_${p.agg_func}`, type: p.agg_func === "count" ? "integer" : "float" },
       ];
+    }
+    case "join": {
+      const other = others.get(str(p.dataset_id));
+      if (!other) return cols;
+      const rightKeys = new Set(((p.keys as KeyPair[]) ?? []).map((k) => k.right));
+      const taken = new Set(cols.map((c) => c.name));
+      const suffix = joinSuffix(other.name);
+      const added: Col[] = [];
+      for (const c of other.cols) {
+        if (rightKeys.has(c.name)) continue;
+        let name = taken.has(c.name) ? `${c.name}${suffix}` : c.name;
+        for (let n = 2; taken.has(name); n++) name = `${c.name}${suffix}_${n}`;
+        taken.add(name);
+        added.push({ name, type: c.type });
+      }
+      return [...cols, ...added];
     }
     default:
       return cols;
@@ -178,6 +234,12 @@ function toRequest(step: Step, cols: Col[]): TransformationStep {
   if (step.type === "rename_columns") {
     const [from, to] = renamePair(p);
     p.mapping = { [from]: to.trim() };
+  }
+  if (step.type === "join") {
+    const keys = (p.keys as KeyPair[]) ?? [];
+    delete p.keys;
+    p.left_on = keys.map((k) => k.left);
+    p.right_on = keys.map((k) => k.right);
   }
   return { type: step.type, params: p };
 }
@@ -215,15 +277,25 @@ export default function DatasetEtlPage() {
     enabled: !!organizationId && !!params.id,
   });
 
+  const datasetsQuery = useQuery({
+    queryKey: ["datasets", organizationId],
+    queryFn: async () =>
+      (await apiClient.get<DatasetOut[]>("/ingestion/datasets", { params: { organization_id: organizationId } })).data,
+    enabled: !!organizationId,
+  });
+  const others: Others = new Map(
+    (datasetsQuery.data ?? []).map((d) => [d.id, { name: d.name, cols: d.columns.map((c) => ({ name: c.name, type: c.inferred_type })) }])
+  );
+
   // The columns each step sees, after the steps before it.
   const startColumns: Col[] = (datasetQuery.data?.columns ?? []).map((c) => ({ name: c.name, type: c.inferred_type }));
   const columnsBefore: Col[][] = [];
   let running = startColumns;
   for (const step of steps) {
     columnsBefore.push(running);
-    running = columnsAfter(step, running);
+    running = columnsAfter(step, running, others);
   }
-  const problems = steps.map((s, i) => stepProblem(s, columnsBefore[i]));
+  const problems = steps.map((s, i) => stepProblem(s, columnsBefore[i], others));
   const ready = steps.length > 0 && problems.every((p) => p === null);
   const requestSteps = () => steps.map((s, i) => toRequest(s, columnsBefore[i]));
 
@@ -288,6 +360,7 @@ export default function DatasetEtlPage() {
             key={s.type}
             type="button"
             onClick={() => addStep(s.type)}
+            disabled={!datasetQuery.data}
             data-testid={`add-step-${s.type}`}
             className="btn-secondary btn-sm rounded-full"
           >
@@ -324,7 +397,13 @@ export default function DatasetEtlPage() {
                   </IconButton>
                 </div>
               </div>
-              <StepEditor step={step} columns={columnsBefore[index]} onChange={(patch) => setParams(index, patch)} />
+              <StepEditor
+                step={step}
+                columns={columnsBefore[index]}
+                others={others}
+                currentId={params.id}
+                onChange={(patch) => setParams(index, patch)}
+              />
               {problems[index] && (
                 <p className="mt-2 text-xs text-warning" data-testid="step-problem">
                   {problems[index]}
@@ -488,7 +567,19 @@ function Pick({
 
 const Word = ({ children }: { children: React.ReactNode }) => <span className="text-muted-foreground">{children}</span>;
 
-function StepEditor({ step, columns, onChange }: { step: Step; columns: Col[]; onChange: (patch: Params) => void }) {
+function StepEditor({
+  step,
+  columns,
+  others,
+  currentId,
+  onChange,
+}: {
+  step: Step;
+  columns: Col[];
+  others: Others;
+  currentId: string;
+  onChange: (patch: Params) => void;
+}) {
   const p = step.params;
   const colOptions = (filter?: (c: Col) => boolean) =>
     columns.filter((c) => !filter || filter(c)).map((c) => ({ value: c.name, label: c.name }));
@@ -622,6 +713,78 @@ function StepEditor({ step, columns, onChange }: { step: Step; columns: Col[]; o
                 placeholder="column…"
               />
             </>
+          )}
+        </div>
+      );
+    }
+    case "join": {
+      const other = others.get(str(p.dataset_id));
+      const keys = (p.keys as KeyPair[]) ?? [];
+      const setKey = (i: number, patch: Partial<KeyPair>) =>
+        onChange({ keys: keys.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
+      const datasetOptions = [...others.entries()]
+        .filter(([id]) => id !== currentId)
+        .map(([id, d]) => ({ value: id, label: d.name }));
+      return (
+        <div className="flex flex-col gap-2">
+          {row(
+            <>
+              <Word>Add columns from</Word>
+              <select
+                className="input h-9 w-auto py-0"
+                aria-label="Dataset to join"
+                data-testid="join-dataset"
+                value={str(p.dataset_id)}
+                onChange={(e) => {
+                  const chosen = others.get(e.target.value);
+                  onChange({ dataset_id: e.target.value, keys: [chosen ? guessKey(columns, chosen.cols) : { left: "", right: "" }] });
+                }}
+              >
+                <option value="">dataset…</option>
+                {datasetOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <Pick label="Rows to keep" value={str(p.how)} onChange={(v) => onChange({ how: v })} options={JOIN_HOWS} />
+            </>
+          )}
+          {other &&
+            keys.map((k, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-2" data-testid="join-key">
+                <Word>{i === 0 ? "where" : "and"}</Word>
+                <Pick label="Column in this dataset" value={k.left} onChange={(v) => setKey(i, { left: v })} options={colOptions()} placeholder="column…" />
+                <Word>matches {other.name}&apos;s</Word>
+                <Pick
+                  label={`Column in ${other.name}`}
+                  value={k.right}
+                  onChange={(v) => setKey(i, { right: v })}
+                  options={other.cols.map((c) => ({ value: c.name, label: c.name }))}
+                  placeholder="column…"
+                />
+                {keys.length > 1 && (
+                  <IconButton label="Remove this match" onClick={() => onChange({ keys: keys.filter((_, j) => j !== i) })}>
+                    <X className="h-3.5 w-3.5" />
+                  </IconButton>
+                )}
+              </div>
+            ))}
+          {other && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                className="link text-xs"
+                data-testid="join-add-key"
+                onClick={() => onChange({ keys: [...keys, { left: "", right: "" }] })}
+              >
+                + match on another column too
+              </button>
+              <span className="text-xs text-muted-foreground">
+                Numbers and text match each other (7 matches &quot;7&quot;). Empty keys never match. If a column name is already
+                used here, it gets {joinSuffix(other.name)} on the end.
+              </span>
+            </div>
           )}
         </div>
       );

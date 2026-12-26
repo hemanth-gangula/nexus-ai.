@@ -98,6 +98,10 @@ Build a list of cleaning steps, preview them, then apply them. Each step reads l
 - **Rename column**: give a column a new name.
 - **Remove duplicates**: remove rows that are exact copies of another row.
 - **Group and summarise**: one row per group, with the total, average, count, smallest or largest of a column.
+- **Join another dataset**: add columns from another dataset in your organization, matching rows on a key, for example sales `region` with a targets file's `Region`. Choose the dataset; if the two have a column with the same name (ignoring case), it's picked as the key. Add **match on another column too** to match on several (region and month). Choose which rows to keep: *every row of this dataset* (rows with no match get empty cells), *only rows that match*, or *every row of both datasets*.
+  - Numbers and text match each other (`7` matches `"7"`); empty keys never match.
+  - The other dataset's key column isn't repeated. If one of its columns has a name this dataset already uses, it gets the other dataset's name on the end (`revenue_targets`).
+  - If the other dataset repeats a key, matching rows appear once for each repeat; the step's summary says so. A join that would make more than a million rows is refused.
 
 1. Add steps and fill in their settings. Steps run from top to bottom; use the arrows to reorder them. Later steps see the columns earlier steps produce, so after renaming `region` to `area` you group by `area`. A step that isn't complete says what's missing, and Preview waits until every step is complete.
 2. **Preview** shows the first 20 rows of the result and the row count before and after. Nothing is saved.

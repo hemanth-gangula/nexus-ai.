@@ -3,7 +3,7 @@ import uuid
 import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.etl.transformations import apply_steps
+from app.etl.transformations import InvalidTransformationError, apply_steps, joined_dataset_ids
 from app.ingestion.file_storage import save_upload
 from app.ingestion.schema_inference import infer_schema
 from app.models.dataset import Dataset, DatasetColumn, DatasetSourceType, DatasetStatus, TransformationHistory
@@ -22,12 +22,28 @@ class EtlService:
         self.datasets = DatasetRepository(session)
         self.transformations = TransformationRepository(session)
 
-    def preview(self, dataset: Dataset, steps: list[dict], preview_rows: int) -> dict:
+    async def load_joined(self, organization_id: uuid.UUID, steps: list[dict]) -> dict[str, tuple[str, pd.DataFrame]]:
+        """The datasets the join steps name, loaded only from this organization."""
+        others: dict[str, tuple[str, pd.DataFrame]] = {}
+        for raw_id in joined_dataset_ids(steps):
+            try:
+                dataset_id = uuid.UUID(raw_id)
+            except ValueError:
+                raise InvalidTransformationError("The dataset to join with wasn't found") from None
+            other = await self.datasets.get_by_id_for_org(dataset_id, organization_id)
+            if other is None:
+                raise InvalidTransformationError("The dataset to join with wasn't found")
+            others[raw_id] = (other.name, _load_dataframe(other))
+        return others
+
+    def preview(
+        self, dataset: Dataset, steps: list[dict], preview_rows: int, others: dict[str, tuple[str, pd.DataFrame]] | None = None
+    ) -> dict:
         """Pure in-memory preview - never writes to disk or the database,
         per spec: 'Users must be able to preview transformations before
         applying them.'"""
         df = _load_dataframe(dataset)
-        result_df, summaries = apply_steps(df, steps)
+        result_df, summaries = apply_steps(df, steps, others)
         preview_df = result_df.head(preview_rows).fillna("")
         return {
             "columns": [str(c) for c in preview_df.columns],
@@ -50,7 +66,7 @@ class EtlService:
         the original upload is always preserved and the change is
         reversible by simply using the earlier dataset."""
         df = _load_dataframe(source_dataset)
-        result_df, summaries = apply_steps(df, steps)
+        result_df, summaries = apply_steps(df, steps, await self.load_joined(organization_id, steps))
         schema = infer_schema(result_df)
 
         new_dataset = Dataset(
