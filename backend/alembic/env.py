@@ -8,6 +8,7 @@ from app.core.database import Base
 # Import all model modules so they register on Base.metadata before autogenerate runs.
 from app.models import (  # noqa: F401
     agent_chat,
+    ai_eval_schedule,
     report_schedule,
     ai_observability,
     alert,

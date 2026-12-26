@@ -5,28 +5,27 @@ are for admins and owners (they include other members' questions). Each
 member can read and rate their own interactions.
 """
 
-import json
-import time
 import uuid
-from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.concurrency import run_in_threadpool
 
 from app.ai.groq_client import ChatClient, get_chat_client
 from app.ai_eval.golden_set import SUITE_NAME
 from app.ai_eval.rag_golden_set import RAG_SUITE_NAME
-from app.ai_eval.rag_runner import run_rag_golden_suite
-from app.ai_eval.runner import run_golden_suite
 from app.api.deps import get_current_user
+from app.reporting.schedule_time import InvalidScheduleError, check_schedule
+from app.services.ai_eval_schedule_service import EvalScheduleService, _aware
+from app.services.ai_eval_schedule_service import description as schedule_description
+from app.services.ai_eval_service import run_and_store
 from app.core.database import get_db
-from app.models.ai_observability import AIEvalResult, AIEvalRun
 from app.models.membership import OrgRole
 from app.models.user import User
 from app.schemas.ai_observability import (
     EvalRunDetailOut,
     EvalRunOut,
+    EvalScheduleIn,
+    EvalScheduleOut,
     FeedbackRequest,
     InteractionDetailOut,
     InteractionOut,
@@ -34,7 +33,7 @@ from app.schemas.ai_observability import (
 )
 from app.security.rate_limit import limiter
 from app.security.rbac import require_org_role, role_at_least
-from app.services.ai_observability_service import AIObservabilityService, llm_call_rows
+from app.services.ai_observability_service import AIObservabilityService
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
 
 router = APIRouter(prefix="/ai-observability", tags=["ai-observability"])
@@ -159,47 +158,7 @@ async def create_eval_run(
             detail="AI is not configured on this deployment (no GROQ_API_KEY), so there is nothing to evaluate.",
         )
 
-    started_at = datetime.now(UTC)
-    started = time.perf_counter()
-    runner = run_rag_golden_suite if suite_name == RAG_SUITE_NAME else run_golden_suite
-    suite = await run_in_threadpool(runner, chat_client)
-    models_used = sorted({c.model for c in suite.trace.calls}) or [getattr(chat_client, "model", "unknown")]
-    errored = [r for r in suite.results if r.reason.startswith("error:")]
-
-    run = AIEvalRun(
-        created_at=started_at,
-        organization_id=organization_id,
-        triggered_by_user_id=current_user.id,
-        suite=suite_name,
-        model=", ".join(models_used)[:100],
-        status="failed" if len(errored) == len(suite.results) else "completed",
-        case_count=len(suite.results),
-        passed_count=sum(r.passed for r in suite.results),
-        metrics={**suite.metrics, "duration_ms": int((time.perf_counter() - started) * 1000)},
-        error_message=errored[0].reason[:1000] if errored else None,
-        completed_at=datetime.now(UTC),
-    )
-    session.add(run)
-    await session.flush()
-    session.add_all(
-        AIEvalResult(
-            run_id=run.id,
-            position=r.position,
-            case_id=r.case.id,
-            category=r.case.category,
-            question=r.case.question,
-            passed=r.passed,
-            reason=r.reason,
-            generated_sql=getattr(r, "generated_sql", None),
-            actual_rows_preview=_jsonable(_result_preview(r)),
-            expected=_jsonable(r.expected),
-            groundedness_score=r.groundedness_score,
-            latency_ms=r.latency_ms,
-            total_tokens=r.total_tokens,
-        )
-        for r in suite.results
-    )
-    session.add_all(llm_call_rows(suite.trace, organization_id, eval_run_id=run.id))
+    run = await run_and_store(session, organization_id, suite_name, chat_client, triggered_by_user_id=current_user.id)
     AuditService(session).record(
         organization_id, AuditAction.AI_EVALUATION_RUN, current_user, "ai_eval_run", run.id,
         {"suite": suite_name, "passed": run.passed_count, "cases": run.case_count}, meta,
@@ -209,15 +168,75 @@ async def create_eval_run(
     return EvalRunDetailOut.model_validate(run)
 
 
-def _result_preview(r) -> list[dict] | None:
-    """Result rows for a data question; the answer and its sources for a document question."""
-    if hasattr(r, "actual_rows"):
-        return r.actual_rows
-    if r.answer is None:
-        return None
-    return [{"answer": r.answer, "cited_sources": r.cited_sources, "retrieved_sources": r.retrieved_sources}]
+# ---------- Scheduled evaluation runs ----------
+
+_SUITE_PATTERN = f"^({SUITE_NAME}|{RAG_SUITE_NAME})$"
 
 
-def _jsonable(value):
-    """Result rows can hold pandas Timestamps/numpy scalars; store them as JSON-safe values."""
-    return None if value is None else json.loads(json.dumps(value, default=str))
+def _schedule_out(schedule) -> EvalScheduleOut:
+    return EvalScheduleOut(
+        id=schedule.id, suite=schedule.suite, frequency=schedule.frequency, weekday=schedule.weekday,
+        day_of_month=schedule.day_of_month, hour=schedule.hour, minute=schedule.minute, timezone=schedule.timezone,
+        description=schedule_description(schedule), is_active=schedule.is_active,
+        next_run_at=_aware(schedule.next_run_at), last_run_at=_aware(schedule.last_run_at),
+        last_status=schedule.last_status, last_error=schedule.last_error, last_run_id=schedule.last_run_id,
+    )
+
+
+@router.get("/eval-schedules", response_model=list[EvalScheduleOut])
+async def list_eval_schedules(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    return [_schedule_out(s) for s in await EvalScheduleService(session).list_for_org(organization_id)]
+
+
+@router.put("/eval-schedules/{suite}", response_model=EvalScheduleOut)
+async def save_eval_schedule(
+    organization_id: uuid.UUID,
+    body: EvalScheduleIn,
+    suite: str = Path(pattern=_SUITE_PATTERN),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Creates or replaces the suite's schedule (admins)."""
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    try:
+        check_schedule(body.frequency, body.hour, body.minute, body.weekday, body.day_of_month, body.timezone)
+    except InvalidScheduleError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    schedule = await EvalScheduleService(session).save(
+        organization_id, suite, current_user.id,
+        frequency=body.frequency, hour=body.hour, minute=body.minute,
+        weekday=body.weekday if body.frequency == "weekly" else None,
+        day_of_month=body.day_of_month if body.frequency == "monthly" else None,
+        timezone=body.timezone, is_active=body.is_active,
+    )
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.AI_EVAL_SCHEDULE_SAVED, current_user, "ai_eval_schedule", schedule.id,
+        {"suite": suite, "schedule": schedule_description(schedule), "is_active": body.is_active}, meta,
+    )
+    return _schedule_out(schedule)
+
+
+@router.delete("/eval-schedules/{suite}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_eval_schedule(
+    organization_id: uuid.UUID,
+    suite: str = Path(pattern=_SUITE_PATTERN),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    require_org_role(current_user, organization_id, OrgRole.ADMIN)
+    schedule = await EvalScheduleService(session).get(organization_id, suite)
+    if schedule is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This suite has no schedule")
+    schedule_id = schedule.id
+    await session.delete(schedule)
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.AI_EVAL_SCHEDULE_DELETED, current_user, "ai_eval_schedule", schedule_id,
+        {"suite": suite}, meta,
+    )

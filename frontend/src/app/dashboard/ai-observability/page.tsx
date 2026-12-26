@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AiRetention } from "@/components/ai-retention";
+import { EvalSchedule } from "@/components/eval-schedule";
 import { PlotlyChart } from "@/components/plotly-chart";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
@@ -681,6 +682,7 @@ function Evaluations({ organizationId }: { organizationId: string | null }) {
           <p className="mt-1.5 text-xs text-muted-foreground" data-testid="eval-suite-help">
             {SUITES[suite].help}
           </p>
+          <EvalSchedule organizationId={organizationId} suite={suite} label={SUITES[suite].label} />
         </div>
         <button
           data-testid="run-eval-button"
@@ -711,6 +713,11 @@ function Evaluations({ organizationId }: { organizationId: string | null }) {
                 <span className="font-medium" data-testid="eval-run-suite">
                   {SUITES[r.suite as EvalSuite]?.label ?? r.suite}
                 </span>{" "}
+                {r.schedule_id && (
+                  <span className="badge ml-1" data-testid="eval-run-scheduled">
+                    scheduled
+                  </span>
+                )}{" "}
                 · {new Date(r.created_at).toLocaleString()} ·{" "}
                 <span className="text-muted-foreground">{r.model}</span>
               </span>

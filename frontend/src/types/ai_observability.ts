@@ -150,6 +150,26 @@ export interface EvalRunOut {
   error_message: string | null;
   created_at: string;
   completed_at: string | null;
+  /** Set when a schedule started the run. */
+  schedule_id?: string | null;
+}
+
+export interface EvalScheduleOut {
+  id: string;
+  suite: EvalSuite;
+  frequency: "daily" | "weekly" | "monthly";
+  weekday: number | null;
+  day_of_month: number | null;
+  hour: number;
+  minute: number;
+  timezone: string;
+  description: string;
+  is_active: boolean;
+  next_run_at: string;
+  last_run_at: string | null;
+  last_status: "ok" | "worse" | "failed" | null;
+  last_error: string | null;
+  last_run_id: string | null;
 }
 
 export type EvalSuite = "nl_sql_golden_v1" | "rag_golden_v1";

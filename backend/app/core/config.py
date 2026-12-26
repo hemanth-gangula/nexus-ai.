@@ -83,6 +83,7 @@ class Settings(BaseSettings):
     retention_check_interval_seconds: int = Field(default=3600, alias="RETENTION_CHECK_INTERVAL_SECONDS")
     # How often due report schedules are looked for (a schedule runs within this long of its time).
     report_schedule_check_interval_seconds: int = Field(default=300, alias="REPORT_SCHEDULE_CHECK_INTERVAL_SECONDS")
+    eval_schedule_check_interval_seconds: int = Field(default=300, alias="EVAL_SCHEDULE_CHECK_INTERVAL_SECONDS")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     # Outgoing email (password reset). Without a key, development logs the

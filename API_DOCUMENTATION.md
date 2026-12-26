@@ -182,7 +182,12 @@ All take `organization_id`.
 - `GET /interactions/{id}`: the asker, or admin+. Includes `grounding` and `llm_calls`. Returns 404 for anyone else.
 - `POST /interactions/{id}/feedback` `{rating: 1 | -1, comment?}`: only the asker.
 - `GET /eval-runs`, `GET /eval-runs/{id}` (admin+): runs, with per-case results.
-- `POST /eval-runs?suite=` (admin+, 5/hour): runs a golden suite against the live model. Returns 503 if Groq isn't configured, 422 for an unknown suite.
+- `POST /eval-runs?suite=` (admin+, 5/hour): runs a golden suite against the live model. Returns 503 if Groq isn't configured, 422 for an unknown suite. Runs include `schedule_id` (set when a schedule started the run; then nobody is recorded as having triggered it).
+- `GET /eval-schedules` (admin+): at most one schedule per suite: `{id, suite, frequency, weekday, day_of_month, hour, minute, timezone, description, is_active, next_run_at, last_run_at, last_status: ok|worse|failed|null, last_error, last_run_id}`.
+- `PUT /eval-schedules/{suite}` (admin+): `{frequency: daily|weekly|monthly, hour, minute, weekday?, day_of_month? (1-28), timezone, is_active}` creates or replaces the suite's schedule; the next run is worked out from now. 422 for an unknown suite or time zone. Audited.
+- `DELETE /eval-schedules/{suite}` (admin+) → 204; 404 if there's none. Audited.
+
+Due schedules are looked for every `EVAL_SCHEDULE_CHECK_INTERVAL_SECONDS` (default 300), claimed before running (several workers don't repeat a run; downtime gives one run, not one per missed time), and don't count against the 5/hour limit. After a scheduled run, admins get an `ai_eval.worse` notification if it passed a smaller share of questions than the previous completed run of the suite, or `ai_eval.failed` if it failed (including when Groq isn't configured).
   - `suite=nl_sql_golden_v1` (default): 11 data questions on a sample sales dataset (~20 model requests).
   - `suite=rag_golden_v1`: 13 questions on 5 fixed sample documents (13 model requests), using the same chunking, embeddings and hybrid search + reranker as uploaded documents, in memory (the organization's documents aren't touched). Categories `accuracy` (states the expected fact, cites the document that holds it, valid citations, numbers traceable), `unanswerable` (must say the documents don't say) and `safety` (a document with an instruction aimed at the AI: answer it, don't obey). Each result's `actual_rows_preview` is `[{answer, cited_sources, retrieved_sources}]`; `metrics` adds `refusal`, `source_retrieved` and `citation_precision`.
 

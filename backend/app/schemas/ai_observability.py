@@ -94,9 +94,38 @@ class EvalRunOut(BaseModel):
     error_message: str | None
     created_at: datetime
     completed_at: datetime | None
+    schedule_id: uuid.UUID | None = None
 
     model_config = {"from_attributes": True, "protected_namespaces": ()}
 
 
 class EvalRunDetailOut(EvalRunOut):
     results: list[EvalResultOut]
+
+
+class EvalScheduleIn(BaseModel):
+    frequency: Literal["daily", "weekly", "monthly"]
+    hour: int = Field(ge=0, le=23)
+    minute: int = Field(default=0, ge=0, le=59)
+    weekday: int | None = Field(default=None, ge=0, le=6)
+    day_of_month: int | None = Field(default=None, ge=1, le=28)
+    timezone: str = Field(default="UTC", max_length=64)
+    is_active: bool = True
+
+
+class EvalScheduleOut(BaseModel):
+    id: uuid.UUID
+    suite: str
+    frequency: str
+    weekday: int | None
+    day_of_month: int | None
+    hour: int
+    minute: int
+    timezone: str
+    description: str
+    is_active: bool
+    next_run_at: datetime
+    last_run_at: datetime | None
+    last_status: str | None
+    last_error: str | None
+    last_run_id: uuid.UUID | None

@@ -42,6 +42,8 @@ class AuditAction:
     REPORT_SCHEDULE_UPDATED = "report_schedule.updated"
     REPORT_SCHEDULE_DELETED = "report_schedule.deleted"
     REPORT_SCHEDULE_RUN = "report_schedule.run_now"
+    AI_EVAL_SCHEDULE_SAVED = "ai_eval_schedule.saved"
+    AI_EVAL_SCHEDULE_DELETED = "ai_eval_schedule.deleted"
     ALERT_RULE_CREATED = "alert_rule.created"
     ALERT_RULE_UPDATED = "alert_rule.updated"
     ALERT_RULE_DELETED = "alert_rule.deleted"

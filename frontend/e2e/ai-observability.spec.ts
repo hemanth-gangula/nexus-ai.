@@ -36,6 +36,25 @@ test.describe("AI observability", () => {
     await owner.getByTestId("eval-suite-rag_golden_v1").click();
     await expect(owner.getByTestId("eval-suite-help")).toContainText("13 fixed questions on 5 sample company documents");
     await expect(owner.getByTestId("run-eval-button")).toHaveText("Run document answers");
+
+    // Run document answers automatically every day at 03:15 (saving runs nothing).
+    await owner.getByTestId("eval-schedule-repeat").selectOption("daily");
+    await owner.getByTestId("eval-schedule-time").fill("03:15");
+    await owner.getByTestId("eval-schedule-save").click();
+    await expect(owner.getByText(/Document answers will run every day at 03:15/)).toBeVisible();
+    await expect(owner.getByTestId("eval-schedule-status")).toContainText("Next run");
+    await expect(owner.getByTestId("eval-schedule-save")).toHaveCount(0);
+    // Each test set has its own schedule.
+    await owner.getByTestId("eval-suite-nl_sql_golden_v1").click();
+    await expect(owner.getByTestId("eval-schedule-repeat")).toHaveValue("off");
+    await owner.reload();
+    await owner.getByTestId("eval-suite-rag_golden_v1").click();
+    await expect(owner.getByTestId("eval-schedule-repeat")).toHaveValue("daily");
+    await expect(owner.getByTestId("eval-schedule-time")).toHaveValue("03:15");
+    await owner.getByTestId("eval-schedule-repeat").selectOption("off");
+    await owner.getByTestId("eval-schedule-save").click();
+    await expect(owner.getByText("Document answers won't run automatically")).toBeVisible();
+    await expect(owner.getByTestId("eval-schedule-status")).toHaveCount(0);
   });
 
   test("a real AI answer shows its checks, takes feedback, and appears on the dashboard", async () => {

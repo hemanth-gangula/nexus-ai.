@@ -266,3 +266,9 @@
 - New Clean / Transform step, **Join another dataset**: add another dataset's columns by matching rows on one or more key columns, keeping every row of this dataset, only matches, or every row of both. Previewed before applying; the result is a new dataset.
 - The Clean / Transform step buttons wait until the dataset's columns have loaded.
 
+## 2026-12-26 — Scheduled evaluation runs
+
+- AI observability: each test set (Data questions, Document answers) can run automatically every day, week or month at a time in your time zone. Scheduled runs are marked in the list.
+- Admins get a notification when a scheduled run passes fewer questions than the run before it, or fails.
+- New setting: `EVAL_SCHEDULE_CHECK_INTERVAL_SECONDS` (default 300). Migration `0023_ai_eval_schedules`.
+
