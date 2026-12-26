@@ -9,14 +9,11 @@ from app.ingestion.schema_inference import infer_schema
 from app.models.dataset import Dataset, DatasetColumn, DatasetSourceType, DatasetStatus, TransformationHistory
 from app.repositories.dataset_repository import DatasetRepository
 from app.repositories.transformation_repository import TransformationRepository
+from app.ingestion.loading import load_dataset_frame
 
 
 def _load_dataframe(dataset: Dataset) -> pd.DataFrame:
-    return (
-        pd.read_csv(dataset.storage_path)
-        if dataset.source_type.value == "csv"
-        else pd.read_excel(dataset.storage_path)
-    )
+    return load_dataset_frame(dataset)
 
 
 class EtlService:

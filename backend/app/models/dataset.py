@@ -36,6 +36,8 @@ class Dataset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     original_filename: Mapped[str] = mapped_column(String(512), nullable=False)
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    # Excel only: the sheet the data was imported from (the stored file is the whole workbook).
+    sheet_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[DatasetStatus] = mapped_column(
         SAEnum(DatasetStatus, values_callable=enum_values), nullable=False, default=DatasetStatus.PROCESSING
     )

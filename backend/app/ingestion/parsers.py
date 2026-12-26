@@ -35,6 +35,35 @@ def list_excel_sheets(raw_bytes: bytes) -> list[str]:
     return workbook.sheet_names
 
 
+def describe_excel_sheets(raw_bytes: bytes, preview_columns: int = 6) -> list[dict]:
+    """Every sheet with its size and first column names, for choosing one to import."""
+    try:
+        frames = pd.read_excel(io.BytesIO(raw_bytes), sheet_name=None)
+    except Exception as exc:  # noqa: BLE001
+        raise FileParseError(f"Could not read Excel file: {exc}") from exc
+    return [
+        {
+            "name": str(name),
+            "rows": int(len(df)),
+            "columns": int(df.shape[1]),
+            "column_names": [str(c) for c in df.columns[:preview_columns]],
+        }
+        for name, df in frames.items()
+    ]
+
+
+def resolve_excel_sheet(raw_bytes: bytes, sheet_name: str | None) -> str:
+    """The sheet to import: the one asked for (it must exist), else the first."""
+    sheets = list_excel_sheets(raw_bytes)
+    if not sheets:
+        raise FileParseError("This workbook has no sheets")
+    if sheet_name is None or sheet_name == "":
+        return sheets[0]
+    if sheet_name not in sheets:
+        raise FileParseError(f"This workbook has no sheet called '{sheet_name}'. Its sheets: {', '.join(sheets)}")
+    return sheet_name
+
+
 def parse_csv(raw_bytes: bytes) -> pd.DataFrame:
     encoding = detect_encoding(raw_bytes)
     try:
@@ -45,8 +74,7 @@ def parse_csv(raw_bytes: bytes) -> pd.DataFrame:
 
 def parse_excel(raw_bytes: bytes, sheet_name: str | None = None) -> pd.DataFrame:
     try:
-        if sheet_name is None:
-            sheet_name = list_excel_sheets(raw_bytes)[0]
+        sheet_name = resolve_excel_sheet(raw_bytes, sheet_name)
         return pd.read_excel(io.BytesIO(raw_bytes), sheet_name=sheet_name)
     except FileParseError:
         raise

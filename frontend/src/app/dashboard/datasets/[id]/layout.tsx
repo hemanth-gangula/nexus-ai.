@@ -40,6 +40,7 @@ export default function DatasetLayout({ children }: { children: React.ReactNode 
             {dataset && (
               <div className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                 {dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · {dataset.source_type.toUpperCase()}
+                {dataset.sheet_name && <> · sheet {dataset.sheet_name}</>}
               </div>
             )}
           </div>

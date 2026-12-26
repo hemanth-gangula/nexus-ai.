@@ -36,6 +36,7 @@ from app.observability.tracing import llm_purpose
 from app.services.ai_observability_service import AIObservabilityService
 from app.services.ai_service import AiService
 from app.services.etl_service import EtlService
+from app.ingestion.loading import load_dataset_frame
 
 logger = logging.getLogger("nexus.chat")
 
@@ -52,7 +53,7 @@ class ChatActionError(Exception):
 
 
 def load_frame(dataset: Dataset) -> pd.DataFrame:
-    return pd.read_csv(dataset.storage_path) if dataset.source_type.value == "csv" else pd.read_excel(dataset.storage_path)
+    return load_dataset_frame(dataset)
 
 
 def json_safe(value):

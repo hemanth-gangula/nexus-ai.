@@ -32,6 +32,7 @@ from app.observability.checks import evaluate_agents
 from app.observability.recording import record_failure, traced
 from app.security.rate_limit import AI_LIMIT, limiter
 from app.services.ai_observability_service import AIObservabilityService
+from app.ingestion.loading import load_dataset_frame
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -76,11 +77,7 @@ async def ask_agents(
         dataset = await DatasetRepository(session).get_by_id_for_org(uuid.UUID(body.dataset_id), organization_id)
         if dataset is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
-        df = (
-            pd.read_csv(dataset.storage_path)
-            if dataset.source_type.value == "csv"
-            else pd.read_excel(dataset.storage_path)
-        )
+        df = load_dataset_frame(dataset)
         columns = [{"name": c.name, "inferred_type": c.inferred_type} for c in dataset.columns]
         dataset_name = dataset.name
 

@@ -24,6 +24,7 @@ from app.services.alert_service import AlertService, InvalidRecipientsError
 from app.models.membership import OrgRole
 from app.security.rbac import require_org_role
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
+from app.ingestion.loading import load_dataset_frame
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -36,11 +37,7 @@ async def _load_dataset_df(session: AsyncSession, dataset_id: uuid.UUID, organiz
     dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
     if dataset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
-    return (
-        pd.read_csv(dataset.storage_path)
-        if dataset.source_type.value == "csv"
-        else pd.read_excel(dataset.storage_path)
-    )
+    return load_dataset_frame(dataset)
 
 
 @router.post("/datasets/{dataset_id}/rules", response_model=AlertRuleOut, status_code=status.HTTP_201_CREATED)

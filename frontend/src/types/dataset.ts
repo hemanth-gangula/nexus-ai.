@@ -12,11 +12,20 @@ export interface DatasetOut {
   name: string;
   source_type: "csv" | "excel" | "postgres" | "api";
   original_filename: string;
+  /** Excel only: the sheet the data was imported from. */
+  sheet_name: string | null;
   status: "processing" | "ready" | "failed";
   row_count: number;
   column_count: number;
   created_at: string;
   columns: ColumnOut[];
+}
+
+export interface ExcelSheetOut {
+  name: string;
+  rows: number;
+  columns: number;
+  column_names: string[];
 }
 
 export interface ImportRecordOut {

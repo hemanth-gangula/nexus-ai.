@@ -4,11 +4,12 @@ import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ingestion.file_storage import save_upload
-from app.ingestion.parsers import FileParseError, UnsupportedFileTypeError, parse_uploaded_file
+from app.ingestion.parsers import FileParseError, UnsupportedFileTypeError, parse_uploaded_file, resolve_excel_sheet
 from app.ingestion.schema_inference import infer_schema
 from app.ingestion.validation import validate_dataframe
 from app.models.dataset import Dataset, DatasetColumn, DatasetSourceType, DatasetStatus, ImportRecord
 from app.repositories.dataset_repository import DatasetRepository
+from app.ingestion.loading import load_dataset_frame
 
 
 def _source_type_for_filename(filename: str) -> DatasetSourceType:
@@ -32,6 +33,9 @@ class IngestionService:
     ) -> tuple[Dataset | None, ImportRecord]:
         try:
             df: pd.DataFrame = parse_uploaded_file(filename, raw_bytes, sheet_name=sheet_name)
+            is_excel = filename.lower().endswith((".xlsx", ".xls"))
+            # Remembered so every later read uses this sheet, not the workbook's first.
+            sheet_used = resolve_excel_sheet(raw_bytes, sheet_name) if is_excel else None
         except (UnsupportedFileTypeError, FileParseError) as exc:
             record = ImportRecord(
                 dataset_id=None,
@@ -59,6 +63,7 @@ class IngestionService:
             source_type=_source_type_for_filename(filename),
             original_filename=filename,
             storage_path="",  # filled in after we know the dataset id
+            sheet_name=sheet_used,
             status=DatasetStatus.READY if validation.valid_rows > 0 else DatasetStatus.FAILED,
             row_count=validation.valid_rows,
             column_count=len(schema),
@@ -99,9 +104,7 @@ class IngestionService:
         return dataset, record
 
     async def preview(self, dataset: Dataset, limit: int = 50) -> dict:
-        df = pd.read_csv(dataset.storage_path) if dataset.source_type.value == "csv" else pd.read_excel(
-            dataset.storage_path
-        )
+        df = load_dataset_frame(dataset)
         preview_df = df.head(limit).fillna("")
         return {
             "columns": [str(c) for c in preview_df.columns],

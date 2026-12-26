@@ -17,14 +17,13 @@ from app.email.sender import get_email_sender
 from app.models.alert import AlertRule
 from app.models.dataset import Dataset
 from app.services.alert_service import AlertService
+from app.ingestion.loading import load_dataset_frame
 
 logger = logging.getLogger("nexus.alerts")
 
 
 def read_dataset_frame(dataset: Dataset) -> pd.DataFrame:
-    if dataset.source_type.value == "csv":
-        return pd.read_csv(dataset.storage_path)
-    return pd.read_excel(dataset.storage_path)
+    return load_dataset_frame(dataset)
 
 
 async def evaluate_active_rules(session) -> dict:

@@ -1,7 +1,6 @@
 import uuid
 from pathlib import Path
 
-import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +16,7 @@ from app.services.report_service import ReportService
 from app.models.membership import OrgRole
 from app.security.rbac import require_org_role
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
+from app.ingestion.loading import load_dataset_frame
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -43,11 +43,7 @@ async def generate_report(
     if dataset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
 
-    df = (
-        pd.read_csv(dataset.storage_path)
-        if dataset.source_type.value == "csv"
-        else pd.read_excel(dataset.storage_path)
-    )
+    df = load_dataset_frame(dataset)
     columns = [{"name": c.name, "inferred_type": c.inferred_type} for c in dataset.columns]
 
     service = ReportService(session)

@@ -73,7 +73,9 @@ The first page after signing in. It shows:
 ## Datasets
 
 ### Upload a dataset
-Go to **Datasets** and drop a CSV, XLSX or XLS file on the upload area (or click it to choose one). The default size limit is 100 MB.
+Go to **Datasets** and drop a CSV or XLSX file on the upload area (or click it to choose one). The default size limit is 100 MB.
+
+If an Excel workbook has more than one sheet, the app lists them, each with its number of rows and columns and its first column names, and you choose one (empty sheets can't be chosen). The dataset is named after the file and the sheet, for example `budget.xlsx – Costs`, and its page shows which sheet it came from. To import another sheet, upload the file again. Old `.xls` files aren't supported yet; save them as `.xlsx` first.
 
 While uploading, the app detects the file's encoding and each column's type (number, date, true/false, text). Duplicate and empty rows are flagged, never silently dropped. When it finishes, the dataset appears in the list with its status.
 

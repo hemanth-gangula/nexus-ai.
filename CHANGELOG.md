@@ -238,3 +238,10 @@
 - Bar, line and pie charts show one total, average, count, smallest or largest per group instead of one mark per row; the KPI chart does too.
 - Heatmaps match the light and dark themes.
 
+## 2026-12-26 — Excel sheet picker
+
+- Uploading an Excel workbook with several sheets now asks which sheet to import, showing each sheet's size and first columns.
+- Fixed: a dataset imported from a sheet other than the first showed the first sheet's data on its pages.
+- Fixed: CSV files that aren't UTF-8 uploaded but then failed to open on the other pages.
+- The upload box no longer offers `.xls`, which couldn't be read.
+

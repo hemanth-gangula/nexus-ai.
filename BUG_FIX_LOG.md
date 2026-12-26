@@ -188,6 +188,14 @@ A verification pass (triggered before continuing further work) found that Module
 
 **Fix**: `normalize_citations()` rewrites lenticular and full-width-bracket citations to `[n]` before the citation check and the UI see the answer. The real live answer is now a unit test. The check did its job: it caught a mismatch between what was asked and what the model did.
 
+### 23. Excel datasets from a chosen sheet showed the first sheet's data everywhere
+
+**Found by**: building the sheet picker (2026-12-26). The upload accepted `sheet_name` and profiled that sheet, but the stored file is the whole workbook.
+
+**Root cause**: 11 places reopened the stored file with `pd.read_excel(path)`, which reads the first sheet: profile, analytics, ML, Ask AI, ETL, reports, alerts and the alert scheduler, agents, chat and the preview. The chosen sheet was never recorded.
+
+**Fix**: `datasets.sheet_name` (migration 0021) records the sheet used, and every reader goes through one function, `app/ingestion/loading.load_dataset_frame`. The same function now also decodes non-UTF-8 CSVs the way the upload did; before, those uploaded fine and then failed on every other page. Tests: `tests/test_excel_sheets.py` imports the second sheet and checks preview, profile, KPI and ETL see it, and checks a Latin-1 CSV.
+
 ### Process note: Playwright cold-start timeouts are environmental, not app bugs
 
 Running a single test via `-g` when no servers are up makes Playwright start `npm run dev` cold, and Next.js dev compiles each route on first visit - registration/automation tests then hit the 30s test timeout. With the backend and frontend already running (`reuseExistingServer: true`), the same test passes in ~19s and the full suite passes 19/19. If a single-test run times out at `goto`/`toHaveURL`, start both servers first before treating it as a bug. Also: `npm run build` writes the same `.next` directory the running `next dev` uses and breaks it (500s). Stop the dev server, `rm -rf .next`, and restart after a production build.

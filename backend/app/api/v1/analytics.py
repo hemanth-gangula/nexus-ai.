@@ -15,6 +15,7 @@ from app.repositories.dataset_repository import DatasetRepository
 from app.schemas.analytics import ChartOut, ChartRequest, DatasetSummaryOut, KpiRequest, KpiResultOut
 from app.models.membership import OrgRole
 from app.security.rbac import require_org_role
+from app.ingestion.loading import load_dataset_frame
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -23,11 +24,7 @@ async def _load_dataset_df(session: AsyncSession, dataset_id: uuid.UUID, organiz
     dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
     if dataset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
-    return (
-        pd.read_csv(dataset.storage_path)
-        if dataset.source_type.value == "csv"
-        else pd.read_excel(dataset.storage_path)
-    )
+    return load_dataset_frame(dataset)
 
 
 @router.get("/datasets/{dataset_id}/summary", response_model=DatasetSummaryOut)

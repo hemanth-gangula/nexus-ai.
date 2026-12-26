@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -9,7 +10,8 @@ from app.core.database import get_db
 from app.models.membership import OrgRole
 from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
-from app.schemas.ingestion import DatasetOut, DatasetPreviewOut, ImportRecordOut, ImportResultOut
+from app.ingestion.parsers import FileParseError, describe_excel_sheets
+from app.schemas.ingestion import DatasetOut, DatasetPreviewOut, ExcelSheetOut, ImportRecordOut, ImportResultOut
 from app.services.ingestion_service import IngestionService
 from app.security.rbac import require_org_role
 from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
@@ -58,6 +60,29 @@ async def upload_dataset(
         import_record=ImportRecordOut.model_validate(record),
         error_report=record.error_report,
     )
+
+
+@router.post("/sheets", response_model=list[ExcelSheetOut])
+async def list_workbook_sheets(
+    organization_id: uuid.UUID = Form(...),
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    """The sheets of an Excel file, with their sizes, so the person can choose one
+    before uploading. Nothing is stored."""
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
+    if not (file.filename or "").lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Only Excel files (.xlsx, .xls) have sheets")
+    raw_bytes = await file.read()
+    if len(raw_bytes) > settings.max_upload_size_mb * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds the {settings.max_upload_size_mb}MB upload limit",
+        )
+    try:
+        return await run_in_threadpool(describe_excel_sheets, raw_bytes)
+    except FileParseError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
 
 @router.get("/datasets", response_model=list[DatasetOut])

@@ -24,7 +24,8 @@ Interactive docs are always available at `/api/docs` once the backend is running
 - `POST /auth/register` also accepts `invite_token` (then `organization_name` is optional) — see Invitations.
 
 ### Ingestion (`/api/v1/ingestion`)
-- `POST /ingestion/upload` — multipart form: `organization_id`, optional `dataset_name`/`sheet_name`, `file`. Bearer auth + membership required. Returns `{dataset, import_record, error_report}`. Note: the HTTP request succeeds (201) even when the *import* fails (e.g. bad file type) — check `import_record.status`.
+- `POST /ingestion/sheets` — multipart form: `organization_id`, `file` (.xlsx). Lists the workbook's sheets so one can be chosen before uploading: `[{name, rows, columns, column_names (first 6)}]`. Stores nothing. Analyst+ (like upload). `422` for a non-Excel or unreadable file, `413` over the size limit.
+- `POST /ingestion/upload` — multipart form: `organization_id`, optional `dataset_name`/`sheet_name`, `file`. For Excel, `sheet_name` picks the sheet (default: the first); a sheet that doesn't exist fails the import with `This workbook has no sheet called 'X'. Its sheets: …`. The dataset's `sheet_name` records the sheet used, and every feature reads that sheet. Bearer auth + membership required. Returns `{dataset, import_record, error_report}`. Note: the HTTP request succeeds (201) even when the *import* fails (e.g. bad file type) — check `import_record.status`.
 - `GET /ingestion/datasets?organization_id=` — list datasets for an org.
 - `GET /ingestion/datasets/{id}?organization_id=` — one dataset + its inferred columns.
 - `GET /ingestion/datasets/{id}/preview?organization_id=` — first 50 rows, re-read from the stored file.

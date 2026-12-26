@@ -1,7 +1,6 @@
 import time
 import uuid
 
-import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -19,6 +18,7 @@ from app.services.ai_service import AiService
 from app.models.membership import OrgRole
 from app.security.rbac import require_org_role
 from app.security.rate_limit import AI_LIMIT, limiter
+from app.ingestion.loading import load_dataset_frame
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -44,11 +44,7 @@ async def ask_dataset(
     if dataset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
 
-    df = (
-        pd.read_csv(dataset.storage_path)
-        if dataset.source_type.value == "csv"
-        else pd.read_excel(dataset.storage_path)
-    )
+    df = load_dataset_frame(dataset)
     columns = [{"name": c.name, "inferred_type": c.inferred_type} for c in dataset.columns]
 
     client, trace = traced(chat_client)

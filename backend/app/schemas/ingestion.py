@@ -22,6 +22,7 @@ class DatasetOut(BaseModel):
     name: str
     source_type: DatasetSourceType
     original_filename: str
+    sheet_name: str | None = None
     status: DatasetStatus
     row_count: int
     column_count: int
@@ -29,6 +30,13 @@ class DatasetOut(BaseModel):
     columns: list[ColumnOut] = []
 
     model_config = {"from_attributes": True}
+
+
+class ExcelSheetOut(BaseModel):
+    name: str
+    rows: int
+    columns: int
+    column_names: list[str]
 
 
 class ImportRecordOut(BaseModel):

@@ -14,7 +14,7 @@ Status: 10 of ~20 planned entities implemented, reflecting `backend/app/models/`
 `id` UUID PK, `user_id` FK, `organization_id` FK, `role` enum (owner/admin/analyst/viewer), unique on (user_id, organization_id), timestamps. This is the tenant-isolation boundary — see `SECURITY.md`.
 
 ### datasets
-`id` UUID PK, `organization_id` FK, `created_by_user_id` FK, `name`, `source_type` enum (csv/excel/postgres/api), `original_filename`, `storage_path` (file on disk, not row data in Postgres), `status` enum (processing/ready/failed), `row_count`, `column_count`, `parent_dataset_id` FK (nullable, self-referential — set when this dataset was produced by an ETL `apply`), timestamps.
+`id` UUID PK, `organization_id` FK, `created_by_user_id` FK, `name`, `source_type` enum (csv/excel/postgres/api), `original_filename`, `storage_path` (file on disk, not row data in Postgres), `sheet_name` (Excel only, migration 0021: the sheet imported from; the stored file is the whole workbook; NULL for CSV and for Excel datasets imported before 0021, which came from the first sheet), `status` enum (processing/ready/failed), `row_count`, `column_count`, `parent_dataset_id` FK (nullable, self-referential — set when this dataset was produced by an ETL `apply`), timestamps.
 
 ### dataset_columns
 `id` UUID PK, `dataset_id` FK, `name`, `position`, `inferred_type`, `null_count`, `unique_count`, `sample_values` (JSON).

@@ -313,3 +313,9 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Browser, sample-sales.csv: every type drew from the real data. Bar: East 5,401.25, North 1,550.25, West 4,250. Pie: the same shares. Line: total revenue over order_date. Histogram and scatter: revenue, units. Box: units. Heatmap: region × product. Correlation: revenue/units. Split by product gave one colored bar per product; count of rows gave 4/2/4 with the axis "Count of rows". Switching types picked sensible columns; the first try showed Heatmap starting empty and Pie keeping the line chart's date column, both fixed. The heatmap's empty cells glared white on the dark theme; now themed.
 - Playwright, "dataset-driven workflows": 10 passed; the analytics test draws "Total revenue by region" (East shown) and "Rows by region and product".
 
+## 2026-12-26 — Excel sheet picker
+
+- `tests/test_excel_sheets.py`, 4 tests: sheets described with sizes and column names; unknown sheet names the sheets; the sheets endpoint stores nothing and rejects CSV, broken files and viewers; a dataset imported from the second sheet ("Costs") has `sheet_name` Costs and its preview, profile, KPI (total 52.5) and ETL preview all read Costs; no choice records the first sheet; a missing sheet fails with a clear message; a Latin-1 CSV opens after upload. With the ingestion, ETL, analytics, profiling, alerts and chat tests: 49 passed.
+- Migration 0021 applied to Neon.
+- Playwright `excel-sheets.spec.ts` (passed): a 3-sheet workbook lists Sales (3 rows · 2 columns · region, revenue), Costs, and Notes as Empty and disabled; importing Costs shows "Imported 2 rows from sheet Costs", lists "multi-sheet.xlsx – Costs", and the dataset page shows "sheet Costs" with `supplier` and no `region`. "dataset-driven workflows": 10 passed.
+
