@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { FlaskConical, MessageSquareText, UploadCloud } from "lucide-react";
+import { Check, FileText, FlaskConical, MessageSquareText, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
@@ -19,6 +19,8 @@ export default function DocumentsPage() {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [question, setQuestion] = useState("");
+  // Documents to ask; empty means all of them.
+  const [askIn, setAskIn] = useState<string[]>([]);
 
   const documentsQuery = useQuery({
     queryKey: ["rag-documents", organizationId],
@@ -68,8 +70,13 @@ export default function DocumentsPage() {
     mutationFn: async () => {
       const { data } = await apiClient.post<AskDocumentsResponseOut>(
         "/rag/ask",
-        { question, top_k: 5 },
-        { params: { organization_id: organizationId } }
+        // Each chosen document gets at least one excerpt, so allow two per document.
+        askIn.length > 0
+          ? { question, document_ids: askIn, top_k: Math.min(10, Math.max(5, askIn.length * 2)) }
+          : { question, top_k: 5 },
+        // Like the other AI calls: a first answer after a restart loads the
+        // search models, and comparing documents makes longer answers.
+        { params: { organization_id: organizationId }, timeout: 100_000 }
       );
       return data;
     },
@@ -89,6 +96,12 @@ export default function DocumentsPage() {
   if (!organizationId) {
     return <p className="text-sm text-muted-foreground">No active organization selected.</p>;
   }
+
+  const readyDocuments = (documentsQuery.data ?? []).filter((d) => d.status === "ready");
+  // A chosen document that was deleted no longer counts.
+  const chosen = askIn.filter((id) => readyDocuments.some((d) => d.id === id));
+  const toggleDocument = (id: string) =>
+    setAskIn((current) => (current.includes(id) ? current.filter((x) => x !== id) : current.length >= 10 ? current : [...current, id]));
 
   return (
     <div className="flex flex-col gap-6">
@@ -166,6 +179,50 @@ export default function DocumentsPage() {
 
       <div>
         <h2 className="eyebrow-plain mb-3 text-foreground/70">Ask your documents</h2>
+        {readyDocuments.length > 1 && (
+          <fieldset className="mb-3" data-testid="ask-scope">
+            <legend className="mb-2 text-xs text-muted-foreground">
+              Ask in{" "}
+              {chosen.length === 0
+                ? "all documents: each one relevant to the question is used"
+                : chosen.length === 1
+                ? "1 document"
+                : `${chosen.length} documents: each one is used`}
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="ask-scope-all"
+                aria-pressed={chosen.length === 0}
+                onClick={() => setAskIn([])}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${
+                  chosen.length === 0 ? "border-primary/50 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:bg-muted/50"
+                }`}
+              >
+                {chosen.length === 0 && <Check className="h-3 w-3" aria-hidden />}
+                All documents
+              </button>
+              {readyDocuments.map((doc) => {
+                const on = chosen.includes(doc.id);
+                return (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    data-testid="ask-scope-document"
+                    aria-pressed={on}
+                    onClick={() => toggleDocument(doc.id)}
+                    className={`inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${
+                      on ? "border-primary/50 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:bg-muted/50"
+                    }`}
+                  >
+                    {on ? <Check className="h-3 w-3 shrink-0" aria-hidden /> : <FileText className="h-3 w-3 shrink-0" aria-hidden />}
+                    <span className="truncate">{doc.filename}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -296,6 +353,7 @@ function AskResult({ result, organizationId }: { result: AskDocumentsResponseOut
                 type="button"
                 onClick={() => showExcerpt(part)}
                 data-testid="citation-marker"
+                title={`${result.excerpts[part - 1].document_name}${result.excerpts[part - 1].page_number ? `, page ${result.excerpts[part - 1].page_number}` : ""}`}
                 aria-label={`Show source ${part}: ${result.excerpts[part - 1].document_name}`}
                 className="mx-0.5 inline-flex h-4 min-w-4 -translate-y-1 items-center justify-center rounded bg-primary/10 px-1 align-baseline text-[10px] font-semibold text-primary hover:bg-primary/20"
               >
@@ -313,6 +371,27 @@ function AskResult({ result, organizationId }: { result: AskDocumentsResponseOut
           )}
         </p>
       </div>
+
+      {result.documents.length > 1 && (
+        <div className="rounded-lg border border-border bg-card p-3 text-sm shadow-card" data-testid="document-ask-documents">
+          <div className="mb-2 text-xs font-medium text-muted-foreground">
+            Drew on {result.documents.filter((d) => d.cited.length > 0).length} of {result.documents.length} documents
+          </div>
+          <ul className="flex flex-col gap-1.5">
+            {result.documents.map((d) => (
+              <li key={d.document_id} className="flex flex-wrap items-center gap-2" data-testid="document-ask-document">
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                <span className="font-medium">{d.document_name}</span>
+                <span className="text-xs text-muted-foreground" data-testid="document-ask-document-cited">
+                  {d.cited.length > 0
+                    ? `cited as ${d.cited.map((n) => `[${n}]`).join(" ")}`
+                    : `not cited (excerpt${d.excerpts.length > 1 ? "s" : ""} ${d.excerpts.join(", ")})`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div>
         <h3 className="mb-2 text-xs font-medium text-muted-foreground">

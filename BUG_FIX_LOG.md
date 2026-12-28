@@ -220,6 +220,14 @@ A verification pass (triggered before continuing further work) found that Module
 
 **Fix**: `components/dataset-upload-dropzone.tsx` clears the input's value as soon as a file is picked, so the next pick (the same file or another) always registers. `e2e/duplicate-uploads.spec.ts` picks the same file four times in a row.
 
+### 27. Ask your documents showed nothing when an answer took over 15 seconds
+
+**Found**: while testing answers across several documents (2026-12-28). The first answer after a backend restart took 34 s (the search models load on first use). The server answered 200, but the page showed no answer and no error.
+
+**Root cause**: the request used the API client's default 15 s timeout. The other AI calls (agents, automation, predictions, evaluations) already set 100-180 s; this one never did.
+
+**Fix**: `app/dashboard/documents/page.tsx` sends the question with a 100 s timeout. `e2e/multi-document-answers.spec.ts` asks right after a restart.
+
 ### Process note: Playwright cold-start timeouts are environmental, not app bugs
 
 Running a single test via `-g` when no servers are up makes Playwright start `npm run dev` cold, and Next.js dev compiles each route on first visit - registration/automation tests then hit the 30s test timeout. With the backend and frontend already running (`reuseExistingServer: true`), the same test passes in ~19s and the full suite passes 19/19. If a single-test run times out at `goto`/`toHaveURL`, start both servers first before treating it as a bug. Also: `npm run build` writes the same `.next` directory the running `next dev` uses and breaks it (500s). Stop the dev server, `rm -rf .next`, and restart after a production build.

@@ -11,7 +11,10 @@ legitimately re-displays a number:
 - percent vs ratio ("22%" for -0.22 or -22.0; sign words like "decrease"
   replace the minus sign),
 - column totals and shares of a total, the two derivations an explanation
-  most often makes.
+  most often makes,
+- the gap between two numbers the answer itself traced: their difference
+  or percent change ("0.3 million below" after "5.1 million" and "4.8
+  million", typically when comparing two documents).
 
 Not data claims, so ignored: ISO dates and times, years (1900-2100),
 integers with absolute value 12 or less (list numbering, "4 sections",
@@ -181,9 +184,22 @@ def check_grounding(answer: str | None, sources: list[Any], question: str = "", 
     claims = [c for c in extract_numbers(answer or "") if not _is_not_a_claim(c)]
     claims = [c for c in claims if c.value not in question_numbers]
     result = GroundingResult(claims=len(claims), grounded=0)
+    traced = [c for c in claims if any(_matches(c, s) for s in source_numbers)]
+    gaps = _gaps({c.value for c in traced})
     for claim in claims:
-        if any(_matches(claim, s) for s in source_numbers):
+        if claim in traced or any(_matches(claim, g) for g in gaps):
             result.grounded += 1
         elif claim.text not in result.untraceable:
             result.untraceable.append(claim.text)
     return result
+
+
+def _gaps(values: set[float]) -> set[float]:
+    """Differences and percent changes between pairs of traced numbers."""
+    gaps: set[float] = set()
+    ordered = sorted(values)
+    for i, a in enumerate(ordered):
+        for b in ordered[i + 1:]:
+            gaps.add(b - a)
+            gaps.update((x - y) / y * 100 for x, y in ((a, b), (b, a)) if y)
+    return gaps

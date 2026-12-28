@@ -16,7 +16,7 @@ Upload spreadsheets and documents, then profile, clean, chart, forecast and pred
 | **Analytics** | KPIs, grouped totals and a chart builder (bar, line, pie, histogram, scatter, box, heatmap, correlation) |
 | **Machine learning** | **Prediction**: classification and regression (for example churn), scored on held-out rows against a baseline, with the drivers explained and predictions downloadable for new rows. **Forecasting** with backtests, **anomaly detection** and **segmentation**. A model registry keeps versions you can compare |
 | **Ask AI** | Plain-English questions become a single validated, read-only SQL query, run on the one dataset you chose. The answer shows the SQL, the result rows and its checks |
-| **Documents (RAG)** | PDF, DOCX and TXT search with hybrid retrieval (embeddings plus keywords) and a cross-encoder reranker. Answers cite their sources |
+| **Documents (RAG)** | PDF, DOCX and TXT search with hybrid retrieval (embeddings plus keywords) and a cross-encoder reranker. Answers cite their sources, draw on several documents at once (naming which document each point comes from and showing where they disagree), or only the ones you choose |
 | **AI agents** | A LangGraph supervisor plans a run across six specialist agents (data engineer, SQL analyst, business analyst, forecasting, document research, automation) and reports facts, predictions and assumptions separately |
 | **Reports and alerts** | PDF, Excel, CSV and JSON reports, on demand or on a schedule. Threshold and anomaly alerts appear in the app, by email and on Slack |
 | **Automation** | n8n workflows: outgoing requests need an admin's approval, and incoming webhooks are signed with HMAC |
@@ -75,8 +75,8 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_S
 
 ## Testing
 
-- **596 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
-- **49 browser tests** (Playwright) run against the real app and database, including live AI answers.
+- **607 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
+- **50 browser tests** (Playwright) run against the real app and database, including live AI answers.
 - **Type-check and lint** (TypeScript, ESLint) are clean.
 
 Each feature's test runs are recorded with dates in [TEST_EVIDENCE.md](TEST_EVIDENCE.md), and the bugs found along the way, with their root causes, are in [BUG_FIX_LOG.md](BUG_FIX_LOG.md).

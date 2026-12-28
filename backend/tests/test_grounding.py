@@ -95,3 +95,16 @@ def test_agent_checks():
     checks, _ = evaluate_agents(result, "best region?")
     failed = {c["name"] for c in checks if c["passed"] is False}
     assert failed == {"agents_succeeded", "separates_facts_from_predictions", "numbers_traceable"}
+
+
+def test_a_gap_between_two_traced_numbers_is_traceable():
+    excerpts = ["The budget plans third-quarter revenue of 5.1 million euros.", "Revenue was 4.8 million euros."]
+    answer = "Planned 5.1 million [1], actual 4.8 million [2]: 0.3 million below, a 5.9% shortfall."
+    g = check_grounding(answer, excerpts, "Was revenue above budget?")
+    assert (g.grounded, g.claims, g.untraceable) == (4, 4, [])
+
+    # A number with no such link is still flagged, and a gap needs both numbers traced.
+    g = check_grounding("Planned 5.1 million [1], actual 4.8 million [2]: 0.7 million below.", excerpts)
+    assert g.untraceable == ["0.7 million"]
+    g = check_grounding("Actual 4.8 million, 0.3 million below plan.", excerpts[1:])
+    assert g.untraceable == ["0.3 million"]

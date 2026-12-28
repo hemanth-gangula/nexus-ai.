@@ -322,3 +322,12 @@
 - The file is fingerprinted (SHA-256) in the browser, so a large file isn't sent just to be checked. Datasets keep the fingerprint (`content_sha256`, migration 0024). Older uploads are fingerprinted when a file of the same size is checked.
 - API: `POST /ingestion/duplicates`, and the upload response lists `duplicates`.
 - Fixed: choosing the same file again in the upload box did nothing.
+
+## 2026-12-28 — Answers across several documents
+
+- Ask your documents now uses every relevant document. Previously one long document could take all five passages and push the others out; now each relevant document keeps at least its best passage.
+- The answer says which document each point comes from. When documents give different figures for the same thing, it gives both instead of picking one. A box under the answer lists the documents used and which citations came from each.
+- You can choose which documents to ask (All documents, or up to 10). With two or more chosen, each is used.
+- The number check accepts the difference or percent change between two numbers the answer already traced ("0.3 million below").
+- API: `/rag/ask` returns `documents`; `document_ids` takes up to 10.
+- Fixed: Ask your documents showed nothing when an answer took longer than 15 seconds.

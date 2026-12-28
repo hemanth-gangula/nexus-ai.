@@ -20,6 +20,7 @@ from app.rag.answering import answer_from_excerpts
 from app.rag.chunking import chunk_pages
 from app.rag.embeddings import embed_query, embed_texts
 from app.rag.evaluation import PRODUCTION_MODE, rank
+from app.rag.multi_document import select_excerpts
 from app.rag.reranker import rerank
 
 TOP_K = 5  # what "Ask your documents" sends to the model by default
@@ -77,7 +78,8 @@ def _indexed_chunks() -> tuple[dict, ...]:
 
 def retrieve(question: str, top_k: int = TOP_K) -> list[dict]:
     chunks = [dict(c) for c in _indexed_chunks()]  # rank() annotates scores on the dicts
-    return rank(PRODUCTION_MODE, question, embed_query(question), chunks, top_k, rerank)[:top_k]
+    # The same pick as "Ask your documents": each relevant document keeps a passage.
+    return select_excerpts(rank(PRODUCTION_MODE, question, embed_query(question), chunks, top_k, rerank), top_k)
 
 
 _SPACES = re.compile(r"[\s\u00a0\u2007\u202f]+")  # models write "1\u202fhour" as often as "1 hour"

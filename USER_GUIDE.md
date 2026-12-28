@@ -177,7 +177,7 @@ Ask questions in plain language, such as "What was total revenue by region?". St
 - **Questions**: the AI writes a database query, the app checks that it only reads data, runs it on this dataset only, and explains the result. You can open the query and the result table.
 - **Changes** ("remove duplicate rows", "fill missing prices with 0"): the AI proposes cleaning steps and shows a preview on a copy. Nothing changes until an analyst presses **Apply change**, which creates a new dataset; the original is kept.
 
-Under every answer you see its **automatic checks**, for example whether every number in the explanation traces back to the data. You can rate an answer **👍 Yes** or **👎 No** and leave a comment. Only the person who asked can rate an answer; admins see the ratings in AI observability.
+Under every answer you see its **automatic checks**, for example whether every number in the explanation traces back to the data. A number also counts as traced if it is the difference or percentage change between two numbers the answer has already traced, such as "0.3 million below" after "5.1 million" and "4.8 million". You can rate an answer **👍 Yes** or **👎 No** and leave a comment. Only the person who asked can rate an answer; admins see the ratings in AI observability.
 
 ### Reports (per dataset)
 Choose PDF, Excel, CSV or JSON and press **Generate report**. The report contains the dataset's summary statistics and key figures. Generated reports are listed with a **Download** button.
@@ -210,6 +210,10 @@ Drop PDF, Word (DOCX), TXT or CSV files on **Documents**. Each one is split into
 
 ### Ask your documents
 Type a question and press **Ask**. The AI answers **only** from the passages search finds, and marks each claim with a citation like [1]. Click a citation to highlight the passage it came from. Sources the answer didn't use are marked **Not cited**.
+
+**Questions across several documents.** A question such as "Was third-quarter revenue above or below the budget?" needs the quarterly review and the budget. Every document relevant to the question gets at least one passage, so one long document can't push the others out. The answer says which document each point comes from, and if two documents give different figures for the same thing, it gives both, each with its document, instead of picking one. When an answer uses more than one document, a box under it lists them and which citations came from each.
+
+**Choosing documents.** Above the question, **All documents** is selected by default. To ask only some of them, click their names (up to 10). With two or more chosen, each one gets at least one passage, even if it scores low for the question. Click **All documents** to go back.
 
 If the documents don't contain the answer, it says so instead of guessing. If a document contains text that tries to give the AI instructions, that text is treated as part of the document, not obeyed.
 

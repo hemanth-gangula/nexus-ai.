@@ -15,6 +15,7 @@ from app.rag.context_assembly import (
     normalize_citations,
     parse_cited_excerpts,
 )
+from app.rag.multi_document import documents_used
 
 
 def answer_from_excerpts(client: ChatClient | None, question: str, excerpts: list[dict]) -> dict:
@@ -24,6 +25,7 @@ def answer_from_excerpts(client: ChatClient | None, question: str, excerpts: lis
         "excerpts": excerpts,
         "cited_excerpts": [],
         "invalid_citations": [],
+        "documents": documents_used(excerpts, []),
     }
     if client is None:
         return {**base, "blocked": True, "blocked_reason": "groq_not_configured", "no_excerpts": False}
@@ -42,4 +44,5 @@ def answer_from_excerpts(client: ChatClient | None, question: str, excerpts: lis
         "answer": answer,
         "cited_excerpts": valid,
         "invalid_citations": invalid,
+        "documents": documents_used(excerpts, valid),
     }

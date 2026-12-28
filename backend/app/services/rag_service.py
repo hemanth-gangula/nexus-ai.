@@ -9,7 +9,8 @@ from app.rag.context_assembly import extract_citations
 from app.rag.embeddings import embed_query, embed_texts
 from app.rag.reranker import rerank
 from app.rag.evaluation import rank
-from app.rag.retrieval import query_terms
+from app.rag.multi_document import missing_documents, select_excerpts
+from app.rag.retrieval import hybrid_search, query_terms
 from app.rag.text_extraction import DocumentParseError, UnsupportedDocumentTypeError, extract_pages
 from app.repositories.document_repository import DocumentRepository
 
@@ -75,7 +76,14 @@ class RagService:
         document_ids: list[uuid.UUID] | None = None,
         top_k: int = 5,
         use_reranker: bool = True,
+        balance_documents: bool = False,
     ) -> dict:
+        """The top_k passages for a query. With balance_documents (used for
+        answers), every relevant document keeps at least its best passage
+        instead of one document taking every slot, and with two or more
+        document_ids each chosen document is represented
+        (app/rag/multi_document.py). Without it, plain top_k: what /search
+        returns and the retrieval evaluation measures."""
         query_embedding = embed_query(query)
         chunk_dicts = await self.chunk_dicts(organization_id, document_ids, query, query_embedding, top_k)
         if not chunk_dicts:
@@ -89,13 +97,48 @@ class RagService:
         candidate_pool = rank(mode, query, query_embedding, chunk_dicts, top_k, rerank)
         reranked = use_reranker and len(candidate_pool) > 1
 
-        top_results = candidate_pool[:top_k]
+        if balance_documents:
+            required = {str(d) for d in document_ids} if document_ids and len(document_ids) > 1 else set()
+            candidate_pool = self._add_missing_documents(
+                query, query_embedding, chunk_dicts, candidate_pool, required, reranked
+            )
+            top_results = select_excerpts(candidate_pool, top_k, required)
+        else:
+            top_results = candidate_pool[:top_k]
         return {
             "query": query,
             "results": top_results,
             "citations": extract_citations(top_results),
             "reranked": reranked,
         }
+
+    @staticmethod
+    def _add_missing_documents(
+        query: str,
+        query_embedding: list[float],
+        chunk_dicts: list[dict],
+        pool: list[dict],
+        required: set[str],
+        reranked: bool,
+    ) -> list[dict]:
+        """A chosen document can miss the candidate pool when another one
+        has many close passages; add its best passage, scored like the rest."""
+        missing = missing_documents(pool, required)
+        if not missing:
+            return pool
+        extras: list[dict] = []
+        seen: set[str] = set()
+        for chunk in hybrid_search(query, query_embedding, [c for c in chunk_dicts if c["document_id"] in missing]):
+            if chunk["document_id"] not in seen:
+                seen.add(chunk["document_id"])
+                extras.append(chunk)
+        if not extras:
+            return pool
+        if reranked:
+            for chunk, score in zip(extras, rerank(query, [c["text"] for c in extras])):
+                chunk["rerank_score"] = score
+            return sorted(pool + extras, key=lambda c: c["rerank_score"], reverse=True)
+        return pool + extras
 
     async def chunk_dicts(
         self,

@@ -35,6 +35,14 @@ export interface SearchResponseOut {
   reranked: boolean;
 }
 
+/** One document an answer drew on: its excerpt numbers, and which the answer cites. */
+export interface DocumentUsedOut {
+  document_id: string;
+  document_name: string;
+  excerpts: number[];
+  cited: number[];
+}
+
 export interface AskDocumentsResponseOut {
   question: string;
   blocked: boolean;
@@ -46,6 +54,8 @@ export interface AskDocumentsResponseOut {
   excerpts: SearchResultChunkOut[];
   cited_excerpts: number[];
   invalid_citations: number[];
+  /** The documents the excerpts came from, in order of first appearance. */
+  documents: DocumentUsedOut[];
   reranked: boolean;
   interaction_id: string | null;
   checks: QualityCheck[];

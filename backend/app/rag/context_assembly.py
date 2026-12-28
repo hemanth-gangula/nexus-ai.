@@ -28,6 +28,11 @@ RAG_SYSTEM_PROMPT = (
     "from, in square brackets, e.g. [1] or [2][3]. Only cite excerpt numbers that exist.\n"
     "3. If the excerpts don't contain enough information to answer, say so plainly - "
     "never fabricate an answer to fill the gap.\n"
+    "4. Excerpts can come from different documents (see each one's source). When the answer "
+    "uses more than one document, say which document each point comes from, by its name. If "
+    "the question compares documents, compare them point by point. If documents give different "
+    "figures or statements for the same thing, give each one with its document and citation, "
+    "and say they differ - never pick one silently or average them.\n"
 )
 
 

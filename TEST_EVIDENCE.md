@@ -428,3 +428,23 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
   - Backend suite: **596 passed**.
   - Type-check and lint: clean.
   - Other upload browser tests: 6/6 (`excel-sheets`, `import-problems`, `dataset-joins`, `dataset-delete`, `ml-prediction`).
+
+## 2026-12-28 — Answers across several documents
+
+- Reranker scores measured before choosing the "relevant" line: passages that answer the question scored +4.5 to +10, unrelated ones -6.9 to -11.3. A document counts as relevant when its best passage scores above 0.
+- `tests/test_rag_multi_document.py`, 10 tests:
+  - A relevant second document gets a slot instead of one document taking all five; an unrelated one (-9.5) doesn't.
+  - Chosen documents are kept even when they score low. With more relevant documents than slots, the strongest win. Without a reranker, a document counts if its best passage is in the top 2×k. Order stays best first, with no repeats.
+  - `documents` groups excerpts and citations by document; the prompt asks to name each point's document and never pick between differing figures.
+  - Through the API with real embeddings and the reranker: for "Which regions grew revenue in the third quarter, and was revenue above the budget?", plain `/search` top 3 is all from the 6-section report, while `/ask` keeps the budget's passage and leaves out the unrelated handbook. Two chosen documents are both represented, one chosen document gives only its passages, and 11 `document_ids` gets 422.
+- `tests/test_grounding.py`: "0.3 million below, a 5.9% shortfall" after 5.1 and 4.8 million traces (4 of 4); "0.7 million" is still flagged; a gap with only one side traced is flagged.
+- Playwright `e2e/multi-document-answers.spec.ts` (live Groq, passed), with three documents (Q3 review, budget plan, staff handbook):
+  - All documents: the answer to "Was third-quarter revenue above or below the budget, and by how much?" states 4.8 and 5.1, and the box says "Drew on 2 of 3 documents", with both cited.
+  - Only the budget: every excerpt is from it, and the answer states 5.1.
+  - Two chosen: "Ask in 2 documents: each one is used"; All documents resets it.
+  - A live answer read in a screenshot: "The budget plan projected third-quarter revenue of 5.1 million euros [1]. The business review reports … 4.8 million euros [2]. Therefore, revenue was 0.3 million euros below the budgeted amount."
+- Found while testing: bug #27 (the page dropped answers slower than 15 s; the first one after a restart took 34 s). Fixed.
+- Regression:
+  - Backend suite: **607 passed**.
+  - Type-check and lint: clean.
+  - `dataset-upload.spec.ts`: the 10 dataset-driven workflows and the 5 document and agent workflows all passed. Two earlier runs each had one failure unrelated to this change: the first visit to the Search quality page while Next.js was still building it, and the frontend dev server briefly refusing connections while it rebuilt.

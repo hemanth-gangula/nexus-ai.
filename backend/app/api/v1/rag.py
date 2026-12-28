@@ -148,7 +148,8 @@ async def ask_documents(
         excerpts: list[dict] = []
         if client is not None:  # don't spend time retrieving when we can't answer
             search = await RagService(session).search(
-                organization_id, body.question, body.document_ids, body.top_k, use_reranker=True
+                organization_id, body.question, body.document_ids, body.top_k, use_reranker=True,
+                balance_documents=True,
             )
             excerpts, reranked = search["results"], search["reranked"]
         # Blocking LLM/HTTP work runs in a worker thread, off the event loop.

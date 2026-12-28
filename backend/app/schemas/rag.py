@@ -53,8 +53,19 @@ class SearchResponseOut(BaseModel):
 
 class AskDocumentsRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    document_ids: list[uuid.UUID] | None = None
+    # Only these documents; with two or more, each one gets at least one excerpt.
+    document_ids: list[uuid.UUID] | None = Field(default=None, max_length=10)
     top_k: int = Field(default=5, ge=1, le=10)
+
+
+class DocumentUsedOut(BaseModel):
+    """One document an answer drew on: its excerpt numbers, and which of
+    those the answer cites."""
+
+    document_id: str
+    document_name: str
+    excerpts: list[int]
+    cited: list[int]
 
 
 class AskDocumentsResponseOut(BaseModel):
@@ -68,6 +79,8 @@ class AskDocumentsResponseOut(BaseModel):
     excerpts: list[SearchResultChunkOut]
     cited_excerpts: list[int]
     invalid_citations: list[int]
+    # The documents the excerpts came from, in order of first appearance.
+    documents: list[DocumentUsedOut] = []
     reranked: bool = False
     interaction_id: uuid.UUID | None = None
     checks: list[dict[str, Any]] = []
