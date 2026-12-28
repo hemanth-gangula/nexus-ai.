@@ -74,3 +74,22 @@ class DatasetPreviewOut(BaseModel):
     rows: list[dict]
     total_rows: int
     previewed_rows: int
+
+
+class DerivedDatasetOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class DatasetDeletionImpactOut(BaseModel):
+    """What deleting a dataset takes with it, shown before confirming."""
+
+    reports: int
+    report_schedules: int
+    alert_rules: int
+    chats: int
+    ml_models: int
+    transformations: int
+    derived_datasets: list[DerivedDatasetOut]
+    # Whether the person asking may delete it: an admin, or the analyst who uploaded it.
+    can_delete: bool

@@ -276,3 +276,10 @@
 
 - Datasets: old `.xls` workbooks (Excel 97–2003) can be uploaded, with the same sheet picker as `.xlsx`. New backend package: `xlrd==2.0.2` (run `pip install -r requirements.txt`).
 - A file with an Excel name whose content is really a CSV or web page now says "This file isn't an Excel workbook…" and what to do, instead of a technical error.
+
+## 2026-12-28 — Delete a dataset
+
+- Datasets page: **Delete** on each dataset. The confirm step says what goes with it (reports, schedules, alert rules, chats, saved models, Clean / Transform history); the upload stays in Recent imports and logged AI questions are kept.
+- Admins can delete any dataset, analysts the ones they uploaded. A dataset that Clean / Transform made other datasets from is deleted after them.
+- Opening a deleted dataset's page (an old link or notification) says it doesn't exist instead of showing empty tabs.
+- New audit action `dataset.deleted`.

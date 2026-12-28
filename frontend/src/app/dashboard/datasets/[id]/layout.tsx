@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { DatasetTabs } from "@/components/dataset-tabs";
+import { EmptyState } from "@/components/ui/empty-state";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type { DatasetOut } from "@/types/dataset";
@@ -22,6 +23,24 @@ export default function DatasetLayout({ children }: { children: React.ReactNode 
     enabled: !!organizationId,
   });
   const dataset = datasets.data?.find((d) => d.id === id);
+
+  // Deleted, or never in this organization (an old link or notification). Only
+  // once the list is fresh: a cached one may predate a dataset just made.
+  if (datasets.data && !dataset && !datasets.isFetching) {
+    return (
+      <EmptyState
+        icon={FileSpreadsheet}
+        testId="dataset-not-found"
+        title="This dataset doesn't exist"
+        description="It may have been deleted, or it belongs to another organization."
+        action={
+          <Link href="/dashboard/datasets" className="btn-secondary btn-sm">
+            <ChevronLeft className="h-3.5 w-3.5" /> All datasets
+          </Link>
+        }
+      />
+    );
+  }
 
   return (
     <div>

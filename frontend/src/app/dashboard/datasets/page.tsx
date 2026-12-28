@@ -2,10 +2,12 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useState } from "react";
 
+import { DatasetDeleteConfirm } from "@/components/dataset-delete";
 import { DatasetUploadDropzone } from "@/components/dataset-upload-dropzone";
 import { roleAtLeast, useActiveMembership } from "@/lib/roles";
-import { Database, Download, FileSpreadsheet } from "lucide-react";
+import { Database, Download, FileSpreadsheet, Trash2 } from "lucide-react";
 
 import { DATASET_LINKS } from "@/components/dataset-tabs";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -20,6 +22,9 @@ export default function DatasetsPage() {
   const organizationId = useAuthStore((s) => s.activeOrganizationId);
   const membership = useActiveMembership();
   const queryClient = useQueryClient();
+  // Analysts and up see Delete; the server says whether this person may delete that dataset.
+  const canUpload = roleAtLeast(membership?.role, "analyst");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const datasetsQuery = useQuery({
     queryKey: ["datasets", organizationId],
@@ -90,7 +95,7 @@ export default function DatasetsPage() {
             <li
               key={dataset.id}
               data-testid="dataset-row"
-              className="card flex flex-col gap-3 p-4 text-sm lg:flex-row lg:items-center lg:justify-between"
+              className="card flex flex-col gap-3 p-4 text-sm lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -117,9 +122,9 @@ export default function DatasetsPage() {
                   </div>
                 </div>
               </div>
-              {dataset.status === "ready" && (
-                <div className="flex flex-wrap items-center gap-1">
-                  {DATASET_LINKS.map(({ path, label, testId, icon: Icon }) => (
+              <div className="flex flex-wrap items-center gap-1">
+                {dataset.status === "ready" &&
+                  DATASET_LINKS.map(({ path, label, testId, icon: Icon }) => (
                     <Link
                       key={path}
                       href={`/dashboard/datasets/${dataset.id}/${path}`}
@@ -130,7 +135,22 @@ export default function DatasetsPage() {
                       {label}
                     </Link>
                   ))}
-                </div>
+                {canUpload && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm text-danger"
+                    data-testid="dataset-delete"
+                    aria-label={`Delete ${dataset.name}`}
+                    aria-expanded={deletingId === dataset.id}
+                    onClick={() => setDeletingId(deletingId === dataset.id ? null : dataset.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
+                )}
+              </div>
+              {deletingId === dataset.id && (
+                <DatasetDeleteConfirm organizationId={organizationId} dataset={dataset} onClose={() => setDeletingId(null)} />
               )}
             </li>
           ))}

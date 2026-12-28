@@ -47,3 +47,17 @@ export interface ImportResultOut {
   import_record: ImportRecordOut;
   error_report: { row_index: number; column: string | null; message: string }[];
 }
+
+/** What deleting a dataset takes with it (GET /ingestion/datasets/{id}/deletion-impact). */
+export interface DatasetDeletionImpactOut {
+  reports: number;
+  report_schedules: number;
+  alert_rules: number;
+  chats: number;
+  ml_models: number;
+  transformations: number;
+  /** Datasets made from this one; while there are any it can't be deleted. */
+  derived_datasets: { id: string; name: string }[];
+  /** An admin, or the analyst who uploaded it. */
+  can_delete: boolean;
+}

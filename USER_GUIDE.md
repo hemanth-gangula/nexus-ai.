@@ -50,8 +50,8 @@ Every member of an organization has one role. Each role can do everything the ro
 | Role | Can |
 |---|---|
 | **viewer** | View data and ask questions: browse datasets, profiles and analytics, chat with the AI, ask documents, download reports. |
-| **analyst** | Upload and change data, reports, alerts: upload datasets and documents, clean and transform data, save ML models, generate reports, create alert rules, ask for an automation run (it waits for an admin). |
-| **admin** | Manage people, approve automation, audit log: invite and remove members, approve or dismiss automation requests, create API keys, connect Slack, see AI observability and the audit log. |
+| **analyst** | Upload and change data, reports, alerts: upload datasets and documents (and delete the datasets they uploaded), clean and transform data, save ML models, generate reports, create alert rules, ask for an automation run (it waits for an admin). |
+| **admin** | Manage people, approve automation, audit log: invite and remove members, delete any dataset, approve or dismiss automation requests, create API keys, connect Slack, see AI observability and the audit log. |
 | **owner** | Everything, including managing other owners. |
 
 Admins can give any role up to admin; only owners can make someone an owner. Role changes apply straight away, without signing in again.
@@ -84,6 +84,16 @@ While uploading, the app detects the file's encoding and each column's type (num
 If rows were flagged, the upload message says how many (for example "Flagged: 1 duplicate row, 1 empty row"). **Recent imports**, under the dataset list, shows your last 10 uploads with what was flagged. **Problems (CSV)** downloads a file you can open in Excel: one line per problem, with the row number as it appears in your file (the header is row 1), the problem, and that row's values. Anyone in the organization, viewers included, can download it.
 
 Open a dataset to see its tabs: **Profile**, **Clean / Transform**, **Analytics**, **ML**, **Ask AI**, **Reports** and **Alerts**.
+
+### Delete a dataset
+Press **Delete** on a dataset's row. Before anything is deleted, the app says what goes with it, for example "Also deleted: 2 reports, 1 alert rule". Press **Delete dataset** to confirm, or **Cancel**. This can't be undone.
+
+- **Deleted with it:** the file, its reports, report schedules, alert rules and their alerts, data chats, saved ML models and its Clean / Transform history.
+- **Kept:** the upload in **Recent imports**, logged AI questions (AI observability) and AI agent chats.
+- **Who can delete:** admins can delete any dataset; analysts can delete the ones they uploaded.
+- **Made from other datasets:** if Clean / Transform made other datasets from this one, delete those first; the app names them.
+
+An old link to a deleted dataset says "This dataset doesn't exist".
 
 ### Profile: how good is the data?
 **Profile** describes the file you uploaded, flagged rows included, so its row count can be higher than the dataset's. It gives a **Quality score** made of three parts you can inspect separately: completeness (missing values), uniqueness (duplicates) and consistency (values matching their column's type). Each part explains how it was calculated.
