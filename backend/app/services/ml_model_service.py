@@ -4,10 +4,11 @@ checks saved forecasts against the values that have arrived since."""
 import uuid
 
 import pandas as pd
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ml import anomaly_detection, forecasting, segmentation
+from app.ml import anomaly_detection, forecasting, prediction, segmentation
 from app.models.dataset import Dataset
 from app.models.ml_model import MLModel
 
@@ -57,7 +58,22 @@ def run_model(kind: str, df: pd.DataFrame, params: dict) -> tuple[dict, dict, st
             }
             columns = sorted(params["columns"])
             return result, metrics, "kmeans", ",".join(columns), f"{params['n_clusters']} segments by {', '.join(columns)}"
+        if kind == "prediction":
+            trained = prediction.train(
+                df, params["target_column"], params["feature_columns"] or None, params["method"], params["positive_class"]
+            )
+            result = trained.result
+            keys = ("accuracy", "f1", "roc_auc", "precision", "recall") if result["task"] == "classification" else ("mae", "rmse", "r2")
+            metrics = {
+                "task": result["task"],
+                **{k: result["metrics"].get(k) for k in keys},
+                "baseline": result["baseline_metrics"].get("accuracy" if result["task"] == "classification" else "mae"),
+                "test_rows": result["test_rows"],
+            }
+            return result, metrics, result["method"], params["target_column"], f"Predict {params['target_column']}"
     except (
+        prediction.InvalidColumnError,
+        prediction.InsufficientDataError,
         forecasting.InvalidColumnError,
         forecasting.InsufficientDataError,
         anomaly_detection.InvalidColumnError,
@@ -84,7 +100,8 @@ class MLModelService:
         name: str | None,
         note: str,
     ) -> MLModel:
-        result, metrics, method, target, default_name = run_model(kind, df, params)
+        # Training can take a moment (prediction models): off the event loop.
+        result, metrics, method, target, default_name = await run_in_threadpool(run_model, kind, df, params)
         latest = await self.session.scalar(
             select(func.max(MLModel.version)).where(
                 MLModel.organization_id == organization_id,

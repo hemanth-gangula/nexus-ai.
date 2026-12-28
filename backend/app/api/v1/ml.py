@@ -1,7 +1,10 @@
+import re
 import uuid
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +19,7 @@ from app.ml.forecasting import compare_methods, forecast
 from app.ml.segmentation import InsufficientDataError as SegmentationInsufficientDataError
 from app.ml.segmentation import InvalidColumnError as SegmentationInvalidColumnError
 from app.ml.segmentation import segment
+from app.ml import prediction
 from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
 from app.schemas.ml import (
@@ -28,6 +32,9 @@ from app.schemas.ml import (
     ForecastResultOut,
     MLModelOut,
     MLModelSummaryOut,
+    PredictionDownloadRequest,
+    PredictionRequest,
+    PredictionResultOut,
     SaveModelRequest,
     SegmentationRequest,
     SegmentationResultOut,
@@ -128,9 +135,67 @@ async def compare_forecast_methods(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
 
+def _train(df: pd.DataFrame, body: PredictionRequest) -> prediction.TrainedModel:
+    return prediction.train(df, body.target_column, body.feature_columns or None, body.method, body.positive_class)
+
+
+@router.post("/datasets/{dataset_id}/predict", response_model=PredictionResultOut)
+async def predict_dataset(
+    dataset_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    body: PredictionRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Trains on 75% of the rows, scores on the rest against a baseline, and
+    says which columns matter. Nothing is stored (save it to the registry)."""
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    df = await _load_dataset_df(session, dataset_id, organization_id)
+    try:
+        return (await run_in_threadpool(_train, df, body)).result
+    except (prediction.InvalidColumnError, prediction.InsufficientDataError) as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+
+@router.post("/datasets/{dataset_id}/predict/download")
+async def download_predictions(
+    dataset_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    body: PredictionDownloadRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Every row with its prediction, as a CSV: this dataset's rows, or another
+    dataset's (for example current customers) scored by the model trained here."""
+    require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    dataset, df = await _load_dataset(session, dataset_id, organization_id)
+    target_name, target_df = dataset.name, df
+    if body.apply_to_dataset_id is not None and body.apply_to_dataset_id != dataset_id:
+        other, target_df = await _load_dataset(session, body.apply_to_dataset_id, organization_id)
+        target_name = other.name
+    try:
+        trained = await run_in_threadpool(_train, df, body)
+    except (prediction.InvalidColumnError, prediction.InsufficientDataError) as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    missing = [c for c in trained.features.used if c not in target_df.columns]
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"{target_name} doesn't have the columns the model uses: {', '.join(missing)}",
+        )
+    scored = await run_in_threadpool(prediction.predict_rows, trained, target_df)
+    stem = re.sub(r"[^A-Za-z0-9._ -]", "_", target_name.rsplit(".", 1)[0]) or "dataset"
+    return Response(
+        content="\ufeff" + scored.to_csv(index=False),  # BOM so Excel opens accented text correctly
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{stem}-predictions.csv"'},
+    )
+
+
 # Model registry
 
 _PARAMETER_MODELS = {
+    "prediction": PredictionRequest,
     "forecast": ForecastRequest,
     "anomaly": AnomalyDetectionRequest,
     "segmentation": SegmentationRequest,

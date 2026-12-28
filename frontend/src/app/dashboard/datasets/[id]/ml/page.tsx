@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { ModelRegistry } from "@/components/model-registry";
 import { PlotlyChart } from "@/components/plotly-chart";
+import { PredictionSection } from "@/components/prediction-section";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { roleAtLeast, useActiveMembership } from "@/lib/roles";
@@ -50,10 +51,19 @@ export default function DatasetMlPage() {
       <div>
         <h1 className="mb-1 text-xl font-semibold">Machine Learning</h1>
         <p className="text-sm text-muted-foreground">
-          Forecasting, anomaly detection, and segmentation - computed from this dataset&apos;s real values.
+          Prediction, forecasting, anomaly detection and segmentation, computed from this dataset&apos;s real values.
         </p>
       </div>
 
+      <PredictionSection
+        datasetId={params.id}
+        organizationId={organizationId}
+        columns={allColumns.map((c) => c.name)}
+        datasets={datasetsQuery.data ?? []}
+        renderSave={(parameters) => (
+          <SaveModelButton datasetId={params.id} organizationId={organizationId} kind="prediction" parameters={{ ...parameters }} />
+        )}
+      />
       <ForecastSection datasetId={params.id} organizationId={organizationId} allColumns={allColumns.map((c) => c.name)} numericColumns={numericColumns.map((c) => c.name)} />
       <AnomalySection datasetId={params.id} organizationId={organizationId} numericColumns={numericColumns.map((c) => c.name)} />
       <SegmentationSection datasetId={params.id} organizationId={organizationId} numericColumns={numericColumns.map((c) => c.name)} />

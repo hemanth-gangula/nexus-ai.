@@ -1,0 +1,41 @@
+customer_id,signup_date,plan,contract,tenure_months,monthly_charges,support_calls
+C10000,2021-12-14,Basic,Month-to-month,34,23.37,0
+C10001,2022-11-14,Basic,Month-to-month,19,19.12,1
+C10002,2021-12-26,Basic,One year,29,28.1,4
+C10003,2021-08-12,Standard,Month-to-month,70,57.46,1
+C10004,2021-11-06,Premium,Month-to-month,27,89.26,0
+C10005,2024-08-05,Standard,Two year,67,53.23,1
+C10006,2023-09-16,Basic,Month-to-month,36,14.72,1
+C10007,2022-11-16,Basic,Month-to-month,25,21.11,1
+C10008,2023-02-19,Basic,Two year,67,34.65,1
+C10009,2022-04-10,Premium,One year,31,88.48,1
+C10010,2023-02-08,Standard,Month-to-month,55,43.48,2
+C10011,2021-08-24,Standard,One year,23,65.68,2
+C10012,2021-03-27,Basic,One year,71,29.24,1
+C10013,2023-04-12,Basic,Month-to-month,54,41.86,1
+C10014,2023-02-22,Premium,Month-to-month,63,90.5,0
+C10015,2022-07-13,Standard,One year,3,51.31,0
+C10016,2022-10-03,Basic,One year,8,13.42,5
+C10017,2021-06-28,Basic,One year,5,35.59,1
+C10018,2024-04-01,Basic,Two year,38,45.56,2
+C10019,2021-02-15,Basic,One year,29,18.43,4
+C10020,2022-11-01,Basic,Two year,70,19.82,2
+C10021,2022-07-02,Premium,Month-to-month,18,94.77,4
+C10022,2023-12-28,Standard,One year,12,48.36,1
+C10023,2023-03-28,Basic,Month-to-month,61,22.84,2
+C10024,2021-09-20,Standard,Month-to-month,22,52.2,2
+C10025,2022-12-28,Basic,One year,53,26.54,1
+C10026,2023-04-20,Basic,Month-to-month,21,33.76,2
+C10027,2024-06-14,Standard,Two year,39,55.18,1
+C10028,2022-12-30,Premium,Two year,6,97.35,2
+C10029,2024-06-30,Basic,Month-to-month,47,21.64,0
+C10030,2022-04-22,Premium,Month-to-month,66,92.62,0
+C10031,2024-08-03,Basic,Month-to-month,50,7.89,2
+C10032,2024-08-14,Basic,Month-to-month,63,13.4,2
+C10033,2024-01-25,Basic,Two year,56,31.37,1
+C10034,2024-04-08,Basic,Month-to-month,41,20.28,2
+C10035,2022-10-31,Standard,Month-to-month,66,59.64,1
+C10036,2024-08-06,Standard,One year,35,59.34,2
+C10037,2023-01-04,Premium,Month-to-month,11,100.58,2
+C10038,2023-04-09,Basic,Two year,40,31.49,0
+C10039,2022-07-11,Basic,Month-to-month,45,33.14,1

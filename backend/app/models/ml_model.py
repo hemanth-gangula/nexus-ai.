@@ -23,7 +23,7 @@ class MLModel(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False, index=True
     )
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
-    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # forecast | anomaly | segmentation
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # forecast | anomaly | segmentation | prediction
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     # Versions count up per dataset, kind and target (the metric, or the columns used).
     target: Mapped[str] = mapped_column(String(500), nullable=False)

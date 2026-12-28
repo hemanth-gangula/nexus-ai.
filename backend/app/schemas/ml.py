@@ -104,8 +104,46 @@ class ForecastCompareOut(BaseModel):
     explanation: str
 
 
+class PredictionRequest(BaseModel):
+    target_column: str = Field(min_length=1)
+    # Input columns; empty means every other usable column.
+    feature_columns: list[str] = Field(default_factory=list, max_length=200)
+    method: Literal["auto", "logistic_regression", "linear_regression", "decision_tree"] = "auto"
+    # For a yes/no column: the answer to predict the chance of (default: "Yes"-like, else the rarer one).
+    positive_class: str | None = Field(default=None, max_length=200)
+
+
+class PredictionDownloadRequest(PredictionRequest):
+    # Score another dataset (for example current customers) with the model trained on this one.
+    apply_to_dataset_id: uuid.UUID | None = None
+
+
+class PredictionResultOut(BaseModel):
+    task: Literal["classification", "regression"]
+    target_column: str
+    method: str
+    method_label: str
+    features_used: list[str]
+    features_skipped: list[dict[str, str]]
+    rows_used: int
+    rows_missing_target: int
+    sampled_from_rows: int | None
+    train_rows: int
+    test_rows: int
+    metrics: dict[str, float | None]
+    baseline_metrics: dict[str, float | None]
+    comparison: list[dict[str, Any]]
+    feature_importance: list[dict[str, Any]]
+    summary: str
+    sample_predictions: list[dict[str, Any]]
+    classes: list[str] | None = None
+    positive_class: str | None = None
+    class_counts: dict[str, int] | None = None
+    confusion_matrix: dict[str, Any] | None = None
+
+
 class SaveModelRequest(BaseModel):
-    kind: Literal["forecast", "anomaly", "segmentation"]
+    kind: Literal["forecast", "anomaly", "segmentation", "prediction"]
     # Same fields as the matching run endpoint's body.
     parameters: dict[str, Any]
     name: str | None = Field(default=None, max_length=120)

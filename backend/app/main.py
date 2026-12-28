@@ -94,7 +94,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Request-ID"],
+    # Content-Disposition: downloads keep the file name the server gives them.
+    expose_headers=["X-Request-ID", "Content-Disposition"],
 )
 # Added last, so it runs first: every response (CORS preflights and 429s
 # included) gets a request ID and the security headers.

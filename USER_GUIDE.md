@@ -138,11 +138,18 @@ You get totals and averages, a breakdown by group with a chart, and, with a date
 Each type starts with sensible columns (Line picks the date column). If something's missing, the builder says what, and the chart gets a plain heading such as "Total revenue by region".
 
 ### ML (machine learning)
+- **Prediction**: predicts one column from the others. Choose the column in **Predict**, for example `churned`, and press **Train and test**.
+  - **What it can predict**: a yes/no or a category (will this customer leave? which plan will they pick?) or a number (how much will they spend?). The app tells which from the column.
+  - **Honest scores**: the model learns from 75% of the rows and is tested on the other 25%, which it never saw. Every score is shown next to a baseline that always guesses the most common answer (or the average), so you can see whether the model is actually useful. For a yes/no column you also see how many of the "Yes" rows it finds (recall), how many of the rows it flags really are "Yes" (precision), and the AUC (0.5 is guessing, 1 is perfect).
+  - **Methods**: **Auto** tries logistic or linear regression and a decision tree, and uses the one that does best on the tested rows. The table shows all of them and the baseline.
+  - **What drives it**: each input column, ranked by how much worse the predictions get when that column is shuffled, with a plain sentence from the data, for example "Yes for 42% of rows with Month-to-month, 26% overall".
+  - **Input columns**: by default every usable column. Columns that are different in every row (names, IDs) and dates aren't used; the app lists them and says why. Pick columns to use only those.
+  - **Download predictions**: every row with its prediction (and, for yes/no, the chance of "Yes") as a CSV. To score new rows, for example current customers who haven't left yet, upload them as a dataset with the same columns and choose it under **Another dataset**.
 - **Forecast**: predicts the next periods of a number over time. Before forecasting, the app tests itself on recent past periods it held back, and shows how accurate it was. It needs at least 4 periods of history and refuses with fewer, rather than guess. **Compare methods** ranks the forecast against two simple baselines on the same past data.
 - **Anomaly Detection**: pick several columns to find unusual rows.
 - **Segmentation**: groups similar rows (for example, customers) and explains each group, with a score for how well separated the groups are.
 
-Analysts can **Save model**. **Saved models** keeps every version with its settings and accuracy. You can compare saved forecasts side by side, and use **Check accuracy** to compare a saved forecast with the real values in a newer upload.
+Analysts can **Save model**. **Saved models** keeps every version with its settings and accuracy, and saved predictions can be compared side by side. You can compare saved forecasts side by side, and use **Check accuracy** to compare a saved forecast with the real values in a newer upload.
 
 ### Ask AI (chat with a dataset)
 Ask questions in plain language, such as "What was total revenue by region?". Starter questions are suggested from the dataset's own columns, and you can ask follow-ups ("now only Widget A"). Chats are saved; start another with **New chat**.

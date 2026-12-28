@@ -13,6 +13,7 @@ import { roleAtLeast, useActiveMembership } from "@/lib/roles";
 import type { DatasetOut } from "@/types/dataset";
 import {
   FORECAST_METHOD_LABEL,
+  PREDICTION_METHOD_LABEL,
   type ForecastAccuracyOut,
   type ForecastPointOut,
   type MLModelFull,
@@ -20,9 +21,15 @@ import {
   type ModelKind,
 } from "@/types/ml";
 
-const KIND_LABEL: Record<ModelKind, string> = { forecast: "Forecast", anomaly: "Anomalies", segmentation: "Segments" };
+const KIND_LABEL: Record<ModelKind, string> = {
+  forecast: "Forecast",
+  anomaly: "Anomalies",
+  segmentation: "Segments",
+  prediction: "Prediction",
+};
 const METHOD_LABEL: Record<string, string> = {
   ...FORECAST_METHOD_LABEL,
+  ...PREDICTION_METHOD_LABEL,
   local_outlier_factor: "Local Outlier Factor",
   kmeans: "K-means",
 };
@@ -39,6 +46,13 @@ function headline(m: MLModelSummary): string {
     return `Backtest error ${fmt(m.metrics.rolling_mae)} on ${fmt(m.metrics.rolling_periods)} held-out periods`;
   }
   if (m.kind === "anomaly") return `${fmt(m.metrics.anomaly_count)} unusual rows (${fmt(m.metrics.anomaly_rate_percent)}%)`;
+  if (m.kind === "prediction") {
+    const pct = (v: unknown) => (typeof v === "number" ? `${Math.round(v * 100)}%` : "—");
+    return m.metrics.task === "regression"
+      ? `Off by ${fmt(m.metrics.mae)} on average (baseline ${fmt(m.metrics.baseline)}), R² ${fmt(m.metrics.r2)}`
+      : `Right for ${pct(m.metrics.accuracy)} of held-out rows (baseline ${pct(m.metrics.baseline)})` +
+          (typeof m.metrics.roc_auc === "number" ? `, AUC ${fmt(m.metrics.roc_auc)}` : "");
+  }
   return `${fmt(m.metrics.n_clusters)} segments, silhouette ${fmt(m.metrics.silhouette_score)}`;
 }
 
@@ -91,7 +105,7 @@ export function ModelRegistry({
           </p>
         </div>
         <div className="flex gap-1" role="radiogroup" aria-label="Filter models">
-          {(["", "forecast", "anomaly", "segmentation"] as const).map((k) => (
+          {(["", "forecast", "anomaly", "segmentation", "prediction"] as const).map((k) => (
             <button
               key={k || "all"}
               type="button"
@@ -227,7 +241,23 @@ function ComparePanel({
           { label: "History periods", value: (m) => m.metrics.history_periods },
           { label: "Periods ahead", value: (m) => m.metrics.periods_ahead },
         ]
-      : kind === "anomaly"
+      : kind === "prediction"
+        ? [
+            { label: "Method", value: (m) => METHOD_LABEL[m.method] ?? m.method },
+            { label: "Predicts", value: (m) => m.parameters.target_column },
+            {
+              label: "Input columns",
+              value: (m) => ((m.parameters.feature_columns as string[]).length ? (m.parameters.feature_columns as string[]).join(", ") : "All usable"),
+            },
+            { label: "Accuracy", value: (m) => m.metrics.accuracy, best: "max", metric: "accuracy" },
+            { label: "F1", value: (m) => m.metrics.f1, best: "max", metric: "f1" },
+            { label: "AUC", value: (m) => m.metrics.roc_auc, best: "max", metric: "roc_auc" },
+            { label: "Average error (MAE)", value: (m) => m.metrics.mae, best: "min", metric: "mae" },
+            { label: "R²", value: (m) => m.metrics.r2, best: "max", metric: "r2" },
+            { label: "Baseline", value: (m) => m.metrics.baseline },
+            { label: "Held-out rows", value: (m) => m.metrics.test_rows },
+          ]
+        : kind === "anomaly"
         ? [
             { label: "Columns", value: (m) => (m.parameters.columns as string[]).join(", ") },
             { label: "Expected share of outliers", value: (m) => m.parameters.contamination },

@@ -1,0 +1,401 @@
+customer_id,signup_date,plan,contract,tenure_months,monthly_charges,support_calls,churned
+C70000,2021-11-24,Basic,One year,44,12.46,4,No
+C70001,2022-06-16,Premium,Two year,71,89.79,2,No
+C70002,2021-06-13,Basic,One year,43,28.97,1,No
+C70003,2023-12-12,Standard,Month-to-month,12,63.18,1,No
+C70004,2021-07-20,Basic,Month-to-month,66,23.87,3,No
+C70005,2023-09-21,Premium,Two year,58,98.38,1,No
+C70006,2022-06-20,Standard,Month-to-month,27,55.14,1,Yes
+C70007,2023-02-26,Premium,Two year,30,89.25,2,No
+C70008,2022-07-22,Basic,One year,48,29.59,4,No
+C70009,2023-05-21,Premium,Month-to-month,56,98.47,1,No
+C70010,2023-11-29,Standard,Month-to-month,50,52.27,0,No
+C70011,2023-03-26,Standard,Month-to-month,64,53.05,1,No
+C70012,2023-01-21,Premium,Month-to-month,6,88.71,2,Yes
+C70013,2023-08-06,Standard,Month-to-month,71,55.66,1,No
+C70014,2022-10-01,Standard,One year,35,47.8,4,No
+C70015,2024-07-22,Standard,One year,19,63.22,0,No
+C70016,2021-05-18,Premium,Two year,16,86.8,0,No
+C70017,2024-08-18,Basic,One year,33,28.7,1,No
+C70018,2021-12-07,Standard,One year,22,48.4,4,No
+C70019,2024-10-03,Basic,Two year,67,27.87,1,No
+C70020,2023-04-16,Standard,Month-to-month,36,58.13,0,No
+C70021,2024-04-18,Standard,Month-to-month,68,51.63,2,No
+C70022,2021-02-17,Basic,One year,48,41.17,0,No
+C70023,2021-05-27,Standard,Month-to-month,27,57.97,2,No
+C70024,2021-06-28,Basic,Month-to-month,29,39.22,1,No
+C70025,2022-09-25,Premium,One year,67,97.67,2,No
+C70026,2021-02-03,Standard,Month-to-month,47,49.7,4,No
+C70027,2023-12-31,Standard,Two year,29,51.94,1,No
+C70028,2024-06-03,Standard,One year,54,58.49,0,No
+C70029,2022-02-17,Standard,One year,27,55.49,0,No
+C70030,2022-01-22,Standard,Month-to-month,16,55.4,2,Yes
+C70031,2023-04-30,Basic,Month-to-month,54,22.71,2,No
+C70032,2024-04-30,Standard,Month-to-month,7,40.53,1,Yes
+C70033,2021-03-19,Standard,Month-to-month,34,53.2,1,No
+C70034,2022-12-21,Premium,One year,30,72.26,1,No
+C70035,2021-10-13,Basic,Month-to-month,32,27.97,1,No
+C70036,2022-11-27,Standard,Month-to-month,16,49.19,3,Yes
+C70037,2022-07-15,Standard,Month-to-month,28,49.28,0,No
+C70038,2022-07-07,Standard,Two year,9,53.25,1,No
+C70039,2021-04-09,Basic,Month-to-month,31,27.18,3,No
+C70040,2024-06-08,Standard,Month-to-month,53,43.54,2,No
+C70041,2022-08-18,Basic,Two year,10,11.01,1,No
+C70042,2024-06-17,Basic,One year,11,16.47,2,Yes
+C70043,2021-11-19,Premium,Two year,5,73.67,1,Yes
+C70044,2024-03-29,Basic,One year,60,17.27,0,No
+C70045,2024-04-21,Standard,One year,54,67.73,0,No
+C70046,2023-12-22,Standard,Month-to-month,4,46.55,3,Yes
+C70047,2022-03-23,Standard,One year,41,60.21,2,No
+C70048,2023-07-31,Standard,One year,34,44.03,0,No
+C70049,2022-06-18,Premium,Two year,48,92.39,2,No
+C70050,2024-09-17,Standard,Month-to-month,27,52.44,1,Yes
+C70051,2024-01-28,Standard,One year,57,54.52,3,No
+C70052,2022-08-01,Premium,Month-to-month,37,94.55,0,No
+C70053,2023-02-23,Standard,Month-to-month,17,69.05,1,Yes
+C70054,2024-07-12,Standard,Month-to-month,36,56.56,0,No
+C70055,2021-03-12,Standard,Month-to-month,17,55.99,0,No
+C70056,2021-10-20,Standard,Two year,36,47.21,1,Yes
+C70057,2021-11-01,Basic,Month-to-month,20,29.67,2,Yes
+C70058,2021-02-01,Standard,Two year,31,53.03,0,No
+C70059,2023-05-06,Basic,One year,22,31.66,2,No
+C70060,2023-08-16,Standard,One year,38,54.65,1,No
+C70061,2021-10-07,Standard,One year,55,68.93,0,No
+C70062,2023-11-09,Standard,One year,49,39.14,3,No
+C70063,2021-12-14,Basic,Month-to-month,27,22.63,2,No
+C70064,2024-05-19,Premium,Month-to-month,36,97.05,5,Yes
+C70065,2023-05-23,Basic,Month-to-month,23,22.19,1,Yes
+C70066,2022-10-25,Premium,Month-to-month,23,83.66,2,No
+C70067,2022-11-24,Standard,Month-to-month,46,52.87,0,No
+C70068,2021-09-12,Standard,Two year,56,43.96,0,No
+C70069,2022-01-12,Standard,Month-to-month,14,55.95,1,Yes
+C70070,2022-04-04,Basic,One year,19,44.52,5,No
+C70071,2023-02-22,Basic,Month-to-month,8,34.16,1,No
+C70072,2022-10-30,Premium,Two year,71,81.13,2,No
+C70073,2023-06-07,Standard,One year,50,48.01,1,No
+C70074,2024-01-12,Standard,Month-to-month,12,51.76,1,Yes
+C70075,2021-02-25,Standard,Two year,54,63.04,1,No
+C70076,2024-03-05,Standard,Two year,22,48.43,3,No
+C70077,2022-01-19,Standard,Two year,22,49.48,3,No
+C70078,2021-06-09,Standard,One year,35,62.08,0,No
+C70079,2022-03-07,Basic,Month-to-month,46,31.92,1,Yes
+C70080,2023-12-10,Basic,Month-to-month,47,22.01,0,No
+C70081,2024-05-15,Basic,Two year,3,16.06,1,No
+C70082,2023-11-27,Standard,One year,53,42.6,1,No
+C70083,2021-03-13,Premium,Month-to-month,29,84.41,1,No
+C70084,2021-05-24,Basic,Two year,66,7.16,2,No
+C70085,2022-05-01,Standard,One year,42,61.0,2,No
+C70086,2021-01-15,Basic,One year,67,19.96,5,No
+C70087,2021-09-30,Standard,Month-to-month,18,58.85,0,No
+C70088,2021-12-28,Premium,Month-to-month,48,104.95,1,Yes
+C70089,2023-09-01,Premium,Month-to-month,25,99.38,1,Yes
+C70090,2023-05-01,Basic,Month-to-month,61,15.79,1,No
+C70091,2024-02-10,Basic,Two year,44,31.95,3,No
+C70092,2021-02-08,Premium,Month-to-month,54,99.26,2,No
+C70093,2021-03-22,Standard,One year,42,49.03,0,No
+C70094,2023-10-09,Standard,Month-to-month,55,47.37,1,Yes
+C70095,2024-04-23,Basic,One year,11,24.12,0,No
+C70096,2023-06-16,Premium,Month-to-month,17,77.19,1,No
+C70097,2023-09-02,Basic,Month-to-month,51,36.77,3,No
+C70098,2024-09-21,Standard,Month-to-month,14,35.76,3,Yes
+C70099,2021-10-31,Basic,Month-to-month,6,16.15,2,Yes
+C70100,2023-10-31,Standard,Two year,40,52.84,2,No
+C70101,2024-07-06,Premium,One year,69,88.18,1,No
+C70102,2024-06-24,Premium,Month-to-month,23,91.33,2,Yes
+C70103,2022-02-15,Standard,One year,15,57.17,0,No
+C70104,2021-02-18,Standard,Two year,52,53.29,1,No
+C70105,2024-01-09,Standard,Month-to-month,19,64.1,0,Yes
+C70106,2021-07-07,Basic,One year,56,7.88,2,No
+C70107,2021-04-15,Standard,One year,15,55.0,1,No
+C70108,2023-04-05,Basic,Month-to-month,14,19.28,2,Yes
+C70109,2022-10-01,Basic,One year,71,26.06,1,No
+C70110,2023-10-18,Standard,One year,43,56.77,0,No
+C70111,2022-12-10,Standard,Two year,21,47.71,4,No
+C70112,2021-09-19,Basic,Month-to-month,33,19.87,1,No
+C70113,2024-06-09,Standard,Two year,43,61.34,2,No
+C70114,2022-09-07,Premium,Month-to-month,4,92.79,1,No
+C70115,2024-03-17,Standard,One year,71,49.56,1,No
+C70116,2023-06-15,Basic,Two year,34,41.32,2,No
+C70117,2023-02-04,Standard,Month-to-month,68,73.47,2,No
+C70118,2022-01-16,Basic,Month-to-month,57,13.3,1,Yes
+C70119,2021-03-14,Standard,Two year,4,57.41,1,No
+C70120,2021-03-31,Basic,Month-to-month,57,45.07,1,No
+C70121,2022-08-25,Standard,One year,38,61.27,2,No
+C70122,2022-10-24,Basic,One year,63,26.77,0,No
+C70123,2022-06-10,Standard,One year,43,53.34,2,No
+C70124,2024-04-04,Standard,One year,20,50.67,2,Yes
+C70125,2024-10-25,Standard,Month-to-month,50,53.3,1,No
+C70126,2021-05-07,Basic,Month-to-month,21,20.59,1,Yes
+C70127,2023-08-12,Premium,Month-to-month,24,95.96,1,No
+C70128,2023-10-24,Basic,Month-to-month,42,21.81,1,No
+C70129,2022-07-22,Basic,Month-to-month,24,21.47,0,No
+C70130,2022-06-30,Basic,Two year,67,15.38,0,No
+C70131,2022-05-26,Basic,One year,1,24.6,1,Yes
+C70132,2022-07-23,Standard,Month-to-month,28,47.85,1,No
+C70133,2023-12-11,Standard,Month-to-month,3,53.55,4,Yes
+C70134,2024-06-08,Standard,Two year,52,63.33,1,No
+C70135,2021-05-15,Basic,Month-to-month,40,27.93,2,No
+C70136,2021-07-12,Basic,Two year,11,29.04,0,No
+C70137,2024-02-18,Basic,One year,6,27.85,2,Yes
+C70138,2021-07-01,Standard,One year,53,55.47,3,No
+C70139,2023-07-29,Standard,Two year,15,53.98,1,No
+C70140,2021-04-03,Premium,One year,60,87.54,5,No
+C70141,2022-09-02,Standard,One year,24,61.07,0,No
+C70142,2021-02-22,Standard,Month-to-month,39,46.33,1,No
+C70143,2023-09-22,Standard,Two year,6,65.73,1,No
+C70144,2023-02-27,Standard,Month-to-month,37,55.27,1,No
+C70145,2022-07-11,Basic,Two year,3,19.01,0,No
+C70146,2023-08-30,Basic,Month-to-month,16,21.09,1,No
+C70147,2021-07-20,Standard,Month-to-month,66,49.58,3,No
+C70148,2023-06-09,Standard,One year,70,56.28,2,No
+C70149,2022-08-07,Basic,Two year,31,19.26,2,No
+C70150,2022-08-11,Standard,Month-to-month,65,64.14,3,No
+C70151,2021-03-13,Standard,Two year,15,48.75,2,No
+C70152,2024-03-25,Basic,One year,42,6.82,1,No
+C70153,2021-05-02,Basic,One year,51,19.15,2,No
+C70154,2022-03-10,Basic,One year,64,8.93,0,No
+C70155,2022-09-07,Basic,Two year,1,24.68,2,No
+C70156,2023-10-07,Premium,Month-to-month,43,98.47,2,Yes
+C70157,2024-03-01,Basic,Month-to-month,18,30.18,2,Yes
+C70158,2021-05-20,Basic,Month-to-month,28,14.3,2,Yes
+C70159,2021-10-13,Basic,Month-to-month,69,18.9,3,Yes
+C70160,2022-06-09,Standard,Month-to-month,47,69.23,1,Yes
+C70161,2022-12-03,Basic,Two year,64,27.55,1,No
+C70162,2021-07-04,Standard,Two year,14,55.03,3,No
+C70163,2024-10-02,Basic,Month-to-month,46,33.45,1,No
+C70164,2022-02-03,Basic,One year,66,44.62,2,No
+C70165,2024-03-04,Standard,Month-to-month,7,65.37,2,Yes
+C70166,2023-12-18,Basic,One year,62,26.12,1,No
+C70167,2024-06-16,Standard,One year,23,57.84,6,No
+C70168,2024-06-16,Standard,Month-to-month,30,59.94,1,No
+C70169,2023-08-03,Standard,Two year,2,50.1,0,Yes
+C70170,2022-03-10,Premium,Month-to-month,60,81.53,3,Yes
+C70171,2023-04-05,Basic,One year,16,25.42,2,No
+C70172,2021-09-11,Premium,One year,71,82.42,3,No
+C70173,2023-03-26,Premium,Month-to-month,2,89.51,2,No
+C70174,2021-10-21,Standard,Month-to-month,8,55.77,4,Yes
+C70175,2023-04-22,Basic,Month-to-month,9,43.73,2,Yes
+C70176,2023-11-02,Standard,One year,49,48.19,2,No
+C70177,2022-10-13,Standard,Two year,45,54.03,0,No
+C70178,2023-12-22,Standard,One year,15,53.69,2,No
+C70179,2022-05-20,Basic,Month-to-month,8,28.5,2,No
+C70180,2023-01-14,Premium,Two year,19,98.37,3,Yes
+C70181,2021-12-01,Premium,Two year,12,86.08,1,No
+C70182,2022-05-23,Basic,Two year,51,18.43,3,No
+C70183,2021-04-02,Basic,One year,65,11.87,3,No
+C70184,2024-08-04,Basic,Two year,31,17.59,1,No
+C70185,2022-06-01,Premium,Month-to-month,24,94.29,1,Yes
+C70186,2023-08-07,Premium,Month-to-month,38,90.37,0,No
+C70187,2023-12-14,Premium,Month-to-month,24,81.88,2,No
+C70188,2023-03-20,Standard,Month-to-month,13,52.02,1,Yes
+C70189,2023-02-13,Standard,Month-to-month,7,55.25,2,Yes
+C70190,2024-01-30,Standard,Month-to-month,47,59.03,2,Yes
+C70191,2021-08-18,Standard,One year,57,50.25,1,No
+C70192,2021-05-10,Premium,Month-to-month,37,88.0,1,No
+C70193,2024-02-14,Standard,One year,49,40.45,2,No
+C70194,2024-05-13,Basic,Month-to-month,9,15.79,4,Yes
+C70195,2021-02-28,Standard,One year,39,67.94,4,No
+C70196,2023-01-22,Basic,Month-to-month,48,7.49,1,Yes
+C70197,2024-07-27,Standard,Month-to-month,44,52.3,5,Yes
+C70198,2022-09-21,Standard,Two year,2,56.75,3,No
+C70199,2023-07-02,Standard,One year,8,52.01,2,Yes
+C70200,2022-06-01,Premium,Two year,70,83.53,1,No
+C70201,2023-02-18,Standard,One year,19,54.51,2,No
+C70202,2022-04-16,Basic,One year,17,24.96,1,No
+C70203,2022-08-01,Basic,Month-to-month,42,24.34,4,Yes
+C70204,2024-01-19,Basic,One year,53,9.98,2,No
+C70205,2024-03-01,Basic,Month-to-month,68,23.82,4,Yes
+C70206,2021-10-30,Basic,Two year,53,18.16,0,No
+C70207,2021-01-10,Standard,Two year,59,50.62,2,No
+C70208,2024-08-31,Premium,Two year,66,91.82,1,No
+C70209,2021-01-23,Basic,Month-to-month,46,30.13,2,No
+C70210,2023-01-04,Premium,Month-to-month,43,97.17,1,Yes
+C70211,2022-12-30,Standard,Month-to-month,37,51.03,3,Yes
+C70212,2023-06-02,Premium,Month-to-month,15,97.39,1,No
+C70213,2022-02-20,Standard,One year,2,64.39,1,Yes
+C70214,2021-07-03,Basic,One year,9,34.09,0,No
+C70215,2022-07-17,Standard,Month-to-month,64,66.12,1,No
+C70216,2024-09-20,Basic,Two year,22,23.83,2,No
+C70217,2023-01-22,Basic,One year,5,23.61,4,Yes
+C70218,2022-09-22,Standard,Month-to-month,10,61.6,2,Yes
+C70219,2021-03-03,Standard,One year,10,44.07,4,Yes
+C70220,2024-07-23,Basic,Two year,27,26.68,1,No
+C70221,2024-10-08,Basic,Month-to-month,50,20.76,1,No
+C70222,2021-03-15,Premium,One year,58,87.05,2,Yes
+C70223,2023-08-07,Basic,One year,58,11.07,1,No
+C70224,2023-12-14,Standard,One year,69,47.88,2,No
+C70225,2021-05-19,Basic,Month-to-month,56,24.84,0,No
+C70226,2022-05-26,Premium,One year,19,97.11,1,Yes
+C70227,2023-11-01,Basic,One year,33,32.92,0,No
+C70228,2024-04-28,Standard,Two year,46,54.36,1,No
+C70229,2023-01-17,Basic,Two year,13,23.49,3,No
+C70230,2022-02-17,Standard,Month-to-month,49,48.35,2,Yes
+C70231,2023-08-20,Premium,One year,3,93.22,0,No
+C70232,2022-04-16,Basic,Two year,16,23.02,0,No
+C70233,2023-10-30,Basic,Two year,61,29.85,3,Yes
+C70234,2021-01-21,Standard,Month-to-month,23,69.01,3,No
+C70235,2024-10-19,Standard,Month-to-month,70,54.74,3,No
+C70236,2022-01-07,Basic,One year,60,13.02,0,No
+C70237,2021-06-15,Standard,Month-to-month,18,48.11,1,No
+C70238,2021-06-12,Standard,One year,66,43.33,0,No
+C70239,2024-10-26,Premium,Two year,62,80.42,0,No
+C70240,2024-08-02,Basic,Month-to-month,70,35.44,1,No
+C70241,2022-10-30,Standard,Month-to-month,29,56.81,1,Yes
+C70242,2023-12-10,Standard,Month-to-month,65,42.84,0,No
+C70243,2021-10-09,Standard,One year,23,60.23,2,No
+C70244,2024-07-30,Basic,Month-to-month,26,35.08,0,No
+C70245,2022-06-08,Standard,Month-to-month,36,52.12,0,No
+C70246,2023-04-12,Standard,Month-to-month,26,49.59,2,No
+C70247,2022-05-26,Basic,One year,1,22.3,3,Yes
+C70248,2021-05-27,Basic,Two year,51,27.28,1,No
+C70249,2024-06-07,Premium,Month-to-month,32,95.12,2,Yes
+C70250,2023-12-14,Standard,Month-to-month,59,64.46,2,No
+C70251,2023-01-05,Basic,One year,15,34.7,0,Yes
+C70252,2024-10-30,Standard,Month-to-month,17,64.48,2,Yes
+C70253,2021-04-04,Basic,Month-to-month,51,35.9,1,Yes
+C70254,2022-08-25,Standard,Month-to-month,50,60.29,1,No
+C70255,2023-09-28,Premium,Month-to-month,36,77.75,1,Yes
+C70256,2022-04-26,Standard,Month-to-month,43,53.95,0,No
+C70257,2022-11-28,Basic,One year,62,27.51,3,No
+C70258,2021-09-06,Basic,One year,63,21.93,1,No
+C70259,2024-02-15,Basic,Month-to-month,64,32.29,1,No
+C70260,2022-01-01,Basic,Month-to-month,71,22.12,1,No
+C70261,2021-03-07,Basic,One year,23,17.59,0,No
+C70262,2021-08-30,Basic,Month-to-month,57,36.55,0,No
+C70263,2024-04-26,Basic,Month-to-month,20,30.33,2,No
+C70264,2022-12-10,Standard,Month-to-month,62,56.75,1,No
+C70265,2024-06-04,Basic,Month-to-month,67,32.41,3,No
+C70266,2022-12-29,Standard,Two year,32,63.5,4,Yes
+C70267,2021-01-12,Premium,Month-to-month,36,92.73,1,Yes
+C70268,2024-01-29,Basic,Month-to-month,9,5.34,2,No
+C70269,2022-10-30,Standard,Two year,7,49.6,1,No
+C70270,2021-06-05,Standard,One year,15,51.35,2,No
+C70271,2021-06-20,Basic,Month-to-month,4,17.13,2,Yes
+C70272,2021-04-15,Basic,Month-to-month,29,26.59,2,Yes
+C70273,2023-01-12,Premium,Two year,71,99.54,3,No
+C70274,2023-08-08,Standard,Month-to-month,51,51.12,0,No
+C70275,2021-05-05,Premium,One year,42,80.92,0,No
+C70276,2023-03-18,Basic,Month-to-month,52,41.22,4,Yes
+C70277,2024-05-26,Standard,One year,4,51.39,2,No
+C70278,2024-06-23,Premium,One year,47,80.14,2,No
+C70279,2021-09-15,Premium,Two year,37,91.9,0,No
+C70280,2022-01-11,Basic,One year,9,28.41,0,No
+C70281,2023-07-25,Standard,Month-to-month,36,49.36,0,No
+C70282,2023-11-30,Basic,Month-to-month,48,31.32,0,No
+C70283,2023-07-05,Standard,One year,31,51.1,3,No
+C70284,2023-04-13,Basic,One year,66,17.62,0,No
+C70285,2022-03-26,Basic,Month-to-month,68,26.43,2,No
+C70286,2024-07-21,Premium,Month-to-month,26,96.17,2,Yes
+C70287,2021-10-28,Standard,One year,68,49.93,2,No
+C70288,2023-07-02,Standard,One year,18,57.65,1,Yes
+C70289,2024-07-05,Premium,Two year,9,89.25,1,No
+C70290,2023-06-16,Basic,Month-to-month,47,47.6,1,No
+C70291,2021-02-25,Basic,Month-to-month,11,19.33,1,Yes
+C70292,2021-10-01,Basic,One year,23,36.07,3,No
+C70293,2021-12-22,Basic,One year,29,24.58,4,No
+C70294,2024-08-04,Basic,One year,49,23.99,3,No
+C70295,2022-04-03,Standard,Two year,60,60.77,2,No
+C70296,2021-11-20,Premium,Two year,64,97.15,1,No
+C70297,2023-03-29,Standard,Two year,45,65.14,1,No
+C70298,2022-09-18,Standard,One year,69,57.63,4,No
+C70299,2022-06-01,Basic,Month-to-month,52,20.2,1,No
+C70300,2021-07-09,Standard,One year,63,50.7,0,No
+C70301,2021-06-05,Standard,Month-to-month,41,59.08,3,Yes
+C70302,2022-02-19,Standard,One year,9,59.65,4,Yes
+C70303,2023-03-10,Premium,One year,15,101.18,4,Yes
+C70304,2021-02-03,Standard,One year,30,58.35,1,No
+C70305,2023-10-11,Basic,Month-to-month,59,33.48,2,Yes
+C70306,2021-12-27,Standard,Month-to-month,30,67.13,1,No
+C70307,2023-09-14,Standard,Month-to-month,1,56.32,0,No
+C70308,2023-07-07,Basic,Month-to-month,31,13.12,0,Yes
+C70309,2022-11-17,Standard,Two year,50,45.57,1,No
+C70310,2023-06-09,Premium,One year,71,78.5,1,Yes
+C70311,2022-03-06,Basic,Month-to-month,14,37.73,2,No
+C70312,2021-09-27,Standard,One year,23,48.22,2,Yes
+C70313,2021-01-15,Standard,One year,34,64.85,4,No
+C70314,2023-02-11,Standard,Month-to-month,35,59.69,2,Yes
+C70315,2023-01-16,Basic,Two year,70,38.72,3,No
+C70316,2021-06-14,Basic,Two year,29,33.02,0,No
+C70317,2023-05-30,Standard,Month-to-month,39,54.18,3,No
+C70318,2021-11-22,Standard,Month-to-month,18,53.4,2,Yes
+C70319,2022-09-10,Standard,One year,5,55.68,1,No
+C70320,2022-10-22,Basic,Two year,28,26.4,1,No
+C70321,2024-09-04,Premium,Month-to-month,31,85.75,2,Yes
+C70322,2023-05-19,Premium,One year,13,89.74,3,Yes
+C70323,2021-10-11,Basic,Two year,47,37.87,0,No
+C70324,2022-03-13,Basic,Two year,24,11.38,3,No
+C70325,2024-02-14,Basic,Month-to-month,5,27.07,4,Yes
+C70326,2021-06-26,Premium,Month-to-month,39,82.74,3,Yes
+C70327,2023-10-04,Premium,Two year,18,91.5,1,No
+C70328,2022-07-23,Basic,Month-to-month,52,31.72,1,No
+C70329,2024-06-13,Basic,Month-to-month,2,24.54,0,Yes
+C70330,2022-07-28,Basic,One year,55,31.18,1,No
+C70331,2024-07-18,Standard,Month-to-month,39,42.28,1,No
+C70332,2021-08-20,Premium,One year,52,98.86,1,No
+C70333,2021-11-28,Basic,Month-to-month,28,20.17,2,Yes
+C70334,2022-09-07,Basic,Two year,63,29.98,2,No
+C70335,2024-07-14,Standard,Month-to-month,36,56.46,4,Yes
+C70336,2024-05-23,Standard,One year,71,34.32,0,No
+C70337,2022-07-19,Standard,Month-to-month,22,48.95,2,Yes
+C70338,2024-04-12,Standard,Month-to-month,61,56.76,0,No
+C70339,2023-08-09,Basic,Month-to-month,47,37.43,1,No
+C70340,2024-10-06,Basic,Month-to-month,66,27.3,2,No
+C70341,2024-08-27,Premium,Month-to-month,13,92.06,0,No
+C70342,2024-02-23,Standard,One year,37,43.7,1,No
+C70343,2023-04-14,Basic,Month-to-month,65,36.45,2,No
+C70344,2022-06-08,Premium,Month-to-month,18,104.46,2,Yes
+C70345,2023-03-28,Basic,Two year,69,25.23,3,No
+C70346,2024-02-27,Standard,Two year,69,53.24,1,No
+C70347,2021-04-10,Basic,Two year,36,12.05,1,No
+C70348,2022-06-04,Premium,Month-to-month,52,97.07,2,No
+C70349,2023-04-16,Basic,Month-to-month,34,46.62,1,No
+C70350,2023-11-29,Standard,Month-to-month,47,60.74,1,Yes
+C70351,2021-12-04,Standard,Month-to-month,62,65.11,1,Yes
+C70352,2022-01-31,Standard,Month-to-month,53,59.34,1,Yes
+C70353,2022-06-28,Basic,One year,21,17.12,3,No
+C70354,2023-11-27,Basic,Month-to-month,42,35.69,1,No
+C70355,2022-06-13,Basic,Month-to-month,58,15.12,1,Yes
+C70356,2021-05-11,Basic,Two year,42,23.31,0,No
+C70357,2024-09-24,Basic,Month-to-month,21,27.23,3,Yes
+C70358,2022-06-09,Basic,Month-to-month,54,32.06,2,No
+C70359,2023-06-12,Standard,One year,52,58.33,5,No
+C70360,2022-06-29,Basic,Month-to-month,46,28.09,1,No
+C70361,2023-10-12,Standard,One year,24,48.91,1,No
+C70362,2023-11-28,Basic,Month-to-month,40,14.69,0,No
+C70363,2021-08-30,Basic,One year,43,25.49,2,No
+C70364,2021-07-03,Basic,One year,16,19.32,5,Yes
+C70365,2022-03-02,Standard,One year,66,44.54,1,No
+C70366,2021-05-01,Basic,Month-to-month,43,14.87,1,No
+C70367,2024-05-13,Standard,One year,4,51.08,1,No
+C70368,2024-08-28,Standard,Two year,20,40.18,1,No
+C70369,2021-06-18,Standard,Month-to-month,58,44.22,0,No
+C70370,2022-02-12,Premium,Month-to-month,50,76.92,1,No
+C70371,2024-08-27,Premium,Month-to-month,39,91.46,2,Yes
+C70372,2023-04-17,Basic,Two year,36,28.26,1,No
+C70373,2022-08-22,Standard,Two year,27,71.06,2,No
+C70374,2021-08-12,Basic,Month-to-month,67,13.02,0,No
+C70375,2022-06-30,Basic,Two year,25,19.56,2,No
+C70376,2022-04-26,Standard,Month-to-month,60,62.3,1,No
+C70377,2022-12-22,Standard,One year,5,53.27,0,No
+C70378,2023-06-30,Premium,Month-to-month,38,87.38,3,Yes
+C70379,2022-09-13,Basic,Two year,19,38.67,1,No
+C70380,2021-10-24,Standard,Month-to-month,30,52.29,3,No
+C70381,2022-10-21,Standard,Month-to-month,45,45.75,3,Yes
+C70382,2023-04-19,Basic,One year,5,14.46,2,No
+C70383,2022-08-17,Premium,Month-to-month,7,92.69,1,Yes
+C70384,2024-04-23,Standard,Month-to-month,42,57.44,0,No
+C70385,2023-09-10,Basic,Month-to-month,48,14.03,3,No
+C70386,2024-06-07,Premium,Two year,5,82.12,1,No
+C70387,2022-01-22,Basic,One year,69,29.28,2,No
+C70388,2022-10-31,Basic,Two year,32,29.62,4,No
+C70389,2021-08-22,Basic,One year,70,19.85,2,No
+C70390,2024-07-30,Premium,One year,10,94.98,2,No
+C70391,2022-09-01,Basic,Two year,64,29.57,1,No
+C70392,2024-02-26,Premium,One year,46,75.74,3,No
+C70393,2021-05-04,Standard,One year,58,52.5,2,No
+C70394,2023-09-27,Basic,Month-to-month,58,28.32,1,No
+C70395,2022-09-19,Standard,Month-to-month,13,50.42,1,No
+C70396,2024-05-28,Standard,One year,12,37.89,0,No
+C70397,2022-11-24,Standard,Month-to-month,69,52.74,1,No
+C70398,2021-07-03,Standard,Two year,31,61.02,2,No
+C70399,2024-01-04,Standard,One year,15,67.64,2,No

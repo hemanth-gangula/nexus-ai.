@@ -38,7 +38,7 @@ export interface ForecastCompareOut {
   explanation: string;
 }
 
-export type ModelKind = "forecast" | "anomaly" | "segmentation";
+export type ModelKind = "forecast" | "anomaly" | "segmentation" | "prediction";
 
 export interface MLModelSummary {
   id: string;
@@ -50,7 +50,8 @@ export interface MLModelSummary {
   version: number;
   method: string;
   parameters: Record<string, unknown>;
-  metrics: Record<string, number | null>;
+  // Numbers, except a prediction's "task" (classification | regression).
+  metrics: Record<string, number | string | null>;
   dataset_rows: number;
   note: string;
   created_at: string;
@@ -100,4 +101,54 @@ export interface SegmentationResultOut {
   silhouette_score: number | null;
   silhouette_score_explanation: string;
   cluster_profiles: ClusterProfileOut[];
+}
+
+export type PredictionMethod = "auto" | "logistic_regression" | "linear_regression" | "decision_tree";
+
+export const PREDICTION_METHOD_LABEL: Record<string, string> = {
+  logistic_regression: "Logistic regression",
+  linear_regression: "Linear regression",
+  decision_tree: "Decision tree",
+};
+
+export interface PredictionRequest {
+  target_column: string;
+  feature_columns: string[];
+  method: PredictionMethod;
+  positive_class: string | null;
+}
+
+export interface PredictionScores {
+  accuracy?: number | null;
+  precision?: number | null;
+  recall?: number | null;
+  f1?: number | null;
+  roc_auc?: number | null;
+  mae?: number | null;
+  rmse?: number | null;
+  r2?: number | null;
+}
+
+export interface PredictionResultOut {
+  task: "classification" | "regression";
+  target_column: string;
+  method: string;
+  method_label: string;
+  features_used: string[];
+  features_skipped: { column: string; reason: string }[];
+  rows_used: number;
+  rows_missing_target: number;
+  sampled_from_rows: number | null;
+  train_rows: number;
+  test_rows: number;
+  metrics: PredictionScores;
+  baseline_metrics: PredictionScores;
+  comparison: (PredictionScores & { method: string; label: string; chosen: boolean })[];
+  feature_importance: { column: string; importance: number | null; effect: string | null }[];
+  summary: string;
+  sample_predictions: { row_index: number; actual: string | number; predicted: string | number; probability?: number }[];
+  classes?: string[] | null;
+  positive_class?: string | null;
+  class_counts?: Record<string, number> | null;
+  confusion_matrix?: { labels: string[]; matrix: number[][] } | null;
 }

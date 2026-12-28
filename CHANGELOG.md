@@ -283,3 +283,10 @@
 - Admins can delete any dataset, analysts the ones they uploaded. A dataset that Clean / Transform made other datasets from is deleted after them.
 - Opening a deleted dataset's page (an old link or notification) says it doesn't exist instead of showing empty tabs.
 - New audit action `dataset.deleted`.
+
+## 2026-12-28 — Prediction models
+
+- ML page: new **Prediction** section. Predict a yes/no, a category or a number from the other columns (for example, which customers will leave). Trained on 75% of the rows and tested on the rest against a baseline; shows accuracy, recall, precision and AUC (or average error and R²), the methods tried, the right/wrong counts and what drives the answer.
+- Download every row with its prediction, or score another dataset (for example current customers) with the model.
+- Predictions can be saved to the model registry and compared.
+- Downloads now keep the file name the server gives them (the API exposes `Content-Disposition` to the browser).
