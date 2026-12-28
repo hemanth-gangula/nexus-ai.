@@ -81,7 +81,7 @@ async def test_failed_imports_and_other_organizations(async_client, tmp_path, mo
         params={"organization_id": org},
     )
     rows = _rows(r.text)
-    assert rows[0] == ["Row in file", "Column", "Problem"] and rows[1][0] == "" and "Could not" in rows[1][2]
+    assert rows[0] == ["Row in file", "Column", "Problem"] and rows[1][0] == "" and "isn't an Excel workbook" in rows[1][2]
 
     # Another organization's import is a 404, not a leak.
     other_token, other_org = await register(async_client, "problems3@example.com", "Other Corp")

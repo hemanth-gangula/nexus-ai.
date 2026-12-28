@@ -9,8 +9,8 @@ import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { describeProblems } from "@/lib/import-problems";
 import type { ExcelSheetOut, ImportResultOut } from "@/types/dataset";
 
-// Old .xls files need the xlrd reader, which isn't installed, so only .xlsx is offered.
-const isExcel = (file: File) => /\.xlsx$/i.test(file.name);
+// New (.xlsx) and old (.xls) Excel workbooks can both have several sheets to choose from.
+const isExcel = (file: File) => /\.xlsx?$/i.test(file.name);
 
 export function DatasetUploadDropzone({
   organizationId,
@@ -100,6 +100,7 @@ export function DatasetUploadDropzone({
     accept: {
       "text/csv": [".csv"],
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+      "application/vnd.ms-excel": [".xls"],
     },
   });
 
@@ -192,7 +193,7 @@ export function DatasetUploadDropzone({
           <span className="text-sm">
             <span className="font-medium text-primary">Click to upload</span> or drag and drop
           </span>
-          <span className="mt-1 text-xs text-muted-foreground">CSV or XLSX · for a workbook with several sheets you choose one</span>
+          <span className="mt-1 text-xs text-muted-foreground">CSV, XLSX or XLS · for a workbook with several sheets you choose one</span>
         </>
       )}
     </div>

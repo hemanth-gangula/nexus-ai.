@@ -347,3 +347,8 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
 - Existing evaluation tests (`test_ai_observability_api.py`, `test_rag_golden.py`, 17) pass with the run code moved into `app/services/ai_eval_service.py`.
 - Playwright `ai-observability.spec.ts` (2 passed): schedule Document answers daily at 03:15, the status shows the next run, Data questions stays off, the setting survives a reload, then Off removes it. No model requests.
 
+## 2026-12-28 — Old Excel files (.xls)
+
+- `tests/test_xls_files.py`, 4 tests, with a real Excel 97–2003 workbook (`tests/fixtures/legacy-workbook.xls`, two sheets): sheets listed with sizes; values and dates read correctly (dates as dates, not numbers); the sheets endpoint and the upload with a chosen sheet; preview and KPI totals read the stored `.xls` from that sheet; the date column inferred as datetime and profiled; an `.xlsx` saved with an `.xls` name is read by its content; a CSV or web page with an Excel name fails the import, and the sheets endpoint, with "This file isn't an Excel workbook… save it as .xlsx or CSV".
+- `test_excel_sheets.py` and `test_import_problems.py` updated for the clearer message.
+- Playwright `excel-sheets.spec.ts` (2 passed): the upload box says "CSV, XLSX or XLS"; `legacy-workbook.xls` lists Sales (3 rows · 3 columns · region, revenue, order_date) and Costs; importing shows "Imported 3 rows from sheet Sales", lists "legacy-workbook.xls – Sales", and the dataset page shows the sheet and `order_date`.

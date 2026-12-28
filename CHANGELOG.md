@@ -272,3 +272,7 @@
 - Admins get a notification when a scheduled run passes fewer questions than the run before it, or fails.
 - New setting: `EVAL_SCHEDULE_CHECK_INTERVAL_SECONDS` (default 300). Migration `0023_ai_eval_schedules`.
 
+## 2026-12-28 — Old Excel files (.xls)
+
+- Datasets: old `.xls` workbooks (Excel 97–2003) can be uploaded, with the same sheet picker as `.xlsx`. New backend package: `xlrd==2.0.2` (run `pip install -r requirements.txt`).
+- A file with an Excel name whose content is really a CSV or web page now says "This file isn't an Excel workbook…" and what to do, instead of a technical error.

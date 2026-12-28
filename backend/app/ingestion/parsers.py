@@ -27,11 +27,26 @@ def detect_encoding(raw_bytes: bytes) -> str:
     return encoding
 
 
+NOT_A_WORKBOOK = (
+    "This file isn't an Excel workbook, even though its name ends in .xls or .xlsx. "
+    "Files exported from websites are often a CSV or a web page with an Excel name: "
+    "open it in Excel and save it as .xlsx or CSV, then upload that."
+)
+
+
+def _excel_error(exc: Exception) -> FileParseError:
+    # pandas picks the reader from the file's content (.xlsx -> openpyxl, old .xls -> xlrd),
+    # whatever the name says; when the content is neither it can't pick one.
+    if "format cannot be determined" in str(exc):
+        return FileParseError(NOT_A_WORKBOOK)
+    return FileParseError(f"Could not read Excel file: {exc}")
+
+
 def list_excel_sheets(raw_bytes: bytes) -> list[str]:
     try:
         workbook = pd.ExcelFile(io.BytesIO(raw_bytes))
     except Exception as exc:  # noqa: BLE001 - surfaced as a clear, typed error
-        raise FileParseError(f"Could not read Excel file: {exc}") from exc
+        raise _excel_error(exc) from exc
     return workbook.sheet_names
 
 
@@ -40,7 +55,7 @@ def describe_excel_sheets(raw_bytes: bytes, preview_columns: int = 6) -> list[di
     try:
         frames = pd.read_excel(io.BytesIO(raw_bytes), sheet_name=None)
     except Exception as exc:  # noqa: BLE001
-        raise FileParseError(f"Could not read Excel file: {exc}") from exc
+        raise _excel_error(exc) from exc
     return [
         {
             "name": str(name),

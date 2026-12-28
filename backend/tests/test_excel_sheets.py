@@ -68,7 +68,7 @@ async def test_sheets_endpoint_lists_sheets_and_stores_nothing(async_client, tmp
         "/api/v1/ingestion/sheets", headers=auth(token), data={"organization_id": org},
         files={"file": ("broken.xlsx", b"not a workbook", XLSX)},
     )
-    assert r.status_code == 422 and "Could not read Excel file" in r.json()["detail"]
+    assert r.status_code == 422 and "isn't an Excel workbook" in r.json()["detail"]
 
     # Choosing a sheet is part of uploading, so it needs analyst access like the upload.
     viewer = await add_member(async_client, token, org, "sheets1-viewer@example.com", "viewer")

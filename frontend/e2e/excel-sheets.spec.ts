@@ -33,3 +33,27 @@ test("choosing a sheet from a multi-sheet workbook imports that sheet", async ({
   await expect(page.getByText("supplier").first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("region")).toHaveCount(0);
 });
+
+// Old-format .xls workbooks (Excel 97–2003) go through the same sheet picker.
+test("an old .xls workbook lists its sheets and imports the chosen one", async ({ page }) => {
+  test.setTimeout(120_000);
+  await registerNewAccount(page, uniqueEmail("e2e-xls"));
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: DASHBOARD_TIMEOUT });
+  await page.goto("/dashboard/datasets");
+  await expect(page.getByText("CSV, XLSX or XLS")).toBeVisible();
+
+  await page.getByTestId("dataset-file-input").setInputFiles(path.join(__dirname, "fixtures", "legacy-workbook.xls"));
+  const picker = page.getByTestId("sheet-picker");
+  await expect(picker).toContainText("legacy-workbook.xls has 2 sheets", { timeout: 30_000 });
+  const options = picker.getByTestId("sheet-option");
+  await expect(options.nth(0)).toContainText("3 rows · 3 columns · region, revenue, order_date");
+  await expect(options.nth(1)).toContainText("2 rows · 2 columns · supplier, amount");
+
+  await picker.getByTestId("sheet-import").click();
+  await expect(page.getByText("Imported 3 rows from sheet Sales")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("dataset-row")).toContainText("legacy-workbook.xls – Sales");
+
+  await page.getByTestId("dataset-row").getByRole("link").first().click();
+  await expect(page.getByText("sheet Sales")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("order_date").first()).toBeVisible({ timeout: 20_000 });
+});
