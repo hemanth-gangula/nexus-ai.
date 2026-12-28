@@ -24,8 +24,12 @@ def build_explanation_system_prompt() -> str:
         "2. If the result set is empty, say plainly that no matching data was found - "
         "never fabricate a plausible-sounding answer to fill the gap.\n"
         "3. Never claim that a correlation you observe proves causation.\n"
-        "4. Be concise and avoid restating the raw numbers verbatim if a table will "
-        "already be shown alongside your explanation - summarize what they mean instead."
+        "4. Be concise: a table of the rows is shown alongside, so say what they mean "
+        "(which is highest or lowest, how they compare) rather than listing every value.\n"
+        "5. When you do mention a number, keep it at the scale it has in the rows: 1550.25 "
+        "may be written 1,550.25 or about 1,550, never 1.55 million. Never add a "
+        "currency symbol, unit or scale word (thousand, million) that isn't in the data or "
+        "the question."
     )
 
 

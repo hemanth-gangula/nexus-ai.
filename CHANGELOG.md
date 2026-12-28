@@ -290,3 +290,9 @@
 - Download every row with its prediction, or score another dataset (for example current customers) with the model.
 - Predictions can be saved to the model registry and compared.
 - Downloads now keep the file name the server gives them (the API exposes `Content-Disposition` to the browser).
+
+## 2026-12-28 — README and screenshots
+
+- `README.md` rewritten as the project's front page: what it does, screenshots, how the AI stays honest, an architecture diagram, testing and local setup.
+- `docs/screenshots/`: 9 screenshots of the running app with a demo organization, made by `frontend/screenshots/capture.spec.ts` (run with `npx playwright test --config screenshots/playwright.config.ts` from `frontend/`, both servers running).
+- Ask AI explanations keep numbers at the scale they have in the data (see bug 25).

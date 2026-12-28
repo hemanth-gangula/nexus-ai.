@@ -204,6 +204,14 @@ A verification pass (triggered before continuing further work) found that Module
 
 **Fix**: the shared loader (`app/ingestion/loading.py`) leaves out the same flagged rows for uploaded datasets (`app/ingestion/validation.imported_rows`), and column stats at upload describe those rows. The original file is unchanged; the problems report and the quality profile read it as is (`raw=True`), since they describe the file. Clean / Transform results are kept exactly as their steps produced them. Tests: `tests/test_dataset_row_counts.py`; the e2e problems test checks "2 rows", the profile's "4 rows in the uploaded file" and the analytics total 35.
 
+### 25. Ask AI wrote "1.55 million" for a total of 1,550.25
+
+**Found by**: capturing the README screenshots (2026-12-28). Asked for total revenue by region on `sample-sales.csv`, the explanation said "about $1.55 million", "$4.25 million" and "$5.40 million"; the real totals are 1,550.25, 4,250 and 5,401.25. The number check flagged all three as untraceable ("Automatic checks: 1 of 4 need a look"), so the user was warned, but the sentence was still wrong.
+
+**Root cause**: the explanation prompt told the model to avoid restating the raw numbers verbatim, so it re-expressed them, and it invented a currency and a scale.
+
+**Fix**: `app/ai/prompts.py` now asks for what the rows mean rather than every value, and says a mentioned number keeps its scale (1550.25 may be 1,550.25 or about 1,550, never 1.55 million), with no currency, unit or scale word that isn't in the data or the question. Checked live: the same question now gets "5,401.25 … 1,550.25 … 4,250.0", all 4 checks passed and 100% of numbers traceable.
+
 ### Process note: Playwright cold-start timeouts are environmental, not app bugs
 
 Running a single test via `-g` when no servers are up makes Playwright start `npm run dev` cold, and Next.js dev compiles each route on first visit - registration/automation tests then hit the 30s test timeout. With the backend and frontend already running (`reuseExistingServer: true`), the same test passes in ~19s and the full suite passes 19/19. If a single-test run times out at `goto`/`toHaveURL`, start both servers first before treating it as a bug. Also: `npm run build` writes the same `.next` directory the running `next dev` uses and breaks it (500s). Stop the dev server, `rm -rf .next`, and restart after a production build.

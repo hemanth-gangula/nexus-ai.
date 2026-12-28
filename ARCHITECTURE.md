@@ -1,6 +1,6 @@
 # Architecture
 
-Status: foundational skeleton. Expands as each module lands.
+Status: all modules built (see MASTER_PROGRESS.md). The README has a diagram of how the parts connect.
 
 ## Monorepo
 
