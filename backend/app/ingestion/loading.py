@@ -19,7 +19,7 @@ from app.models.dataset import Dataset
 
 
 def _read_file(dataset: Dataset) -> pd.DataFrame:
-    if dataset.source_type.value == "csv":
+    if dataset.source_type.value != "excel":  # uploads, and database and API imports stored as CSV
         try:
             return pd.read_csv(dataset.storage_path)
         except UnicodeDecodeError:

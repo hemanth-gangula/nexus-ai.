@@ -51,6 +51,14 @@ class Settings(BaseSettings):
     # created a nested backend/backend/app/uploads/ the first time this ran for
     # real against a live upload (see BUG_FIX_LOG.md).
     upload_storage_path: str = Field(default="./app/uploads", alias="UPLOAD_STORAGE_PATH")
+    # Importing from a database or a web API makes the server connect where a
+    # user says. Addresses on private networks (localhost, 10.x, 192.168.x,
+    # cloud metadata at 169.254.x) are refused in production so the server
+    # can't be used to reach its own network; unset means allowed only
+    # outside production, for importing from a database on your own machine.
+    import_allow_private_hosts: bool | None = Field(default=None, alias="IMPORT_ALLOW_PRIVATE_HOSTS")
+    # Most rows one database or API import may bring in.
+    import_max_rows: int = Field(default=500_000, alias="IMPORT_MAX_ROWS")
 
     rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
     # Default for every endpoint, per signed-in user (or per IP when anonymous).
@@ -108,6 +116,12 @@ class Settings(BaseSettings):
     refresh_cookie_secure: bool | None = Field(default=None, alias="REFRESH_COOKIE_SECURE")
     refresh_cookie_samesite: str = Field(default="lax", alias="REFRESH_COOKIE_SAMESITE")
     refresh_cookie_domain: str | None = Field(default=None, alias="REFRESH_COOKIE_DOMAIN")
+
+    @property
+    def private_hosts_allowed(self) -> bool:
+        if self.import_allow_private_hosts is None:
+            return not self.is_production
+        return self.import_allow_private_hosts
 
     @property
     def refresh_cookie_is_secure(self) -> bool:

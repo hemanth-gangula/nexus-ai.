@@ -19,6 +19,7 @@ from app.api.v1.organizations import router as organizations_router
 from app.api.v1.overview import router as overview_router
 from app.api.v1.profiling import router as profiling_router
 from app.api.v1.rag import router as rag_router
+from app.api.v1.remote_import import router as remote_import_router
 from app.api.v1.reports import router as reports_router
 from app.api.v1.report_schedules import router as report_schedules_router
 
@@ -30,6 +31,7 @@ api_router.include_router(organizations_router)
 api_router.include_router(api_keys_router)
 api_router.include_router(invitations_router)
 api_router.include_router(ingestion_router)
+api_router.include_router(remote_import_router)
 api_router.include_router(etl_router)
 api_router.include_router(profiling_router)
 api_router.include_router(analytics_router)

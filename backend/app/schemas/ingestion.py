@@ -93,3 +93,41 @@ class DatasetDeletionImpactOut(BaseModel):
     derived_datasets: list[DerivedDatasetOut]
     # Whether the person asking may delete it: an admin, or the analyst who uploaded it.
     can_delete: bool
+
+
+class PostgresConnectionIn(BaseModel):
+    """A connection string, or the separate fields (which fill in what the
+    string leaves out). Used for one request; never stored."""
+
+    connection_url: str | None = Field(default=None, max_length=2000)
+    host: str | None = Field(default=None, max_length=255)
+    port: int | None = None
+    database: str | None = Field(default=None, max_length=255)
+    username: str | None = Field(default=None, max_length=255)
+    password: str | None = Field(default=None, max_length=1000)
+    sslmode: str | None = Field(default=None, max_length=20)
+
+
+class DatabaseImportRequest(BaseModel):
+    organization_id: uuid.UUID
+    connection: PostgresConnectionIn
+    query: str = Field(..., min_length=1, max_length=20000)
+    dataset_name: str | None = Field(default=None, max_length=255)
+
+
+class ApiImportRequest(BaseModel):
+    organization_id: uuid.UUID
+    url: str = Field(..., min_length=1, max_length=2000)
+    header_name: str | None = Field(default=None, max_length=100)
+    header_value: str | None = Field(default=None, max_length=4000)
+    records_path: str | None = Field(default=None, max_length=255)
+    dataset_name: str | None = Field(default=None, max_length=255)
+
+
+class RemotePreviewOut(BaseModel):
+    source: str
+    columns: list[str]
+    rows: list[dict]
+    # Rows the import would bring in, when known (an API answer is read whole;
+    # a database preview only reads its first rows).
+    total_rows: int | None

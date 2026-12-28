@@ -92,6 +92,16 @@ Status: auth, NL-to-SQL, RAG prompt-injection, and automation-webhook controls a
 - Every action taken with a key is in the audit log under its creator, with the key's prefix. Keys are rate limited per key.
 - The inbound automation webhook accepts an analyst key as an alternative to the HMAC signature. Only a key can run an action (`notify`, `check_alerts`, `generate_report`): actions run as the key's user, in the key's organization, from a fixed allow-list; notification links must stay inside the app. The shared signing secret can only record a request.
 
+### Importing from a database or web API (2026-12-28)
+
+These endpoints make the server connect where a user says, so they are built against server-side request forgery:
+
+- The host is resolved once; if any address is private, loopback, link-local (cloud metadata at 169.254.169.254), shared (100.64/10), multicast or reserved, the import is refused. The connection then goes to that resolved address (`hostaddr` for PostgreSQL; the IP in the URL with the original `Host` header and TLS server name for HTTP), so a DNS answer can't change between the check and the connection. Certificates are still checked against the real name.
+- `IMPORT_ALLOW_PRIVATE_HOSTS` controls this; unset, private addresses are allowed only outside production (to import from a database on your own machine). Leave it unset or `false` in production.
+- PostgreSQL: only host, port, dbname, user, password, sslmode and channel_binding are taken from a connection string. Options that read files on the server (`sslrootcert`, `sslkey`, `service`, `passfile`) or choose another address (`hostaddr`, several hosts, Unix sockets) are dropped or refused. The query must parse as one SELECT, and it runs in a read-only transaction with a 60-second `statement_timeout`.
+- HTTP: GET only, http/https only, no credentials in the URL, redirects not followed, proxies from the environment ignored, 20-second timeout, answers capped at the upload size limit. Header names that would change the request (`Host`, `Content-Length`, …) and values with line breaks are refused.
+- Passwords, connection strings and API headers are used for one request and never stored, logged or written to the audit log. The audit entry records the host, database and query, or the API's host and path without its query string. Analyst role or higher; 20 requests a minute per user.
+
 ## Planned (tracked in MASTER_PROGRESS.md)
 
 - An XSS bug could still read the in-memory access token (30 minutes) of the open tab, but not the refresh token. The CSP reduces that risk.

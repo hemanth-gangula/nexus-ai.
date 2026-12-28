@@ -83,6 +83,16 @@ While uploading, the app detects the file's encoding and each column's type (num
 
 If rows were flagged, the upload message says how many (for example "Flagged: 1 duplicate row, 1 empty row"). **Recent imports**, under the dataset list, shows your last 10 uploads with what was flagged. **Problems (CSV)** downloads a file you can open in Excel: one line per problem, with the row number as it appears in your file (the header is row 1), the problem, and that row's values. Anyone in the organization, viewers included, can download it.
 
+### Import from a database or web API
+Under the upload area, **Import from a database or web API** brings in a table without exporting a file first. Analysts and up can use it.
+
+- **PostgreSQL**: paste the connection string your provider gives you (Neon, Supabase, Amazon RDS: `postgresql://user:password@host:5432/database`), or choose **Fill in host, user and password instead**. Then write the SELECT query that gives the rows you want. The query runs once, read-only, for up to 60 seconds; a query that changes data (DELETE, UPDATE, …) or more than one query is refused. A database user that can only read is safest.
+- **Web API**: give the address, and a header if the API needs a key (for example `Authorization` with `Bearer your-key`, or `X-API-Key`). The app sends one GET request and reads JSON or CSV. It finds the list of records by itself (a plain list, or a list under `data`, `results`, `items` and the like); if the answer has several lists, say which in **Records are under** (for example `data.items`). Nested fields become columns such as `customer.name`.
+
+**Preview** shows the columns and first rows without saving anything. **Import** makes a dataset like an uploaded file: it's profiled, flagged rows are reported, and every tab works on it. Its row says **from PostgreSQL** or **from Web API**, and Recent imports says where it came from. Passwords, connection strings and headers are used for that one import and never saved, so importing fresh data later means importing again. One import brings in at most 500,000 rows.
+
+The server refuses addresses on private networks (such as `localhost` or `192.168.x.x`) in production, so it can only reach public databases and APIs. On your own machine (not production) they're allowed, so you can import from a local database.
+
 Open a dataset to see its tabs: **Profile**, **Clean / Transform**, **Analytics**, **ML**, **Ask AI**, **Reports** and **Alerts**.
 
 ### Delete a dataset

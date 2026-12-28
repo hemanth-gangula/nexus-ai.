@@ -36,6 +36,7 @@ class AuditAction:
     INVITATION_CREATED = "invitation.created"
     INVITATION_REVOKED = "invitation.revoked"
     DATASET_UPLOADED = "dataset.uploaded"
+    DATASET_IMPORTED = "dataset.imported"
     DATASET_DELETED = "dataset.deleted"
     TRANSFORMATION_APPLIED = "dataset.transformation_applied"
     REPORT_GENERATED = "report.generated"

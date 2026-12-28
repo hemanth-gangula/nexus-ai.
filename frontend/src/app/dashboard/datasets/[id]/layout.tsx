@@ -9,6 +9,7 @@ import { DatasetTabs } from "@/components/dataset-tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { SOURCE_LABEL } from "@/types/dataset";
 import type { DatasetOut } from "@/types/dataset";
 
 export default function DatasetLayout({ children }: { children: React.ReactNode }) {
@@ -58,7 +59,7 @@ export default function DatasetLayout({ children }: { children: React.ReactNode 
             </div>
             {dataset && (
               <div className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-                {dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · {dataset.source_type.toUpperCase()}
+                {dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · {SOURCE_LABEL[dataset.source_type]}
                 {dataset.sheet_name && <> · sheet {dataset.sheet_name}</>}
               </div>
             )}

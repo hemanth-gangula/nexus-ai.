@@ -1,3 +1,4 @@
+import re
 import uuid
 
 import pandas as pd
@@ -30,6 +31,8 @@ class IngestionService:
         raw_bytes: bytes,
         dataset_name: str | None = None,
         sheet_name: str | None = None,
+        source_type: DatasetSourceType | None = None,
+        source_label: str | None = None,
     ) -> tuple[Dataset | None, ImportRecord]:
         try:
             df: pd.DataFrame = parse_uploaded_file(filename, raw_bytes, sheet_name=sheet_name)
@@ -61,7 +64,7 @@ class IngestionService:
             organization_id=organization_id,
             created_by_user_id=uploaded_by_user_id,
             name=dataset_name or filename,
-            source_type=_source_type_for_filename(filename),
+            source_type=source_type or _source_type_for_filename(filename),
             original_filename=filename,
             storage_path="",  # filled in after we know the dataset id
             sheet_name=sheet_used,
@@ -96,13 +99,36 @@ class IngestionService:
             valid_rows=validation.valid_rows,
             error_count=validation.error_count,
             error_report=validation.to_report(),
-            message=f"{validation.valid_rows}/{validation.total_rows} rows imported successfully",
+            message=f"{validation.valid_rows}/{validation.total_rows} rows imported successfully"
+            + (f" from {source_label}" if source_label else ""),
         )
         self.datasets.add_import_record(record)
 
         await self.session.commit()
         await self.session.refresh(dataset, attribute_names=["columns"])
         return dataset, record
+
+    async def import_frame(
+        self,
+        organization_id: uuid.UUID,
+        uploaded_by_user_id: uuid.UUID,
+        frame: pd.DataFrame,
+        dataset_name: str,
+        source_type: DatasetSourceType,
+        source_label: str,
+    ) -> tuple[Dataset | None, ImportRecord]:
+        """A table fetched from a database or an API, stored as a CSV and
+        imported exactly like an uploaded one."""
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "-", dataset_name).strip("-.")[:80] or "import"
+        return await self.import_file(
+            organization_id=organization_id,
+            uploaded_by_user_id=uploaded_by_user_id,
+            filename=f"{stem}.csv",
+            raw_bytes=frame.to_csv(index=False).encode("utf-8"),
+            dataset_name=dataset_name,
+            source_type=source_type,
+            source_label=source_label,
+        )
 
     async def preview(self, dataset: Dataset, limit: int = 50) -> dict:
         df = load_dataset_frame(dataset)

@@ -31,6 +31,8 @@ Database: the `vector` extension (pgvector 0.8+) must be available; migration 00
 
 Background jobs inside the API process: `ALERT_CHECK_INTERVAL_SECONDS` (default 900) and `RETENTION_CHECK_INTERVAL_SECONDS` (AI data retention, default 3600) `REPORT_SCHEDULE_CHECK_INTERVAL_SECONDS` (scheduled reports, default 300) and `EVAL_SCHEDULE_CHECK_INTERVAL_SECONDS` (scheduled AI evaluations, default 300). `0` turns one off.
 
+Imports from a database or web API: in production the API refuses private addresses unless `IMPORT_ALLOW_PRIVATE_HOSTS=true`; leave it unset. It needs outbound access to the databases (PostgreSQL port, usually 5432) and APIs people import from. `IMPORT_MAX_ROWS` (default 500,000) caps one import.
+
 Slack alerts: set `DATA_ENCRYPTION_KEY` (any long random string) so saved Slack webhooks don't depend on `JWT_SECRET_KEY`; `SLACK_WEBHOOK_HOSTS` defaults to `hooks.slack.com`. The API needs outbound HTTPS to Slack.
 
 Session cookie settings: `REFRESH_COOKIE_SECURE` (on by default in production; can't be turned off there), `REFRESH_COOKIE_SAMESITE` (`lax` default; `none` only when frontend and API are on different sites and can't be proxied), `REFRESH_COOKIE_DOMAIN` (unset = the API's host only).

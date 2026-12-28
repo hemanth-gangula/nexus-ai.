@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { DatasetDeleteConfirm } from "@/components/dataset-delete";
 import { DatasetUploadDropzone } from "@/components/dataset-upload-dropzone";
+import { RemoteImport } from "@/components/remote-import";
 import { roleAtLeast, useActiveMembership } from "@/lib/roles";
 import { Database, Download, FileSpreadsheet, Trash2 } from "lucide-react";
 
@@ -16,6 +17,7 @@ import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { describeProblems, downloadImportProblems } from "@/lib/import-problems";
 import { timeAgo } from "@/lib/overview";
+import { SOURCE_LABEL } from "@/types/dataset";
 import type { DatasetOut, ImportRecordOut, ImportResultOut } from "@/types/dataset";
 
 export default function DatasetsPage() {
@@ -57,11 +59,14 @@ export default function DatasetsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Datasets"
-        description="Upload CSV or Excel files, then profile, clean, analyze, forecast and query them."
+        description="Upload CSV or Excel files, or import from a database or web API, then profile, clean, analyze, forecast and query them."
       />
 
       {roleAtLeast(membership?.role, "analyst") ? (
-        <DatasetUploadDropzone organizationId={organizationId} onUploaded={handleUploaded} />
+        <>
+          <DatasetUploadDropzone organizationId={organizationId} onUploaded={handleUploaded} />
+          <RemoteImport organizationId={organizationId} onImported={handleUploaded} />
+        </>
       ) : (
         <p className="card-pad text-sm text-muted-foreground" data-testid="upload-not-permitted">
           Your role (viewer) can browse and analyze datasets, but uploading needs the analyst role or higher.
@@ -117,7 +122,11 @@ export default function DatasetsPage() {
                     </span>
                   </div>
                   <div className="mt-0.5 text-xs text-muted-foreground">
-                    {dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · added{" "}
+                    {dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns ·{" "}
+                    {dataset.source_type === "postgres" || dataset.source_type === "api"
+                      ? `from ${SOURCE_LABEL[dataset.source_type]} · `
+                      : ""}
+                    added{" "}
                     {new Date(dataset.created_at).toLocaleDateString()}
                   </div>
                 </div>

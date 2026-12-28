@@ -7,6 +7,23 @@ export interface ColumnOut {
   sample_values: string[];
 }
 
+/** Where a dataset came from, as people say it. */
+export const SOURCE_LABEL: Record<DatasetOut["source_type"], string> = {
+  csv: "CSV",
+  excel: "Excel",
+  postgres: "PostgreSQL",
+  api: "Web API",
+};
+
+/** A database or API import's first rows, before anything is saved. */
+export interface RemotePreviewOut {
+  source: string;
+  columns: string[];
+  rows: Record<string, string | number | boolean | null>[];
+  /** Known for an API answer (read whole); null for a database preview. */
+  total_rows: number | null;
+}
+
 export interface DatasetOut {
   id: string;
   name: string;

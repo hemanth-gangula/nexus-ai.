@@ -10,7 +10,7 @@ Upload spreadsheets and documents, then profile, clean, chart, forecast and pred
 
 | Area | What you get |
 |---|---|
-| **Data import** | CSV and Excel (`.xlsx`, `.xls`) with a sheet picker, encoding detection, schema inference, and duplicate and empty rows flagged with a downloadable problems report |
+| **Data import** | CSV and Excel (`.xlsx`, `.xls`) with a sheet picker, or straight from a PostgreSQL query or a web API (JSON or CSV), previewed first. Encoding detection, schema inference, and duplicate and empty rows flagged with a downloadable problems report |
 | **Profiling** | A quality score (completeness, uniqueness, consistency) and per-column types, missing values, unique counts and outliers |
 | **Clean / Transform** | Filter, fill, tidy text, change types, rename, remove duplicates, group and summarise, and join another dataset. Every step is previewed first, and applying makes a new dataset, so the original is never changed |
 | **Analytics** | KPIs, grouped totals and a chart builder (bar, line, pie, histogram, scatter, box, heatmap, correlation) |
@@ -41,6 +41,7 @@ These are the design choices that matter most:
 - **Read-only SQL, checked by a parser.** The model's SQL is parsed with `sqlglot` and rejected unless it is a single `SELECT` on the allowed dataset. It then runs in DuckDB against that one dataset, never against the application database.
 - **Numbers are checked against the data.** A deterministic check, with no second model acting as judge, looks for every number in an answer in the result rows. It allows for rounding, thousands separators, percentages, totals and shares. Untraceable numbers are flagged in the answer and counted on the observability page. (Writing this README caught a real case: the model wrote "1.55 million" for 1,550.25. The check flagged it, and the explanation prompt now keeps numbers at their real scale.)
 - **Predictions are labelled as predictions.** Agents report facts, predictions and assumptions separately. ML scores are always shown next to a baseline, on rows the model never saw.
+- **Imports can't reach the server's own network.** Database and API imports refuse private addresses in production and connect only to the address they checked. Queries run read-only, and passwords and keys are never stored.
 - **Changes need approval.** The AI can propose a data change, but it is shown first and only saved, as a new dataset, when a person applies it. Automation requests wait for an admin.
 - **Measured over time.** Golden evaluation suites (11 data questions including unsafe requests, and 13 document questions) score the live model, and can run on a schedule.
 
@@ -74,8 +75,8 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_S
 
 ## Testing
 
-- **522 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
-- **45 browser tests** (Playwright) run against the real app and database, including live AI answers.
+- **578 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
+- **47 browser tests** (Playwright) run against the real app and database, including live AI answers.
 - **Type-check and lint** (TypeScript, ESLint) are clean.
 
 Each feature's test runs are recorded with dates in [TEST_EVIDENCE.md](TEST_EVIDENCE.md), and the bugs found along the way, with their root causes, are in [BUG_FIX_LOG.md](BUG_FIX_LOG.md).
@@ -114,7 +115,7 @@ Full setup, including optional email, Slack and n8n: [ENVIRONMENT_SETUP.md](ENVI
 
 ```
 backend/app/
-  api/v1/        REST endpoints (118 routes)
+  api/v1/        REST endpoints (122 routes)
   ingestion/ etl/ profiling/ analytics/ ml/   data features
   ai/ agents/ rag/ ai_eval/ observability/    AI features and their checks
   alerts/ reporting/ automation/ integrations/

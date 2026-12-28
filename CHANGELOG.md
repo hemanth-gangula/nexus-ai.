@@ -296,3 +296,11 @@
 - `README.md` rewritten as the project's front page: what it does, screenshots, how the AI stays honest, an architecture diagram, testing and local setup.
 - `docs/screenshots/`: 9 screenshots of the running app with a demo organization, made by `frontend/screenshots/capture.spec.ts` (run with `npx playwright test --config screenshots/playwright.config.ts` from `frontend/`, both servers running).
 - Ask AI explanations keep numbers at the scale they have in the data (see bug 25).
+
+## 2026-12-28 — Import from PostgreSQL or a web API
+
+- Datasets page: **Import from a database or web API**. Run a read-only SELECT on a PostgreSQL database (connection string or separate fields), or bring in JSON or CSV from an API address with an optional header such as an API key. Preview the first rows, then import: the result becomes a dataset like an uploaded file.
+- JSON answers: the list of records is found automatically (or named with "Records are under"), and nested fields become columns like `customer.name`.
+- Safety: private-network addresses are refused in production (`IMPORT_ALLOW_PRIVATE_HOSTS`), connections go to the address that was checked, queries run read-only with a 60-second limit, answers are capped, and passwords and headers are never stored or logged. Up to `IMPORT_MAX_ROWS` (500,000) rows per import.
+- Endpoints: `POST /ingestion/import/database[/preview]`, `POST /ingestion/import/api[/preview]`. Audit action `dataset.imported`.
+- Datasets from a database or API say "from PostgreSQL" or "from Web API" in the list, and their page header names the source.
