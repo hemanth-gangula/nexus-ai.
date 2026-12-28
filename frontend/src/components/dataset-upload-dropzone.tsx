@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
-import { FileSpreadsheet, UploadCloud } from "lucide-react";
+import { Copy, FileSpreadsheet, UploadCloud } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
 
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
+import { sha256Hex } from "@/lib/file-hash";
 import { describeProblems } from "@/lib/import-problems";
-import type { ExcelSheetOut, ImportResultOut } from "@/types/dataset";
+import { timeAgo } from "@/lib/overview";
+import type { DuplicateDatasetOut, ExcelSheetOut, ImportResultOut } from "@/types/dataset";
 
 // New (.xlsx) and old (.xls) Excel workbooks can both have several sheets to choose from.
 const isExcel = (file: File) => /\.xlsx?$/i.test(file.name);
@@ -19,12 +22,19 @@ export function DatasetUploadDropzone({
   organizationId: string;
   onUploaded: (result: ImportResultOut) => void;
 }) {
-  const [busy, setBusy] = useState<null | "reading" | "uploading">(null);
+  const [busy, setBusy] = useState<null | "reading" | "checking" | "uploading">(null);
   // A workbook with several sheets waits here until the person picks one.
   const [choice, setChoice] = useState<{ file: File; sheets: ExcelSheetOut[]; selected: string } | null>(null);
+  // The same file (and sheet) was uploaded before: wait for the person to choose.
+  const [duplicate, setDuplicate] = useState<{
+    file: File;
+    sheet?: string;
+    sheetCount: number;
+    matches: DuplicateDatasetOut[];
+  } | null>(null);
 
   const upload = useCallback(
-    async (file: File, sheet?: string, sheetCount = 1) => {
+    async (file: File, sheet?: string, sheetCount = 1, knownDuplicate = false) => {
       setBusy("uploading");
       try {
         const formData = new FormData();
@@ -49,10 +59,15 @@ export function DatasetUploadDropzone({
           } else {
             toast.success(`Imported ${data.dataset.row_count} rows from ${source}`);
           }
+          // The check before uploading couldn't run (no Web Crypto): say it afterwards.
+          if (data.duplicates?.length && !knownDuplicate) {
+            toast.info(`This file was already uploaded as ${data.duplicates[0].name}`);
+          }
         } else {
           toast.error(data.import_record.message || "Import failed");
         }
         setChoice(null);
+        setDuplicate(null);
         onUploaded(data);
       } catch (error) {
         toast.error(extractErrorMessage(error));
@@ -63,11 +78,46 @@ export function DatasetUploadDropzone({
     [organizationId, onUploaded]
   );
 
+  // Fingerprint the file here and ask whether it was uploaded before; a check
+  // that fails never stops the upload.
+  const checkThenUpload = useCallback(
+    async (file: File, sheet?: string, sheetCount = 1) => {
+      setBusy("checking");
+      let matches: DuplicateDatasetOut[] = [];
+      try {
+        const sha256 = await sha256Hex(file);
+        if (sha256) {
+          matches = (
+            await apiClient.post<DuplicateDatasetOut[]>("/ingestion/duplicates", {
+              organization_id: organizationId,
+              sha256,
+              size: file.size,
+              sheet_name: sheet ?? null,
+            })
+          ).data;
+        }
+      } catch {
+        matches = [];
+      }
+      if (matches.length > 0) {
+        setBusy(null);
+        setChoice(null);
+        setDuplicate({ file, sheet, sheetCount, matches });
+        return;
+      }
+      await upload(file, sheet, sheetCount);
+    },
+    [organizationId, upload]
+  );
+
   const onDrop = useCallback(
-    async (acceptedFiles: File[]) => {
+    async (acceptedFiles: File[], _rejected: unknown, event: unknown) => {
+      // Clear the file input, or choosing the same file again fires no change and nothing happens.
+      const target = (event as Event | undefined)?.target;
+      if (target instanceof HTMLInputElement) target.value = "";
       const file = acceptedFiles[0];
       if (!file) return;
-      if (!isExcel(file)) return upload(file);
+      if (!isExcel(file)) return checkThenUpload(file);
 
       setBusy("reading");
       let sheets: ExcelSheetOut[];
@@ -87,22 +137,84 @@ export function DatasetUploadDropzone({
       }
       setBusy(null);
       const withData = sheets.filter((s) => s.rows > 0);
-      if (sheets.length <= 1 || withData.length === 0) return upload(file, sheets[0]?.name, sheets.length);
+      if (sheets.length <= 1 || withData.length === 0) return checkThenUpload(file, sheets[0]?.name, sheets.length);
       setChoice({ file, sheets, selected: withData[0].name });
     },
-    [organizationId, upload]
+    [organizationId, checkThenUpload]
   );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     multiple: false,
-    disabled: !!busy || !!choice,
+    disabled: !!busy || !!choice || !!duplicate,
     accept: {
       "text/csv": [".csv"],
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
       "application/vnd.ms-excel": [".xls"],
     },
   });
+
+  if (duplicate) {
+    const { file, sheet, sheetCount, matches } = duplicate;
+    const what = sheet && sheetCount > 1 ? `Sheet ${sheet} of ${file.name}` : file.name;
+    return (
+      <div className="rounded-xl border border-warning/40 bg-card p-5" data-testid="duplicate-warning">
+        <div className="mb-1 flex items-center gap-2 text-sm font-medium">
+          <Copy className="h-4 w-4 text-warning" />
+          <span data-testid="duplicate-title">{what} was already uploaded</span>
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">
+          It has exactly the same content as {matches.length === 1 ? "this dataset" : "these datasets"}. Uploading it
+          again makes another dataset with the same data.
+        </p>
+        <ul className="mb-4 flex flex-col gap-2">
+          {matches.map((m) => (
+            <li
+              key={m.id}
+              data-testid="duplicate-match"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm"
+            >
+              <span className="min-w-0">
+                <span className="font-medium">{m.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {" "}
+                  · {m.row_count.toLocaleString()} rows · uploaded {timeAgo(m.created_at)}
+                  {m.uploaded_by ? ` by ${m.uploaded_by}` : ""}
+                </span>
+              </span>
+              <Link
+                href={`/dashboard/datasets/${m.id}/profile`}
+                className="text-xs text-primary hover:underline"
+                data-testid="duplicate-open"
+              >
+                Open
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn-secondary"
+            data-testid="duplicate-upload-anyway"
+            disabled={busy === "uploading"}
+            onClick={() => upload(file, sheet, sheetCount, true)}
+          >
+            {busy === "uploading" ? "Uploading…" : "Upload anyway"}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            data-testid="duplicate-cancel"
+            disabled={busy === "uploading"}
+            onClick={() => setDuplicate(null)}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (choice) {
     return (
@@ -153,8 +265,8 @@ export function DatasetUploadDropzone({
             type="button"
             className="btn-primary"
             data-testid="sheet-import"
-            disabled={busy === "uploading"}
-            onClick={() => upload(choice.file, choice.selected, choice.sheets.length)}
+            disabled={busy !== null}
+            onClick={() => checkThenUpload(choice.file, choice.selected, choice.sheets.length)}
           >
             {busy === "uploading" ? "Importing…" : `Import ${choice.selected}`}
           </button>
@@ -184,6 +296,8 @@ export function DatasetUploadDropzone({
       </span>
       {busy === "reading" ? (
         <span className="text-sm font-medium">Reading the workbook…</span>
+      ) : busy === "checking" ? (
+        <span className="text-sm font-medium">Checking for an earlier upload…</span>
       ) : busy ? (
         <span className="text-sm font-medium">Uploading and profiling…</span>
       ) : isDragActive ? (

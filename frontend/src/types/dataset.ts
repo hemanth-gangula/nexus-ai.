@@ -59,10 +59,22 @@ export interface ImportRecordOut {
   problem_counts: { duplicate: number; empty: number; other: number };
 }
 
+/** A dataset already made from the same file (and, for a workbook, the same sheet). */
+export interface DuplicateDatasetOut {
+  id: string;
+  name: string;
+  sheet_name: string | null;
+  row_count: number;
+  created_at: string;
+  uploaded_by: string | null;
+}
+
 export interface ImportResultOut {
   dataset: DatasetOut | null;
   import_record: ImportRecordOut;
   error_report: { row_index: number; column: string | null; message: string }[];
+  /** Other datasets made from the same file, newest first. */
+  duplicates: DuplicateDatasetOut[];
 }
 
 /** What deleting a dataset takes with it (GET /ingestion/datasets/{id}/deletion-impact). */

@@ -63,10 +63,31 @@ class ImportRecordOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class DuplicateDatasetOut(BaseModel):
+    """A dataset already made from the same file."""
+
+    id: uuid.UUID
+    name: str
+    sheet_name: str | None
+    row_count: int
+    created_at: datetime
+    uploaded_by: str | None
+
+
+class DuplicateCheckRequest(BaseModel):
+    organization_id: uuid.UUID
+    sha256: str = Field(..., pattern=r"^[0-9a-fA-F]{64}$")
+    # The file's size in bytes, so older uploads of that size can be fingerprinted.
+    size: int | None = Field(default=None, ge=0)
+    sheet_name: str | None = Field(default=None, max_length=255)
+
+
 class ImportResultOut(BaseModel):
     dataset: DatasetOut | None
     import_record: ImportRecordOut
     error_report: list[dict]
+    # Other datasets made from the same file (and sheet), newest first.
+    duplicates: list[DuplicateDatasetOut] = []
 
 
 class DatasetPreviewOut(BaseModel):

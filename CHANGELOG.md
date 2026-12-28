@@ -315,3 +315,10 @@
 - Each chart has a caption with the range, median, outliers (only the side they're on) and missing values. Hover a bar for its count and share; **Show as table** lists the numbers.
 - API: each profiled column has a `distribution`, and numeric statistics have `outlier_low` and `outlier_high`.
 - The README's Profile screenshot now shows the charts.
+
+## 2026-12-28 — Warning before uploading the same file twice
+
+- If a file with exactly the same content is already a dataset, the upload box asks first. It names the dataset, its rows, and when and by whom it was uploaded, and offers **Open**, **Upload anyway** or **Cancel**. The check compares content, not names. For a workbook only the same sheet counts. Clean / Transform results don't count.
+- The file is fingerprinted (SHA-256) in the browser, so a large file isn't sent just to be checked. Datasets keep the fingerprint (`content_sha256`, migration 0024). Older uploads are fingerprinted when a file of the same size is checked.
+- API: `POST /ingestion/duplicates`, and the upload response lists `duplicates`.
+- Fixed: choosing the same file again in the upload box did nothing.

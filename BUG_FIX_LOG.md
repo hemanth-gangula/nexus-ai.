@@ -212,6 +212,14 @@ A verification pass (triggered before continuing further work) found that Module
 
 **Fix**: `app/ai/prompts.py` now asks for what the rows mean rather than every value, and says a mentioned number keeps its scale (1550.25 may be 1,550.25 or about 1,550, never 1.55 million), with no currency, unit or scale word that isn't in the data or the question. Checked live: the same question now gets "5,401.25 … 1,550.25 … 4,250.0", all 4 checks passed and 100% of numbers traceable.
 
+### 26. Choosing the same file again in the upload box did nothing
+
+**Found**: while writing the duplicate-upload browser test (2026-12-28). After uploading a file, picking that same file again made no request at all: no upload and no message.
+
+**Root cause**: the hidden file input kept the last file as its value. Choosing an identical file doesn't change the value, so the browser fires no change event, and the upload never starts.
+
+**Fix**: `components/dataset-upload-dropzone.tsx` clears the input's value as soon as a file is picked, so the next pick (the same file or another) always registers. `e2e/duplicate-uploads.spec.ts` picks the same file four times in a row.
+
 ### Process note: Playwright cold-start timeouts are environmental, not app bugs
 
 Running a single test via `-g` when no servers are up makes Playwright start `npm run dev` cold, and Next.js dev compiles each route on first visit - registration/automation tests then hit the 30s test timeout. With the backend and frontend already running (`reuseExistingServer: true`), the same test passes in ~19s and the full suite passes 19/19. If a single-test run times out at `goto`/`toHaveURL`, start both servers first before treating it as a bug. Also: `npm run build` writes the same `.next` directory the running `next dev` uses and breaks it (500s). Stop the dev server, `rm -rf .next`, and restart after a production build.

@@ -19,6 +19,8 @@ from app.schemas.ingestion import (
     DatasetDeletionImpactOut,
     DatasetOut,
     DatasetPreviewOut,
+    DuplicateCheckRequest,
+    DuplicateDatasetOut,
     ExcelSheetOut,
     ImportRecordOut,
     ImportResultOut,
@@ -62,16 +64,50 @@ async def upload_dataset(
         sheet_name=sheet_name,
     )
 
+    duplicates = []
     if dataset is not None:
         await AuditService(session).record_and_commit(
             organization_id, AuditAction.DATASET_UPLOADED, current_user, "dataset", dataset.id,
             {"name": dataset.name, "filename": file.filename, "rows": dataset.row_count}, meta,
         )
+        # Said after the fact too, for API clients that don't check first.
+        duplicates = _duplicates_out(
+            await service.find_duplicates(
+                organization_id, dataset.content_sha256, sheet_name=dataset.sheet_name, exclude_id=dataset.id
+            )
+        )
     return ImportResultOut(
         dataset=DatasetOut.model_validate(dataset) if dataset else None,
         import_record=ImportRecordOut.model_validate(record),
         error_report=record.error_report,
+        duplicates=duplicates,
     )
+
+
+def _duplicates_out(found) -> list[DuplicateDatasetOut]:
+    return [
+        DuplicateDatasetOut(
+            id=d.id, name=d.name, sheet_name=d.sheet_name, row_count=d.row_count,
+            created_at=d.created_at, uploaded_by=uploader,
+        )
+        for d, uploader in found
+    ]
+
+
+@router.post("/duplicates", response_model=list[DuplicateDatasetOut])
+async def find_duplicate_uploads(
+    body: DuplicateCheckRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Before uploading: datasets already made from a file with this SHA-256
+    (and, for a workbook, this sheet). The browser fingerprints the file, so
+    a large file isn't sent twice. Analyst+, like uploading."""
+    require_org_role(current_user, body.organization_id, OrgRole.ANALYST)
+    found = await IngestionService(session).find_duplicates(
+        body.organization_id, body.sha256, size=body.size, sheet_name=body.sheet_name
+    )
+    return _duplicates_out(found)
 
 
 @router.post("/sheets", response_model=list[ExcelSheetOut])

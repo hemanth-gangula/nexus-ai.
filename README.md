@@ -10,7 +10,7 @@ Upload spreadsheets and documents, then profile, clean, chart, forecast and pred
 
 | Area | What you get |
 |---|---|
-| **Data import** | CSV and Excel (`.xlsx`, `.xls`) with a sheet picker, or straight from a PostgreSQL query or a web API (JSON or CSV), previewed first. Encoding detection, schema inference, and duplicate and empty rows flagged with a downloadable problems report |
+| **Data import** | CSV and Excel (`.xlsx`, `.xls`) with a sheet picker, or straight from a PostgreSQL query or a web API (JSON or CSV), previewed first. Encoding detection, schema inference, duplicate and empty rows flagged with a downloadable problems report, and a warning before the same file is uploaded twice |
 | **Profiling** | A quality score (completeness, uniqueness, consistency), per-column types, missing values, unique counts and outliers, and a chart of how every column's values are spread (histograms, date timelines, top values) |
 | **Clean / Transform** | Filter, fill, tidy text, change types, rename, remove duplicates, group and summarise, and join another dataset. Every step is previewed first, and applying makes a new dataset, so the original is never changed |
 | **Analytics** | KPIs, grouped totals and a chart builder (bar, line, pie, histogram, scatter, box, heatmap, correlation) |
@@ -75,8 +75,8 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_S
 
 ## Testing
 
-- **591 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
-- **48 browser tests** (Playwright) run against the real app and database, including live AI answers.
+- **596 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
+- **49 browser tests** (Playwright) run against the real app and database, including live AI answers.
 - **Type-check and lint** (TypeScript, ESLint) are clean.
 
 Each feature's test runs are recorded with dates in [TEST_EVIDENCE.md](TEST_EVIDENCE.md), and the bugs found along the way, with their root causes, are in [BUG_FIX_LOG.md](BUG_FIX_LOG.md).
@@ -115,7 +115,7 @@ Full setup, including optional email, Slack and n8n: [ENVIRONMENT_SETUP.md](ENVI
 
 ```
 backend/app/
-  api/v1/        REST endpoints (122 routes)
+  api/v1/        REST endpoints (125 routes)
   ingestion/ etl/ profiling/ analytics/ ml/   data features
   ai/ agents/ rag/ ai_eval/ observability/    AI features and their checks
   alerts/ reporting/ automation/ integrations/

@@ -1,7 +1,7 @@
 import enum
 import uuid
 
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -25,6 +25,7 @@ class DatasetStatus(str, enum.Enum):
 
 class Dataset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "datasets"
+    __table_args__ = (Index("ix_datasets_org_content_sha256", "organization_id", "content_sha256"),)
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False, index=True
@@ -38,6 +39,10 @@ class Dataset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     # Excel only: the sheet the data was imported from (the stored file is the whole workbook).
     sheet_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # SHA-256 of the uploaded file (hex), to warn before the same file is uploaded
+    # again. NULL for Clean / Transform results and for datasets from before it
+    # existed (filled in on demand by IngestionService.find_duplicates).
+    content_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status: Mapped[DatasetStatus] = mapped_column(
         SAEnum(DatasetStatus, values_callable=enum_values), nullable=False, default=DatasetStatus.PROCESSING
     )

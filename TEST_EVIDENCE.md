@@ -406,3 +406,25 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
   - Type-check and lint: clean.
   - The dataset-driven workflows group: 10/10.
   - README screenshots regenerated, including one live Ask AI answer with all 4 checks passed.
+
+## 2026-12-28 — Warning before uploading the same file twice
+
+- `tests/test_duplicate_uploads.py`, 5 tests:
+  - The same file is found before uploading (name, 3 rows, uploader), and after uploading anyway the upload response names the earlier dataset. Different content under the same name isn't a duplicate.
+  - A workbook is a duplicate only for the same sheet: Costs after Sales goes through.
+  - An upload with no fingerprint (from before migration 0024) is found once its size is given, and gets its fingerprint stored.
+  - Clean / Transform results and deleted datasets aren't duplicates.
+  - Other organizations never see the file, viewers get 403, and a malformed hash gets 422.
+- Playwright `e2e/duplicate-uploads.spec.ts` (passed):
+  - The same CSV again: "sample-sales.csv was already uploaded", naming it with "10 rows · uploaded …s ago by E2E Tester", and nothing uploaded.
+  - Cancel goes back to the upload box. Upload anyway makes a second dataset, with no second message.
+  - A third try lists both; Open goes to the dataset's page.
+  - A different file goes straight through.
+  - legacy-workbook.xls: Sales, then Costs, import without a warning; Sales again says "Sheet Sales of legacy-workbook.xls was already uploaded".
+- Writing this test found bug #26: choosing the same file twice in a row did nothing. Fixed.
+- The warning looked right in dark and light mode (screenshots).
+- Migration 0024 applied to Neon (`alembic current`: `0024_dataset_content_hash (head)`).
+- Regression:
+  - Backend suite: **596 passed**.
+  - Type-check and lint: clean.
+  - Other upload browser tests: 6/6 (`excel-sheets`, `import-problems`, `dataset-joins`, `dataset-delete`, `ml-prediction`).
