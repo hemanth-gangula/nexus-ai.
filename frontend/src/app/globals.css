@@ -14,6 +14,8 @@
   --border: 228 228 236;
   --accent: 242 241 250;
   --primary: 108 84 236;
+  /* Chart bars: one series. Validated against the card surface (dataviz checks). */
+  --chart-bar: 108 84 236;
   --primary-foreground: 255 255 255;
   --teal: 13 148 136;
   --sky: 2 132 199;
@@ -36,6 +38,8 @@
   --border: 33 33 46;
   --accent: 25 24 38;
   --primary: 157 139 255;
+  /* A step deeper than --primary: inside the dark-mode lightness band for chart marks. */
+  --chart-bar: 148 128 250;
   --primary-foreground: 10 10 16;
   --teal: 45 212 191;
   --sky: 56 189 248;

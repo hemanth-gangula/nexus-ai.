@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 
+import { ColumnDistributions } from "@/components/column-distributions";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import type { DatasetProfileOut } from "@/types/profiling";
@@ -93,6 +94,8 @@ export default function DatasetProfilePage() {
           </tbody>
         </table>
       </div>
+
+      <ColumnDistributions columns={profile.columns} />
     </div>
   );
 }

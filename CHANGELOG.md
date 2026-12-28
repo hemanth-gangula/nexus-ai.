@@ -304,3 +304,14 @@
 - Safety: private-network addresses are refused in production (`IMPORT_ALLOW_PRIVATE_HOSTS`), connections go to the address that was checked, queries run read-only with a 60-second limit, answers are capped, and passwords and headers are never stored or logged. Up to `IMPORT_MAX_ROWS` (500,000) rows per import.
 - Endpoints: `POST /ingestion/import/database[/preview]`, `POST /ingestion/import/api[/preview]`. Audit action `dataset.imported`.
 - Datasets from a database or API say "from PostgreSQL" or "from Web API" in the list, and their page header names the source.
+
+## 2026-12-28 — Column charts on the Profile page
+
+- Profile page: **How the values are spread**, one small chart per column:
+  - Numbers: round ranges, or one bar per value when there are only a few different values.
+  - Dates: by day, month, year or decade, with empty periods shown as gaps.
+  - Text and true/false: top values with counts.
+  - Names and IDs: no chart.
+- Each chart has a caption with the range, median, outliers (only the side they're on) and missing values. Hover a bar for its count and share; **Show as table** lists the numbers.
+- API: each profiled column has a `distribution`, and numeric statistics have `outlier_low` and `outlier_high`.
+- The README's Profile screenshot now shows the charts.

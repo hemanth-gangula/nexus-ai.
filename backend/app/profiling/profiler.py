@@ -1,5 +1,6 @@
 import pandas as pd
 
+from app.profiling.distribution import column_distribution
 from app.profiling.quality_score import compute_quality_score
 
 
@@ -33,6 +34,7 @@ def profile_column(series: pd.Series, inferred_type: str) -> dict:
         "unique_count": int(series.nunique(dropna=True)),
         "cardinality_ratio": round(series.nunique(dropna=True) / len(series), 4) if len(series) else 0.0,
         "type_match_rate": _type_match_rate(series, inferred_type),
+        "distribution": column_distribution(series, inferred_type),
     }
 
     if inferred_type in ("integer", "float") and not non_null.empty:
@@ -48,6 +50,9 @@ def profile_column(series: pd.Series, inferred_type: str) -> dict:
                 "median": round(float(numeric.median()), 4),
                 "std_dev": round(float(numeric.std()) if len(numeric) > 1 else 0.0, 4),
                 "outlier_count": int(outlier_mask.sum()),
+                # Values below the first or above the second count as outliers.
+                "outlier_low": round(float(q1 - 1.5 * iqr), 4),
+                "outlier_high": round(float(q3 + 1.5 * iqr), 4),
             }
 
     return profile

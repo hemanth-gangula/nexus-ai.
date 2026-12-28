@@ -49,10 +49,12 @@ test("README screenshots", async ({ page }) => {
   await page.mouse.move(0, 0);
   await shot(page, "03-datasets");
 
-  // Profile: the quality score and its breakdown.
+  // Profile: how each column's values are spread.
   await datasetTab(page, "customers-churn.csv", "view-profile-link");
   await expect(page.getByTestId("quality-score")).toBeVisible();
-  await shot(page, "04-profile");
+  const spread = page.getByTestId("column-distributions");
+  await expect(spread.getByTestId("column-distribution")).toHaveCount(8);
+  await shotAt(page, spread, "04-profile");
 
   // Analytics: a KPI with its chart, then the chart builder.
   await datasetTab(page, "sample-sales.csv", "view-analytics-link");

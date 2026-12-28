@@ -47,7 +47,8 @@ FastAPI skeleton, async SQLAlchemy engine, fresh Next.js 15/React 19/TS/Tailwind
 ### Module 3 — Data Profiling & Quality
 - Backend: column-level profiling (null %, cardinality, numeric stats incl. IQR-based outlier detection, type-match rate), dataset-level summary, and an **explainable** quality score — overall score is the average of three named, independently-inspectable sub-scores (completeness, uniqueness, consistency), each returned with a plain-English explanation of how it was calculated (per spec: "Make the quality score explainable"). Endpoint: `GET /profiling/datasets/{id}`.
 - Frontend: `/dashboard/datasets/[id]/profile` page showing the score breakdown and a per-column stats table, linked from the dataset list.
-- **Not done yet**: distribution histograms/visual charts (Module 4 territory), column-level drill-down UI, profiling history/trends over time.
+- **Column distributions (2026-12-28)**: `app/profiling/distribution.py` adds a `distribution` to every profiled column: value bars, round-edged histograms, date timelines with gaps kept, top values, or none for ID-like text. The Profile page has "How the values are spread": a small chart per column (one validated bar colour per theme, 24px bars, 2px gaps, hover tooltip with count and share, Show as table) and a caption with range, median, outliers and missing values. Tests: `tests/test_profile_distribution.py` (13), `e2e/profile-distributions.spec.ts`.
+- **Not done yet**: column-level drill-down UI, profiling history/trends over time.
 - Tests: 6 unit + 3 integration = 9 backend tests, all passing. Browser-verified against the live Neon database: viewing a dataset's quality profile shows the explainable score breakdown (see `e2e/dataset-upload.spec.ts`).
 
 ### Module 4 — Analytics & BI

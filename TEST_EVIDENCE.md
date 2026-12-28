@@ -386,3 +386,23 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
   - `excel-sheets` (2) and `import-problems`: passed.
   - `dataset-delete`: passed on a rerun. Its first run timed out on "Deleting…" while the full backend suite ran in parallel.
   - The first rerun of `remote-import` failed at registration: Neon took 32–42 s to register, past the app's 15 s request timeout. Run again once Neon was answering normally, both tests passed.
+
+## 2026-12-28 — Column charts on the Profile page
+
+- `tests/test_profile_distribution.py`, 13 tests:
+  - Numbers: whole numbers with few values get one bar each, sorted, with missing left out. 0–72 gets bins "0–9" … "70–79" with counts adding up, and a maximum on an edge stays in the last bin ("40–50", 11). 400 decimals get "0 to under 5" … "100 to 105", with 5.0 counted in "5 to under 10". A single value is one bar; no values gives `empty`.
+  - Dates: by day with a gap day at 0, by month (Jan 2021 to Oct 2024 is 46 bars), by year (37), by decade (11). Time zones, mixed formats and unparseable text are handled.
+  - Text: the top 10 plus what the remaining 4 values cover (8 rows). 400 IDs give `mostly_unique` with no bins. True/false works, and long labels are cut to 60 characters.
+  - API: the profile returns a distribution per column and the outlier limits.
+- Playwright `e2e/profile-distributions.spec.ts` (passed) on `customers-churn.csv`:
+  - 8 charts. The ID column says "400 different values, most appearing once (like a name or ID)" and has no bars.
+  - `signup_date`: "Jan 2021 to Oct 2024, by month", 46 bars.
+  - `contract`: Month-to-month 190, One year 125, Two year 85.
+  - `support_calls`: "0 to 6, median 1 · 32 outliers (above 3.5)", 7 bars. Hovering value 1 shows "1 · 141 rows (35%)", and hovering the first `monthly_charges` bar shows "5 to under 10".
+  - Show as table: "Month-to-month 190 48%" and 46 month rows.
+- Looked at in dark and light mode (screenshots). The bar colours passed the palette validator: `#6c54ec` on white, and `#9480fa` on the dark card (the brand `#9d8bff` is just outside the dark lightness band).
+- Regression:
+  - Backend suite: **591 passed**.
+  - Type-check and lint: clean.
+  - The dataset-driven workflows group: 10/10.
+  - README screenshots regenerated, including one live Ask AI answer with all 4 checks passed.

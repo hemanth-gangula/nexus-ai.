@@ -110,6 +110,14 @@ An old link to a deleted dataset says "This dataset doesn't exist".
 
 Below the score, a table shows each column's type, % missing, number of distinct values and outliers.
 
+**How the values are spread** has a small chart for every column:
+- **Numbers** are counted in round ranges, such as 0–9 and 10–19, or "5 to under 10" for decimals. A number column with only a few different values, such as a count of support calls, gets one bar per value. The line above the chart gives the range, the median and any outliers, for example "32 outliers (above 3.5)".
+- **Dates** are counted by day, month, year or decade, depending on how far they span. Periods with no rows stay in as gaps, so missing months stand out.
+- **Text and true/false** show the most common values, largest first, with counts. With more than 10 values, the line above says how many rows the rest cover.
+- **Names and IDs**, where nearly every value is different, get no chart, because every bar would be 1. The line says so.
+
+Missing values aren't drawn. The line above each chart says how many there are. Hover a bar to see its count and share of rows. **Show as table** lists the same numbers.
+
 ### Clean / Transform
 Build a list of cleaning steps, preview them, then apply them. Each step reads like a sentence you fill in:
 

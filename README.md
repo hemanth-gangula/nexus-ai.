@@ -11,7 +11,7 @@ Upload spreadsheets and documents, then profile, clean, chart, forecast and pred
 | Area | What you get |
 |---|---|
 | **Data import** | CSV and Excel (`.xlsx`, `.xls`) with a sheet picker, or straight from a PostgreSQL query or a web API (JSON or CSV), previewed first. Encoding detection, schema inference, and duplicate and empty rows flagged with a downloadable problems report |
-| **Profiling** | A quality score (completeness, uniqueness, consistency) and per-column types, missing values, unique counts and outliers |
+| **Profiling** | A quality score (completeness, uniqueness, consistency), per-column types, missing values, unique counts and outliers, and a chart of how every column's values are spread (histograms, date timelines, top values) |
 | **Clean / Transform** | Filter, fill, tidy text, change types, rename, remove duplicates, group and summarise, and join another dataset. Every step is previewed first, and applying makes a new dataset, so the original is never changed |
 | **Analytics** | KPIs, grouped totals and a chart builder (bar, line, pie, histogram, scatter, box, heatmap, correlation) |
 | **Machine learning** | **Prediction**: classification and regression (for example churn), scored on held-out rows against a baseline, with the drivers explained and predictions downloadable for new rows. **Forecasting** with backtests, **anomaly detection** and **segmentation**. A model registry keeps versions you can compare |
@@ -28,7 +28,7 @@ Upload spreadsheets and documents, then profile, clean, chart, forecast and pred
 | | |
 |---|---|
 | ![Overview](docs/screenshots/02-overview.png) **Overview**: workspace activity and AI usage | ![Datasets](docs/screenshots/03-datasets.png) **Datasets**: import, then open any tool |
-| ![Profile](docs/screenshots/04-profile.png) **Profile**: quality score and column stats | ![Analytics](docs/screenshots/05-analytics.png) **Analytics**: KPIs and the chart builder |
+| ![Profile](docs/screenshots/04-profile.png) **Profile**: how every column's values are spread | ![Analytics](docs/screenshots/05-analytics.png) **Analytics**: KPIs and the chart builder |
 | ![Prediction](docs/screenshots/06-prediction.png) **Prediction**: churn model against a baseline, with drivers | ![Clean / Transform](docs/screenshots/07-clean-transform.png) **Clean / Transform**: preview before applying |
 | ![AI observability](docs/screenshots/09-ai-observability.png) **AI observability**: quality, speed and usage | ![Landing page](docs/screenshots/01-landing.png) **Landing page** |
 
@@ -75,8 +75,8 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_S
 
 ## Testing
 
-- **578 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
-- **47 browser tests** (Playwright) run against the real app and database, including live AI answers.
+- **591 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
+- **48 browser tests** (Playwright) run against the real app and database, including live AI answers.
 - **Type-check and lint** (TypeScript, ESLint) are clean.
 
 Each feature's test runs are recorded with dates in [TEST_EVIDENCE.md](TEST_EVIDENCE.md), and the bugs found along the way, with their root causes, are in [BUG_FIX_LOG.md](BUG_FIX_LOG.md).

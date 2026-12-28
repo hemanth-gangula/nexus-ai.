@@ -45,6 +45,14 @@ Interactive docs are always available at `/api/docs` once the backend is running
 
 ### Profiling (`/api/v1/profiling`)
 - `GET /profiling/datasets/{id}?organization_id=` — re-reads the dataset's stored file and returns row/column counts, duplicate-row count, per-column statistics (nulls, cardinality, numeric min/max/mean/median/std-dev, IQR-based outlier count, type-match rate), and an explainable quality score: `{overall_score, components: {completeness, uniqueness, consistency}}`, each component carrying a human-readable explanation of how it was computed.
+  - Each column has `distribution: {kind, bins: [{label, count, start, end}], other_count, other_values, period}` (missing values left out):
+    - `values`: one bin per value, for numbers with up to 20 different values (whole numbers) or 12 (decimals).
+    - `histogram`: about √n equal bins (5–20) with round edges. Whole-number labels say which values they hold (`0–9`); decimal labels say which side an edge goes (`5 to under 10`, the last `100 to 105`). `start`/`end` are the edges.
+    - `timeline`: dates by `period` day (spans up to 62 days), month (up to 5 years), year (up to 60 years) or decade, with empty periods as 0.
+    - `top_values`: the 10 most common text or true/false values, largest first; `other_count` rows hold the remaining `other_values` values.
+    - `mostly_unique`: text with over 50 values that are more than half different; no bins, and `other_values` is the number of different values.
+    - `empty`: no values.
+  - Numeric `statistics` also have `outlier_low` and `outlier_high`, the IQR limits outside which values count as outliers.
 
 ### Analytics (`/api/v1/analytics`)
 - `GET /analytics/datasets/{id}/summary?organization_id=` — descriptive statistics (mean/std/quartiles/skew) per numeric column, plus a full correlation matrix.
