@@ -28,3 +28,38 @@ export interface KpiResultOut {
 export interface ChartOut {
   figure: { data: unknown[]; layout?: Record<string, unknown> };
 }
+
+export interface KpiSettings {
+  metric_column: string;
+  groupby_column?: string | null;
+  date_column?: string | null;
+}
+
+export interface ChartSettings {
+  chart_type: string;
+  x?: string | null;
+  y?: string | null;
+  color?: string | null;
+  nbins?: number | null;
+  agg?: string | null;
+}
+
+export type SavedAnalysisOut = {
+  id: string;
+  dataset_id: string;
+  dataset_name: string;
+  name: string;
+  note: string;
+  created_by_user_id: string;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  /** Whoever saved it, or an admin, may rename or delete it. */
+  can_edit: boolean;
+} & ({ kind: "kpi"; settings: KpiSettings } | { kind: "chart"; settings: ChartSettings });
+
+export interface SavedAnalysesOut {
+  saved: SavedAnalysisOut[];
+  /** Saved on other datasets, but every column they use is in this one too. */
+  from_other_datasets: SavedAnalysisOut[];
+}

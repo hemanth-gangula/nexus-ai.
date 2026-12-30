@@ -1,4 +1,6 @@
-from typing import Any
+import uuid
+from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -63,3 +65,38 @@ class ChartRequest(BaseModel):
 
 class ChartOut(BaseModel):
     figure: dict[str, Any]
+
+
+class SaveAnalysisRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    note: str = Field(default="", max_length=500)
+    kind: Literal["kpi", "chart"]
+    # A KpiRequest for "kpi", a ChartRequest for "chart".
+    settings: dict[str, Any]
+
+
+class UpdateAnalysisRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class SavedAnalysisOut(BaseModel):
+    id: uuid.UUID
+    dataset_id: uuid.UUID
+    dataset_name: str
+    name: str
+    note: str
+    kind: str
+    settings: dict[str, Any]
+    created_by_user_id: uuid.UUID
+    created_by_name: str | None
+    created_at: datetime
+    updated_at: datetime
+    # The person asking may rename or delete it: whoever saved it, or an admin.
+    can_edit: bool
+
+
+class SavedAnalysesOut(BaseModel):
+    saved: list[SavedAnalysisOut]
+    # Saved on other datasets, but every column they use is in this one too.
+    from_other_datasets: list[SavedAnalysisOut]

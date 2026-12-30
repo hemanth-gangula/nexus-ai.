@@ -29,6 +29,7 @@ from app.models import (  # noqa: F401
     rag_evaluation,
     refresh_token,
     report,
+    saved_analysis,
     user,
     workflow,
 )

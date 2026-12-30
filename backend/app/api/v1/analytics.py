@@ -12,9 +12,22 @@ from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
-from app.schemas.analytics import ChartOut, ChartRequest, DatasetSummaryOut, KpiRequest, KpiResultOut
+from app.schemas.analytics import (
+    ChartOut,
+    ChartRequest,
+    DatasetSummaryOut,
+    KpiRequest,
+    KpiResultOut,
+    SaveAnalysisRequest,
+    SavedAnalysesOut,
+    SavedAnalysisOut,
+    UpdateAnalysisRequest,
+)
 from app.models.membership import OrgRole
-from app.security.rbac import require_org_role
+from app.models.saved_analysis import SavedAnalysis
+from app.security.rbac import require_org_role, role_at_least
+from app.services.audit_service import AuditAction, AuditService, RequestMeta, get_request_meta
+from app.services.saved_analysis_service import AnalysisInputError, DuplicateAnalysisNameError, SavedAnalysisService
 from app.ingestion.loading import load_dataset_frame
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -91,3 +104,138 @@ async def dataset_chart(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
     return ChartOut(figure=figure)
+
+
+# --- Saved analyses ---------------------------------------------------------
+
+
+def _may_edit(current_user: User, membership, analysis: SavedAnalysis) -> bool:
+    """Whoever saved it (still an analyst or above), or an admin."""
+    if role_at_least(membership.role, OrgRole.ADMIN):
+        return True
+    return role_at_least(membership.role, OrgRole.ANALYST) and analysis.created_by_user_id == current_user.id
+
+
+def _analysis_out(analysis: SavedAnalysis, dataset_name: str, user_name: str | None, can_edit: bool) -> SavedAnalysisOut:
+    return SavedAnalysisOut(
+        id=analysis.id,
+        dataset_id=analysis.dataset_id,
+        dataset_name=dataset_name,
+        name=analysis.name,
+        note=analysis.note,
+        kind=analysis.kind,
+        settings=analysis.settings,
+        created_by_user_id=analysis.created_by_user_id,
+        created_by_name=user_name,
+        created_at=analysis.created_at,
+        updated_at=analysis.updated_at,
+        can_edit=can_edit,
+    )
+
+
+@router.get("/datasets/{dataset_id}/saved", response_model=SavedAnalysesOut)
+async def list_saved_analyses(
+    dataset_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """This dataset's saved analyses, and those saved on other datasets that
+    use only columns this one has too (so they can be run here)."""
+    membership = require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
+    if dataset is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+    own, others = await SavedAnalysisService(session).for_dataset(organization_id, dataset)
+    return SavedAnalysesOut(
+        saved=[_analysis_out(a, d, u, _may_edit(current_user, membership, a)) for a, d, u in own],
+        from_other_datasets=[_analysis_out(a, d, u, _may_edit(current_user, membership, a)) for a, d, u in others],
+    )
+
+
+@router.post("/datasets/{dataset_id}/saved", response_model=SavedAnalysisOut, status_code=status.HTTP_201_CREATED)
+async def save_analysis(
+    dataset_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    body: SaveAnalysisRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    """Runs the KPI or chart once on the server, so a broken one is never
+    saved, then keeps its settings under the name given."""
+    require_org_role(current_user, organization_id, OrgRole.ANALYST)
+    dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
+    if dataset is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
+    df = load_dataset_frame(dataset)
+    try:
+        analysis = await SavedAnalysisService(session).save(
+            organization_id, current_user.id, dataset, df, body.kind, body.settings, body.name, body.note
+        )
+    except DuplicateAnalysisNameError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except AnalysisInputError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.ANALYSIS_SAVED, current_user, "saved_analysis", analysis.id,
+        {"dataset_id": str(dataset_id), "kind": analysis.kind, "name": analysis.name}, meta,
+    )
+    return _analysis_out(analysis, dataset.name, current_user.full_name, True)
+
+
+async def _get_editable(
+    session: AsyncSession, analysis_id: uuid.UUID, organization_id: uuid.UUID, current_user: User
+) -> SavedAnalysis:
+    membership = require_org_role(current_user, organization_id, OrgRole.ANALYST)
+    analysis = await SavedAnalysisService(session).get(analysis_id, organization_id)
+    if analysis is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Saved analysis not found")
+    if not _may_edit(current_user, membership, analysis):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the person who saved this analysis, or an admin, can change it",
+        )
+    return analysis
+
+
+@router.patch("/saved/{analysis_id}", response_model=SavedAnalysisOut)
+async def update_saved_analysis(
+    analysis_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    body: UpdateAnalysisRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    analysis = await _get_editable(session, analysis_id, organization_id, current_user)
+    old_name = analysis.name
+    try:
+        analysis = await SavedAnalysisService(session).rename(analysis, body.name, body.note)
+    except DuplicateAnalysisNameError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except AnalysisInputError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.ANALYSIS_RENAMED, current_user, "saved_analysis", analysis.id,
+        {"from": old_name, "to": analysis.name}, meta,
+    )
+    dataset = await DatasetRepository(session).get_by_id_for_org(analysis.dataset_id, organization_id)
+    owner = await session.get(User, analysis.created_by_user_id)
+    return _analysis_out(analysis, dataset.name if dataset else "", owner.full_name if owner else None, True)
+
+
+@router.delete("/saved/{analysis_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_saved_analysis(
+    analysis_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    meta: RequestMeta = Depends(get_request_meta),
+):
+    analysis = await _get_editable(session, analysis_id, organization_id, current_user)
+    details = {"dataset_id": str(analysis.dataset_id), "kind": analysis.kind, "name": analysis.name}
+    await session.delete(analysis)
+    await AuditService(session).record_and_commit(
+        organization_id, AuditAction.ANALYSIS_DELETED, current_user, "saved_analysis", analysis_id, details, meta
+    )

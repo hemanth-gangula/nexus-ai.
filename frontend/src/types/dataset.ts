@@ -84,6 +84,7 @@ export interface DatasetDeletionImpactOut {
   alert_rules: number;
   chats: number;
   ml_models: number;
+  saved_analyses: number;
   transformations: number;
   /** Datasets made from this one; while there are any it can't be deleted. */
   derived_datasets: { id: string; name: string }[];

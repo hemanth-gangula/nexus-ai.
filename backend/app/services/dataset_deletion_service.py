@@ -2,7 +2,7 @@
 
 What goes with the dataset: its columns, reports (and their files), report
 schedules, alert rules (and the alerts they raised), data chats, saved ML
-models and its Clean / Transform history.
+models, saved analyses and its Clean / Transform history.
 
 What stays, with the link to the dataset cleared: import history (the record
 of the upload), logged AI questions (observability) and AI agent chats.
@@ -28,6 +28,7 @@ from app.models.dataset import Dataset, DatasetColumn, ImportRecord, Transformat
 from app.models.ml_model import MLModel
 from app.models.report import Report
 from app.models.report_schedule import ReportSchedule
+from app.models.saved_analysis import SavedAnalysis
 
 
 @dataclass
@@ -37,6 +38,7 @@ class DeletionImpact:
     alert_rules: int = 0
     chats: int = 0
     ml_models: int = 0
+    saved_analyses: int = 0
     transformations: int = 0
     # Datasets made from this one: while there are any, it can't be deleted.
     derived_datasets: list[dict] = field(default_factory=list)
@@ -87,6 +89,7 @@ class DatasetDeletionService:
             alert_rules=await self._count(AlertRule, AlertRule.dataset_id == dataset.id),
             chats=await self._count(ChatConversation, ChatConversation.dataset_id == dataset.id),
             ml_models=await self._count(MLModel, MLModel.dataset_id == dataset.id),
+            saved_analyses=await self._count(SavedAnalysis, SavedAnalysis.dataset_id == dataset.id),
             transformations=await self._count(
                 TransformationHistory,
                 or_(TransformationHistory.source_dataset_id == dataset.id, TransformationHistory.result_dataset_id == dataset.id),
@@ -117,6 +120,7 @@ class DatasetDeletionService:
         await s.execute(delete(ChatMessage).where(ChatMessage.conversation_id.in_(chat_ids)))
         await s.execute(delete(ChatConversation).where(ChatConversation.dataset_id == ds_id))
         await s.execute(delete(MLModel).where(MLModel.dataset_id == ds_id))
+        await s.execute(delete(SavedAnalysis).where(SavedAnalysis.dataset_id == ds_id))
         await s.execute(
             delete(TransformationHistory).where(
                 or_(TransformationHistory.source_dataset_id == ds_id, TransformationHistory.result_dataset_id == ds_id)

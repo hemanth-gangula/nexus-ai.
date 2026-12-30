@@ -13,7 +13,7 @@ Upload spreadsheets and documents, then profile, clean, chart, forecast and pred
 | **Data import** | CSV and Excel (`.xlsx`, `.xls`) with a sheet picker, or straight from a PostgreSQL query or a web API (JSON or CSV), previewed first. Encoding detection, schema inference, duplicate and empty rows flagged with a downloadable problems report, and a warning before the same file is uploaded twice |
 | **Profiling** | A quality score (completeness, uniqueness, consistency), per-column types, missing values, unique counts and outliers, and a chart of how every column's values are spread (histograms, date timelines, top values) |
 | **Clean / Transform** | Filter, fill, tidy text, change types, rename, remove duplicates, group and summarise, and join another dataset. Every step is previewed first, and applying makes a new dataset, so the original is never changed |
-| **Analytics** | KPIs, grouped totals and a chart builder (bar, line, pie, histogram, scatter, box, heatmap, correlation) |
+| **Analytics** | KPIs, grouped totals and a chart builder (bar, line, pie, histogram, scatter, box, heatmap, correlation); save them by name, share a link, rerun on next month's upload |
 | **Machine learning** | **Prediction**: classification and regression (for example churn), scored on held-out rows against a baseline, with the drivers explained and predictions downloadable for new rows. **Forecasting** with backtests, **anomaly detection** and **segmentation**. A model registry keeps versions you can compare |
 | **Ask AI** | Plain-English questions become a single validated, read-only SQL query, run on the one dataset you chose. The answer shows the SQL, the result rows and its checks |
 | **Documents (RAG)** | PDF, DOCX and TXT search with hybrid retrieval (embeddings plus keywords) and a cross-encoder reranker. Answers cite their sources, draw on several documents at once (naming which document each point comes from and showing where they disagree), or only the ones you choose |
@@ -75,8 +75,8 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_S
 
 ## Testing
 
-- **607 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
-- **50 browser tests** (Playwright) run against the real app and database, including live AI answers.
+- **614 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
+- **51 browser tests** (Playwright) run against the real app and database, including live AI answers.
 - **Type-check and lint** (TypeScript, ESLint) are clean.
 
 Each feature's test runs are recorded with dates in [TEST_EVIDENCE.md](TEST_EVIDENCE.md), and the bugs found along the way, with their root causes, are in [BUG_FIX_LOG.md](BUG_FIX_LOG.md).
@@ -115,7 +115,7 @@ Full setup, including optional email, Slack and n8n: [ENVIRONMENT_SETUP.md](ENVI
 
 ```
 backend/app/
-  api/v1/        REST endpoints (125 routes)
+  api/v1/        REST endpoints (129 routes)
   ingestion/ etl/ profiling/ analytics/ ml/   data features
   ai/ agents/ rag/ ai_eval/ observability/    AI features and their checks
   alerts/ reporting/ automation/ integrations/

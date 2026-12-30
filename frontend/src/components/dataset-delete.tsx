@@ -19,6 +19,7 @@ function describeImpact(impact: DatasetDeletionImpactOut): string[] {
     impact.alert_rules && plural(impact.alert_rules, "alert rule"),
     impact.chats && plural(impact.chats, "data chat"),
     impact.ml_models && plural(impact.ml_models, "saved model"),
+    impact.saved_analyses && plural(impact.saved_analyses, "saved analysis", "saved analyses"),
     impact.transformations && plural(impact.transformations, "Clean / Transform record"),
   ].filter((x): x is string => !!x);
 }

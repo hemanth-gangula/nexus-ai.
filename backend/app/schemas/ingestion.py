@@ -110,6 +110,7 @@ class DatasetDeletionImpactOut(BaseModel):
     alert_rules: int
     chats: int
     ml_models: int
+    saved_analyses: int
     transformations: int
     derived_datasets: list[DerivedDatasetOut]
     # Whether the person asking may delete it: an admin, or the analyst who uploaded it.

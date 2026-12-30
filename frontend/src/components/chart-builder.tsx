@@ -2,12 +2,12 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { BarChart3 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { PlotlyChart } from "@/components/plotly-chart";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
-import type { ChartOut } from "@/types/analytics";
+import type { ChartOut, ChartSettings } from "@/types/analytics";
 import type { ColumnOut } from "@/types/dataset";
 
 type ChartType = "bar" | "line" | "pie" | "histogram" | "scatter" | "box" | "heatmap" | "correlation_heatmap";
@@ -83,8 +83,25 @@ function titleFor(type: ChartType, f: Fields): string {
   }
 }
 
+export const CHART_TYPE_LABEL: Record<string, string> = Object.fromEntries(TYPES.map((t) => [t.type, t.label]));
+
+function fieldsFrom(settings: ChartSettings): Fields {
+  return {
+    x: settings.x ?? "",
+    y: settings.y ?? "",
+    color: settings.color ?? "",
+    agg: (settings.agg as Agg | null | undefined) ?? "sum",
+    nbins: settings.nbins ?? 20,
+  };
+}
+
+/** The heading a saved chart's settings would get: "Total revenue by region". */
+export function describeChart(settings: ChartSettings): string {
+  return titleFor(settings.chart_type as ChartType, fieldsFrom(settings));
+}
+
 /** What the API is sent: only the fields this chart type uses. */
-function requestFor(type: ChartType, f: Fields) {
+function requestFor(type: ChartType, f: Fields): ChartSettings {
   switch (type) {
     case "bar":
     case "line":
@@ -150,10 +167,16 @@ export function ChartBuilder({
   datasetId,
   organizationId,
   columns,
+  opened,
+  renderSave,
 }: {
   datasetId: string;
   organizationId: string;
   columns: ColumnOut[];
+  /** A saved chart to show: its settings are put in the form and drawn. A new key draws again. */
+  opened?: { key: string; settings: ChartSettings } | null;
+  /** Shown beside the drawn chart's heading, given what it was drawn with. */
+  renderSave?: (settings: ChartSettings, title: string) => React.ReactNode;
 }) {
   const numeric = columns.filter(isNumber);
   const groups = columns.filter((c) => !isNumber(c));
@@ -162,7 +185,8 @@ export function ChartBuilder({
     const blank: Fields = { x: "", y: "", color: "", agg: "sum", nbins: 20 };
     return { ...blank, ...startingColumns("bar", blank, columns) };
   });
-  const [drawn, setDrawn] = useState<{ title: string; figure: ChartOut["figure"] } | null>(null);
+  const [drawn, setDrawn] = useState<{ title: string; figure: ChartOut["figure"]; settings: ChartSettings } | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   const set = (patch: Partial<Fields>) => setFields((prev) => ({ ...prev, ...patch }));
   const pickType = (next: ChartType) => {
@@ -174,20 +198,33 @@ export function ChartBuilder({
   const issue = problem(type, fields, columns);
 
   const draw = useMutation({
-    mutationFn: async () => {
-      const { data } = await apiClient.post<ChartOut>(`/analytics/datasets/${datasetId}/chart`, requestFor(type, fields), {
+    mutationFn: async ({ type: t, fields: f }: { type: ChartType; fields: Fields }) => {
+      const settings = requestFor(t, f);
+      const { data } = await apiClient.post<ChartOut>(`/analytics/datasets/${datasetId}/chart`, settings, {
         params: { organization_id: organizationId },
       });
-      return { title: titleFor(type, fields), figure: data.figure };
+      return { title: titleFor(t, f), figure: data.figure, settings };
     },
     onSuccess: (result) => {
       // Our own heading replaces any title baked into the figure.
       const layout = { ...((result.figure.layout as Record<string, unknown>) ?? {}) };
       delete layout.title;
-      setDrawn({ title: result.title, figure: { ...result.figure, layout } });
+      setDrawn({ title: result.title, figure: { ...result.figure, layout }, settings: result.settings });
     },
     onError: (e) => toast.error(extractErrorMessage(e)),
   });
+
+  // Opening a saved chart: fill the form with its settings and draw it.
+  const { mutate: drawChart } = draw;
+  useEffect(() => {
+    if (!opened) return;
+    const t = (TYPES.some((x) => x.type === opened.settings.chart_type) ? opened.settings.chart_type : "bar") as ChartType;
+    const f = fieldsFrom(opened.settings);
+    setType(t);
+    setFields(f);
+    drawChart({ type: t, fields: f });
+    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [opened, drawChart]);
 
   const select = (label: string, value: string, onChange: (v: string) => void, options: ColumnOut[], none?: string) => (
     <label className="flex flex-col gap-1.5 text-sm">
@@ -220,7 +257,7 @@ export function ChartBuilder({
   );
 
   return (
-    <section className="card-pad flex flex-col gap-4" data-testid="chart-builder">
+    <section ref={sectionRef} className="card-pad flex scroll-mt-4 flex-col gap-4" data-testid="chart-builder">
       <div>
         <h2 className="font-medium">Chart builder</h2>
         <p className="text-xs text-muted-foreground">{TYPES.find((t) => t.type === type)?.hint}</p>
@@ -250,7 +287,7 @@ export function ChartBuilder({
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!issue) draw.mutate();
+          if (!issue) draw.mutate({ type, fields });
         }}
       >
         {type === "bar" && (
@@ -323,9 +360,12 @@ export function ChartBuilder({
 
       {drawn && (
         <div data-testid="chart-builder-result" className="border-t border-border pt-4">
-          <h3 className="text-sm font-medium" data-testid="chart-title">
-            {drawn.title}
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium" data-testid="chart-title">
+              {drawn.title}
+            </h3>
+            {renderSave?.(drawn.settings, drawn.title)}
+          </div>
           <PlotlyChart figure={drawn.figure} height={380} />
         </div>
       )}

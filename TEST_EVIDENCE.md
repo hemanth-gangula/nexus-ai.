@@ -448,3 +448,28 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
   - Backend suite: **607 passed**.
   - Type-check and lint: clean.
   - `dataset-upload.spec.ts`: the 10 dataset-driven workflows and the 5 document and agent workflows all passed. Two earlier runs each had one failure unrelated to this change: the first visit to the Search quality page while Next.js was still building it, and the frontend dev server briefly refusing connections while it rebuilt.
+
+## 2026-12-30 — Saved analyses
+
+- `tests/test_saved_analyses.py` (7):
+  - Save a KPI and a chart: names are trimmed, unset settings are dropped, and both are listed with who saved them and audited.
+  - Only working analyses are saved: a missing column, a text metric, an unknown chart type, malformed settings, a bad kind or a blank name gets 422 and nothing is stored. The same name on one dataset (letter case ignored) gets 409; on another dataset it's fine.
+  - Reuse: a July analysis is offered on August's upload (same columns), and on a dataset without `product` and with text `revenue` only the row count by region is offered.
+  - Who may change them: viewers can't save; another analyst can't rename or delete (403); whoever saved it and admins can. Rename clashes get 409; keeping its own name in other letters doesn't. Every change is audited.
+  - Another organization neither sees them (not even as "same columns") nor can delete them.
+  - Unit tests for which columns an analysis reads and whether it fits a dataset.
+- `tests/test_dataset_deletion.py`: the deletion impact counts saved analyses, and deleting the dataset removes them.
+- Playwright `e2e/saved-analyses.spec.ts` (passed), against Neon:
+  - Save the KPI under its suggested name "Total revenue by region"; the row shows "KPI · Total revenue by region", the page shows "Saved as", and the address gets `?analysis=`. Saving the same name again shows the clash message.
+  - Save a pie chart as "Revenue share"; drawing a bar chart afterwards drops "Saved as". Copy link puts the analysis address on the clipboard. Open draws the pie again with Pie selected.
+  - The KPI's link in a fresh page opens it with revenue and region filled in.
+  - Rename to "Regional revenue"; delete the chart after confirming.
+  - Next month's upload (`fixtures/sales-august.csv`) offers the KPI under "From other datasets with the same columns"; **Run here** gives August's own total, 3,500.
+  - A link to an analysis that doesn't exist says it isn't available.
+- Found by the browser test, fixed before commit: after saving a second analysis, the page re-opened the first one, because it read the address while its own change was still on the way. The link is now read only when the page first loads.
+- Blocked for a while: the network's DNS server refused to look up the Neon host ("DNS operation refused") while public DNS resolved it; the test ran once that cleared.
+- Regression:
+  - Backend suite: **614 passed**.
+  - Type-check and lint: clean.
+  - `dataset-upload.spec.ts` (15) and `dataset-delete.spec.ts` (1): all passed.
+  - Light and dark screenshots of the panel checked by eye.

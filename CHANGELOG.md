@@ -331,3 +331,11 @@
 - The number check accepts the difference or percent change between two numbers the answer already traced ("0.3 million below").
 - API: `/rag/ask` returns `documents`; `document_ids` takes up to 10.
 - Fixed: Ask your documents showed nothing when an answer took longer than 15 seconds.
+
+## 2026-12-29 — Saved analyses
+
+- On the Analytics page, a KPI or chart can be saved under a name and opened again later. It keeps its settings, not its numbers, so opening it shows the dataset's current values.
+- Each saved analysis has a link (`?analysis=…`) that opens it directly, with a Copy link button.
+- Analyses saved on another dataset with the same columns (for example last month's upload) are offered on this one, with **Run here**.
+- Rename and delete for whoever saved it, or an admin. Names are unique per dataset. Saving, renaming and deleting are in the audit log. Deleting a dataset deletes its saved analyses, and its confirmation counts them.
+- API: `GET`/`POST /analytics/datasets/{id}/saved`, `PATCH`/`DELETE /analytics/saved/{id}`. Migration 0025 (`saved_analyses`).

@@ -66,6 +66,9 @@ A case: `organization_id` (cascade), `created_by_user_id`, `question`, `expected
 ### ml_models (migration 0014)
 A saved ML run: `organization_id` and `dataset_id` (both cascade), `created_by_user_id`, `kind` (forecast | anomaly | segmentation), `name`, `target` (the metric, or the sorted columns used), `version` (counts up per org, dataset, kind and target), `method`, `parameters` (JSON, the run endpoint's body), `metrics` (JSON), `result` (JSON; anomalies capped at 100, per-row segment assignments dropped), `dataset_rows`, `note`, timestamps.
 
+### saved_analyses (migration 0025)
+A named KPI or chart from the Analytics page: `organization_id` and `dataset_id` (both cascade), `created_by_user_id`, `name` (unique per dataset, ignoring case; checked by the service), `note`, `kind` (kpi | chart), `settings` (JSON: the `/analytics/.../kpi` or `/chart` body, unset fields dropped), timestamps. Only the settings are kept: opening one runs it again on the current data. Deleted with its dataset.
+
 ### api_keys (migration 0012)
 `organization_id` (cascade), `created_by_user_id`, `name`, `prefix` (first 12 characters, for display), `key_hash` (SHA-256 of the secret, unique), `role` (viewer | analyst | admin), `expires_at`, `last_used_at` (updated at most once a minute), `revoked_at`, timestamps.
 

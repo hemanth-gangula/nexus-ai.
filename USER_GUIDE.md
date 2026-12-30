@@ -100,7 +100,7 @@ Open a dataset to see its tabs: **Profile**, **Clean / Transform**, **Analytics*
 ### Delete a dataset
 Press **Delete** on a dataset's row. Before anything is deleted, the app says what goes with it, for example "Also deleted: 2 reports, 1 alert rule". Press **Delete dataset** to confirm, or **Cancel**. This can't be undone.
 
-- **Deleted with it:** the file, its reports, report schedules, alert rules and their alerts, data chats, saved ML models and its Clean / Transform history.
+- **Deleted with it:** the file, its reports, report schedules, alert rules and their alerts, data chats, saved ML models, saved analyses and its Clean / Transform history.
 - **Kept:** the upload in **Recent imports**, logged AI questions (AI observability) and AI agent chats.
 - **Who can delete:** admins can delete any dataset; analysts can delete the ones they uploaded.
 - **Made from other datasets:** if Clean / Transform made other datasets from this one, delete those first; the app names them.
@@ -156,6 +156,14 @@ You get totals and averages, a breakdown by group with a chart, and, with a date
 - **Correlation**: how every pair of number columns moves together (−1 to 1).
 
 Each type starts with sensible columns (Line picks the date column). If something's missing, the builder says what, and the chart gets a plain heading such as "Total revenue by region".
+
+**Saved analyses** keep a KPI or chart you'll want again. After **Compute** or **Draw chart**, press **Save**, keep or change the suggested name, and press **Save** again (analyst access). The list at the top of the page shows them:
+
+- **Open** fills in the settings and runs it again. A saved analysis keeps its settings, not its numbers, so it always shows the dataset's current values.
+- The address changes to a link for that analysis (`…/analytics?analysis=…`). The link button copies it, so a teammate can open the same view.
+- **Rename** and **Delete**: for whoever saved it, and admins. Two analyses on one dataset can't share a name.
+- **From other datasets with the same columns**: analyses saved on another dataset whose columns this one also has, such as last month's upload. **Run here** runs one on this dataset.
+- Saving runs the analysis once first, so one that doesn't work (a missing or non-number column) isn't saved.
 
 ### ML (machine learning)
 - **Prediction**: predicts one column from the others. Choose the column in **Predict**, for example `churned`, and press **Train and test**.

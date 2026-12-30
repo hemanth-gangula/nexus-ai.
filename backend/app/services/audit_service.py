@@ -60,6 +60,9 @@ class AuditAction:
     API_KEY_REVOKED = "api_key.revoked"
     ML_MODEL_SAVED = "ml_model.saved"
     ML_MODEL_DELETED = "ml_model.deleted"
+    ANALYSIS_SAVED = "analysis.saved"
+    ANALYSIS_RENAMED = "analysis.renamed"
+    ANALYSIS_DELETED = "analysis.deleted"
     RAG_EVALUATION_RUN = "rag.evaluation_run"
 
 

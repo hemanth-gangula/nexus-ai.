@@ -15,6 +15,7 @@ from app.models.dataset import Dataset, DatasetColumn, ImportRecord, Transformat
 from app.models.ml_model import MLModel
 from app.models.report import Report
 from app.models.report_schedule import ReportSchedule
+from app.models.saved_analysis import SavedAnalysis
 from tests.org_helpers import add_member, auth, register, user_id_of
 from tests.test_report_schedules import CSV, _body
 
@@ -61,6 +62,8 @@ async def _attach_everything(client, session, token, org, ds):
         agent_chat,
         MLModel(organization_id=org_id, dataset_id=ds_id, created_by_user_id=user_id, kind="forecast", name="Plan",
                 target="revenue", version=1, method="linear", parameters={}, metrics={}, result={}, dataset_rows=4),
+        SavedAnalysis(organization_id=org_id, dataset_id=ds_id, created_by_user_id=user_id, name="Revenue by region",
+                      kind="kpi", settings={"metric_column": "revenue", "groupby_column": "region"}),
         AIInteraction(organization_id=org_id, user_id=user_id, kind="nl_sql", dataset_id=ds_id,
                       question="Total revenue?", outcome="answered"),
     ])
@@ -87,7 +90,7 @@ async def test_delete_removes_the_dataset_and_what_depends_on_it(async_client, d
     assert impact.status_code == 200, impact.text
     assert impact.json() == {
         "reports": 1, "report_schedules": 1, "alert_rules": 1, "chats": 1, "ml_models": 1,
-        "transformations": 0, "derived_datasets": [], "can_delete": True,
+        "saved_analyses": 1, "transformations": 0, "derived_datasets": [], "can_delete": True,
     }
 
     r = await async_client.delete(f"/api/v1/ingestion/datasets/{ds}", headers=auth(token), params=params)
@@ -99,6 +102,7 @@ async def test_delete_removes_the_dataset_and_what_depends_on_it(async_client, d
         (DatasetColumn, DatasetColumn.dataset_id == ds_id), (Report, Report.dataset_id == ds_id),
         (ReportSchedule, ReportSchedule.dataset_id == ds_id), (AlertRule, AlertRule.dataset_id == ds_id),
         (AlertEvent, True), (ChatConversation, True), (ChatMessage, True), (MLModel, True),
+        (SavedAnalysis, True),
     ]:
         assert await _count(db_session, model, where) == 0, model.__name__
     # History stays, no longer linked to the dataset.
