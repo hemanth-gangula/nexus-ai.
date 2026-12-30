@@ -1,6 +1,16 @@
 # Deployment
 
-Status: **not deployed yet**. This is the procedure for the free setup chosen on 2026-12-30. Going live needs the owner's accounts and approval.
+Status: **live since 2026-12-30.**
+
+| Part | Where | Address |
+|---|---|---|
+| Frontend | Vercel project `nexus-ai` (Hobby) | https://nexus-ai-eta-livid.vercel.app |
+| Backend | Render web service `nexus-ai-api` (free, Singapore, Blueprint `nexus-ai`) | https://nexus-ai-api-wvq8.onrender.com |
+| Database | Neon project `nexus-ai-production` (free, Singapore), separate from development | — |
+
+Pushing to `main` redeploys both. The live check on 2026-12-30 passed through the Vercel address: register, cookie refresh, CSV upload, profile, analytics summary, AI question (Groq), document upload and document question. Vercel refused the first deploy because Next.js 15.1.3 has CVE-2025-66478; the frontend now uses Next.js 15.1.12 and React 19.0.9.
+
+The steps below are how it was set up.
 
 ## Target: free plans
 

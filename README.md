@@ -2,6 +2,8 @@
 
 **A business intelligence platform where AI shows its work.**
 
+**Live demo:** https://nexus-ai-eta-livid.vercel.app (free hosting: the first request after 15 idle minutes takes about a minute while the server wakes up)
+
 Upload spreadsheets and documents, then profile, clean, chart, forecast and predict from them, or ask questions in plain English. Every AI answer comes with the SQL that produced it, the rows behind it and automatic checks that its numbers really come from your data.
 
 ![Ask AI: a plain-English question answered from a checked, read-only query](docs/screenshots/08-ask-ai.png)

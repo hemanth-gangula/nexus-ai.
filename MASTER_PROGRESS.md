@@ -6,7 +6,7 @@ This file is the single source of truth for project status. It is updated after 
 
 Last updated: 2026-12-30 (all spec modules built; saved analyses and dashboards added. 630 backend tests, 52 browser tests, all passing. Earlier history is in `CHANGELOG.md`.)
 
-**Current status (2026-12-30)**: every module in the spec is built, tested and verified in the browser against the live Neon database, with live Groq answers and a real n8n instance. 28 pages, 139 API routes, 27 migrations (all applied to Neon). The code is on GitHub and set up for free hosting (Vercel + Render free + Neon, see `DEPLOYMENT.md`). What's left needs the owner: the Render, Vercel and Neon accounts to go live, a Resend key for real emails, and Docker to run the containers locally. Optional extras are listed in section 3.
+**Current status (2026-12-30)**: every module in the spec is built, tested and verified in the browser against the live Neon database, with live Groq answers and a real n8n instance. 28 pages, 139 API routes, 27 migrations (all applied to Neon). The code is on GitHub and **live** at https://nexus-ai-eta-livid.vercel.app (Vercel + Render free + Neon production project, see `DEPLOYMENT.md`). What's left needs the owner: a Resend key for real emails, and Docker to run the containers locally. Optional extras are listed in section 3.
 
 ---
 
