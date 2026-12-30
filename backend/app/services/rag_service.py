@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ingestion.file_storage import save_upload
+from app.ingestion.file_storage import store_upload
 from app.models.document import DocumentChunk, DocumentStatus, RagDocument
 from app.rag.chunking import chunk_pages
 from app.rag.context_assembly import extract_citations
@@ -47,7 +47,7 @@ class RagService:
 
             embeddings = embed_texts([c["text"] for c in chunks])
 
-            document.storage_path = save_upload(organization_id, document.id, filename, raw_bytes)
+            document.storage_path = await store_upload(self.session, organization_id, document.id, filename, raw_bytes)
             for chunk, embedding in zip(chunks, embeddings):
                 self.documents.add_chunk(
                     DocumentChunk(

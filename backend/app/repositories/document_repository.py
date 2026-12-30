@@ -95,4 +95,7 @@ class DocumentRepository:
         return [(chunk, name) for chunk, name in (await self.session.execute(stmt)).all()]
 
     async def delete(self, document: RagDocument) -> None:
+        from app.ingestion.file_storage import forget_copies
+
+        await forget_copies(self.session, [document.storage_path])
         await self.session.delete(document)

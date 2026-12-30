@@ -1,32 +1,50 @@
-# Render Blueprint for the NEXUS AI backend (https://render.com/docs/blueprint-spec).
-# Nothing is deployed until someone connects this repository in Render and
-# approves the plan. Secrets marked `sync: false` are entered in Render's UI.
+# Render Blueprint for the NEXUS AI backend (https://render.com/docs/blueprint-spec),
+# on Render's free plan: 512 MB, 0.1 CPU, sleeps after 15 minutes without
+# visitors, and its disk is wiped whenever it sleeps or redeploys. The settings
+# below make the API fit that:
+#   - FILE_STORE=database keeps uploaded and generated files in the database
+#     and restores them after a wipe;
+#   - RAG_MODEL_PRECISION=int8 runs the 8-bit search models (about half the memory);
+#   - one worker, models loaded on first use, smaller upload and import limits.
+# The frontend runs on Vercel and proxies /api/v1 here (see DEPLOYMENT.md).
+# Nothing is deployed until someone connects this repository in Render.
 services:
   - type: web
     name: nexus-ai-api
     runtime: docker
+    plan: free
+    region: singapore  # next to the Neon database (AWS ap-southeast-1)
     dockerfilePath: ./infrastructure/docker/backend.Dockerfile
     dockerContext: .
-    # A persistent disk needs a paid instance type; uploads would be lost on
-    # every deploy without one.
-    plan: standard
     healthCheckPath: /api/v1/health/ready
-    disk:
-      name: uploads
-      mountPath: /app/app/uploads
-      sizeGB: 10
     envVars:
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
         value: "false"
-      - key: UPLOAD_STORAGE_PATH
-        value: /app/app/uploads
       - key: WEB_CONCURRENCY
+        value: "1"
+      - key: FILE_STORE
+        value: database
+      - key: RAG_MODEL_PRECISION
+        value: int8
+      - key: RAG_MODEL_THREADS
+        value: "1"
+      - key: WARM_UP_ON_START
+        value: "false"
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "10"
+      - key: IMPORT_MAX_ROWS
+        value: "100000"
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_POOL_MAX_OVERFLOW
         value: "2"
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: APP_SECRET_KEY
+        generateValue: true
+      - key: DATA_ENCRYPTION_KEY
         generateValue: true
       - key: DATABASE_URL
         sync: false
@@ -35,10 +53,8 @@ services:
       - key: CORS_ALLOWED_ORIGINS
         sync: false  # the frontend's exact URL, e.g. https://nexus-ai.vercel.app
       - key: FRONTEND_BASE_URL
-        sync: false  # same URL; used in password-reset emails
+        sync: false  # same URL; used in password-reset and invitation emails
       - key: GROQ_API_KEY
         sync: false
       - key: RESEND_API_KEY
-        sync: false
-      - key: EMAIL_FROM
-        sync: false  # e.g. "NEXUS AI <no-reply@yourdomain.com>" on a domain verified in Resend
+        sync: false  # optional: without it, emails are only logged

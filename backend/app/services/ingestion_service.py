@@ -7,7 +7,7 @@ import pandas as pd
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ingestion.file_storage import save_upload
+from app.ingestion.file_storage import ensure_local, store_upload
 from app.ingestion.parsers import FileParseError, UnsupportedFileTypeError, parse_uploaded_file, resolve_excel_sheet
 from app.ingestion.schema_inference import infer_schema
 from app.ingestion.validation import imported_rows, validate_dataframe
@@ -80,7 +80,7 @@ class IngestionService:
         self.datasets.add(dataset)
         await self.session.flush()  # assign dataset.id before writing to disk/columns
 
-        dataset.storage_path = save_upload(organization_id, dataset.id, filename, raw_bytes)
+        dataset.storage_path = await store_upload(self.session, organization_id, dataset.id, filename, raw_bytes)
         for col in schema:
             self.session.add(
                 DatasetColumn(
@@ -178,6 +178,7 @@ class IngestionService:
         changed = False
         for dataset in (await self.session.execute(stmt)).scalars():
             try:
+                ensure_local(dataset.storage_path)
                 if os.path.getsize(dataset.storage_path) != size:
                     continue
                 with open(dataset.storage_path, "rb") as handle:

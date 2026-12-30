@@ -486,3 +486,31 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
   - Backend suite: **618 passed**.
   - Type-check and lint: clean.
   - Light and dark screenshots of a three-tile dashboard (line, KPI with its bar chart, pie) and the Add to dashboard panel checked by eye.
+
+## 2026-12-30 — Fitting the backend to Render's free plan
+
+- Same models without PyTorch: on three sentences, the ONNX (fastembed) embeddings had cosine **1.0** to sentence-transformers' and the cross-encoder scores were identical (−11.208 and 2.209 on both).
+- The 8-bit models: cosine 0.991–0.995 to the full ones on five sentences, the same retrieval order, and the same top reranked passage.
+- Memory, measured on Windows (working set):
+
+  | Configuration | With every model loaded |
+  |---|---|
+  | Before (PyTorch) | about 1.25 GB |
+  | ONNX, full models | about 540 MB |
+  | ONNX, 8-bit, 1 thread | about 415 MB |
+
+  The app's libraries alone take about 285 MB.
+- `tests/test_file_store.py` (5):
+  - With `FILE_STORE=database`, a dataset, its report and a document each get a database copy.
+  - After the uploads folder is wiped, the dataset preview and the report download restore the files from their copies.
+  - Deleting the document and the dataset deletes the copies.
+  - Disk-only mode stores nothing and never reads the database.
+  - Restoring against a real SQLite database writes the file atomically and skips missing copies and paths outside the uploads folder.
+  - Bad `FILE_STORE` values are rejected.
+- `tests/test_rag_embeddings.py`: unit-length vectors; 8-bit vs full (cosine above 0.98, same best passage); `RAG_MODEL_PRECISION` validation.
+- `python -m app.rag.download_models` fetches both precisions (as the Docker build does).
+- Regression:
+  - Backend suite: **626 passed**.
+  - Playwright `multi-document-answers.spec.ts` and `dataset-upload.spec.ts`: 16 passed, with live document answers on the new engine.
+  - The production frontend build (`next build` with `NEXT_PUBLIC_API_BASE_URL=/api/v1` and `API_PROXY_TARGET` set) compiles all 22 pages.
+- Not verified here: the Docker image build (Docker isn't installed on this machine) and memory on Render itself. Both get checked on the first deploy.

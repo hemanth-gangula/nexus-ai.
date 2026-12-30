@@ -29,17 +29,18 @@ async def lifespan(app: FastAPI):
     # loaded from disk. Warming them here moves that one-time cost into
     # startup, where it's already budgeted for (see webServer timeout in
     # playwright.config.ts).
-    from app.rag.embeddings import get_embedding_model
-    from app.rag.reranker import get_reranker_model
+    if settings.warm_up_on_start:
+        from app.rag.embeddings import get_embedding_model
+        from app.rag.reranker import get_reranker_model
 
-    get_embedding_model()
-    get_reranker_model()
+        get_embedding_model()
+        get_reranker_model()
 
-    # Same idea for Plotly's lazy imports: the first chart in a process took
-    # 11-25s and blocked the event loop (BUG_FIX_LOG #20).
-    from app.analytics.charts import warm_up_charts
+        # Same idea for Plotly's lazy imports: the first chart in a process took
+        # 11-25s and blocked the event loop (BUG_FIX_LOG #20).
+        from app.analytics.charts import warm_up_charts
 
-    warm_up_charts()
+        warm_up_charts()
 
     # And the first database connection (BUG_FIX_LOG #21).
     from app.core.database import warm_up_database

@@ -25,6 +25,13 @@ Copy `.env.example` (repo root) to `.env` and fill in:
 - `GROQ_API_KEY` — Groq API key (not yet provided)
 - `APP_SECRET_KEY`, `JWT_SECRET_KEY` — generate with `python -c "import secrets; print(secrets.token_urlsafe(64))"`
 
+Optional, for small servers (all off by default; see `DEPLOYMENT.md`):
+- `FILE_STORE=database`: also keep a copy of every uploaded or generated file in the database, and restore files missing from disk.
+- `RAG_MODEL_PRECISION=int8`, `RAG_MODEL_THREADS=1`: the 8-bit document-search models, about half the memory.
+- `WARM_UP_ON_START=false`: load the models on first use instead of at startup.
+
+The document-search models (`all-MiniLM-L6-v2` and the ms-marco cross-encoder, run with ONNX Runtime through `fastembed`) download on first use, into `FASTEMBED_CACHE_PATH` if set. `python -m app.rag.download_models` fetches them ahead of time.
+
 Run the API: `uvicorn app.main:app --reload --app-dir backend`
 Run tests: `pytest` (from `backend/`)
 

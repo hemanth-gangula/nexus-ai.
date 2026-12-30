@@ -348,3 +348,13 @@
 - Everyone in the organization can look; whoever made a dashboard, and admins, can change it. Creating, renaming and deleting are in the audit log.
 - Deleting a saved analysis or its dataset takes its tiles off. Saved analyses show how many dashboards they're on, and the delete confirmation says so.
 - API: `/dashboards` (list, create, get, rename, delete; add, resize, remove and reorder tiles) and `GET /analytics/saved`. Migration 0026 (`dashboards`, `dashboard_tiles`).
+
+## 2026-12-30 — Ready for free hosting (Vercel + Render free + Neon)
+
+- The document-search models now run on ONNX Runtime (`fastembed`) instead of PyTorch. They are the same models with the same vectors and scores (checked: cosine 1.0), and PyTorch is no longer installed.
+- `RAG_MODEL_PRECISION=int8` runs the 8-bit versions of the two models: about 85 MB instead of 200 MB, with vectors ~0.99 cosine to the full ones. The backend measured about 415 MB with everything loaded, down from about 540 MB.
+- `FILE_STORE=database` keeps a copy of every uploaded or generated file in the database (migration 0027, `stored_files`) and restores files missing from disk. This is for hosts that wipe their disk, such as Render's free plan.
+- `WARM_UP_ON_START=false` loads the models on first use, so a small server starts and wakes faster.
+- The Docker image includes the models (`python -m app.rag.download_models`) and listens on `$PORT`.
+- `render.yaml` targets Render's free plan in Singapore, next to the database. `DEPLOYMENT.md` describes the Vercel + Render + Neon setup step by step.
+- The code is on GitHub.

@@ -4,7 +4,7 @@ import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.etl.transformations import InvalidTransformationError, apply_steps, joined_dataset_ids
-from app.ingestion.file_storage import save_upload
+from app.ingestion.file_storage import store_upload
 from app.ingestion.schema_inference import infer_schema
 from app.models.dataset import Dataset, DatasetColumn, DatasetSourceType, DatasetStatus, TransformationHistory
 from app.repositories.dataset_repository import DatasetRepository
@@ -84,7 +84,8 @@ class EtlService:
         self.datasets.add(new_dataset)
         await self.session.flush()
 
-        storage_path = save_upload(
+        storage_path = await store_upload(
+            self.session,
             organization_id,
             new_dataset.id,
             f"{new_dataset.id}.csv",

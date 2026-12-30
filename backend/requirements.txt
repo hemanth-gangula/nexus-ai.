@@ -51,7 +51,10 @@ sqlglot==25.34.0
 duckdb==1.1.3
 
 # ---------- Embeddings / RAG ----------
-sentence-transformers==3.3.1
+# ONNX Runtime instead of PyTorch: same models and vectors, far less memory
+# (the API has to fit a 512 MB server).
+fastembed==0.10.0
+onnxruntime==1.32.0
 
 # ---------- HTTP ----------
 httpx==0.28.1

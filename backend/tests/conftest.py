@@ -31,6 +31,7 @@ from app.models import (  # noqa: F401
     refresh_token,
     report,
     saved_analysis,
+    stored_file,
     user,
     workflow,
 )

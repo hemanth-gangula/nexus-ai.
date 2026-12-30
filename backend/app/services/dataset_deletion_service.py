@@ -19,6 +19,7 @@ from pathlib import Path
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ingestion.file_storage import forget_copies
 from app.core.config import get_settings
 from app.models.agent_chat import AgentTurn
 from app.models.ai_observability import AIInteraction
@@ -117,6 +118,7 @@ class DatasetDeletionService:
         await s.execute(delete(AlertRule).where(AlertRule.dataset_id == ds_id))
         await s.execute(delete(ReportSchedule).where(ReportSchedule.dataset_id == ds_id))
         await s.execute(delete(Report).where(Report.dataset_id == ds_id))
+        await forget_copies(s, [dataset_path, *report_paths])
         chat_ids = select(ChatConversation.id).where(ChatConversation.dataset_id == ds_id)
         await s.execute(delete(ChatMessage).where(ChatMessage.conversation_id.in_(chat_ids)))
         await s.execute(delete(ChatConversation).where(ChatConversation.dataset_id == ds_id))

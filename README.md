@@ -54,7 +54,7 @@ flowchart LR
     API --> FS[(Uploaded files)]
     API --> DUCK[DuckDB<br/>read-only queries]
     API --> ML[pandas + scikit-learn]
-    API --> RAG[sentence-transformers<br/>embeddings + reranker]
+    API --> RAG[ONNX Runtime<br/>embeddings + reranker]
     API --> AG[LangGraph agents]
     AG --> LLM[Groq LLM<br/>with fallback models]
     API --> LLM
@@ -65,17 +65,17 @@ flowchart LR
     SCHED[Background schedulers<br/>alerts, reports, evaluations, retention] --> API
 ```
 
-- **Backend**: Python 3.12, FastAPI, Pydantic v2, async SQLAlchemy 2, Alembic (23 migrations), pandas, scikit-learn, DuckDB, sqlglot, LangGraph, sentence-transformers.
+- **Backend**: Python 3.12, FastAPI, Pydantic v2, async SQLAlchemy 2, Alembic (27 migrations), pandas, scikit-learn, DuckDB, sqlglot, LangGraph, fastembed (ONNX Runtime).
 - **Frontend**: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, TanStack Query, Zustand, Plotly.
 - **Data**: Neon PostgreSQL with pgvector. Every query is scoped to the caller's organization, and every endpoint checks the caller's role.
 - **AI**: Groq (`openai/gpt-oss-120b`, with fallback models when one is rate-limited), `all-MiniLM-L6-v2` embeddings, the `ms-marco-MiniLM-L-6-v2` cross-encoder reranker.
-- **Ops**: Docker Compose, a GitHub Actions CI workflow, and a Render blueprint (`render.yaml`).
+- **Ops**: Docker Compose, a GitHub Actions CI workflow, and a Render blueprint (`render.yaml`) for the free plan: files are kept in the database and the 8-bit search models fit 512 MB (see `DEPLOYMENT.md`).
 
 More detail: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), [SECURITY.md](SECURITY.md).
 
 ## Testing
 
-- **618 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
+- **626 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
 - **52 browser tests** (Playwright) run against the real app and database, including live AI answers.
 - **Type-check and lint** (TypeScript, ESLint) are clean.
 

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.ingestion.file_storage import ensure_local
 from app.models.report import ReportFormat
 from app.models.user import User
 from app.repositories.dataset_repository import DatasetRepository
@@ -90,6 +91,7 @@ async def download_report(
     if report is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
 
+    ensure_local(report.storage_path)
     path = Path(report.storage_path)
     if not path.exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report file is missing on disk")

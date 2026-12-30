@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     embedding_provider: str = Field(default="", alias="EMBEDDING_PROVIDER")
     embedding_model: str = Field(default="", alias="EMBEDDING_MODEL")
     embedding_dimensions: int = Field(default=384, alias="EMBEDDING_DIMENSIONS")
+    # "int8" runs the 8-bit (quantized) exports of the embedding and reranker
+    # models: about half the memory, for 512 MB servers. "full" (default) is
+    # the original weights. Keep one precision per database.
+    rag_model_precision: str = Field(default="full", alias="RAG_MODEL_PRECISION")
+    # ONNX Runtime threads per model; 0 = one per CPU core.
+    rag_model_threads: int = Field(default=0, alias="RAG_MODEL_THREADS")
+    # Load the RAG models and Plotly at startup, so the first upload or chart
+    # isn't slow. Off on small servers: startup (and waking from sleep) is
+    # quicker, and the first document question pays the load instead.
+    warm_up_on_start: bool = Field(default=True, alias="WARM_UP_ON_START")
 
     rag_chunk_size: int = Field(default=800, alias="RAG_CHUNK_SIZE")
     rag_chunk_overlap: int = Field(default=120, alias="RAG_CHUNK_OVERLAP")
@@ -51,6 +61,11 @@ class Settings(BaseSettings):
     # created a nested backend/backend/app/uploads/ the first time this ran for
     # real against a live upload (see BUG_FIX_LOG.md).
     upload_storage_path: str = Field(default="./app/uploads", alias="UPLOAD_STORAGE_PATH")
+    # "database" also keeps a copy of every uploaded or generated file in the
+    # database and restores missing files from it: for hosts that wipe their
+    # disk on restart (Render's free plan). "disk" (default) keeps files on
+    # disk only.
+    file_store: str = Field(default="disk", alias="FILE_STORE")
     # Importing from a database or a web API makes the server connect where a
     # user says. Addresses on private networks (localhost, 10.x, 192.168.x,
     # cloud metadata at 169.254.x) are refused in production so the server
@@ -135,6 +150,24 @@ class Settings(BaseSettings):
         if value == "none" and not self.refresh_cookie_is_secure:
             raise ValueError("REFRESH_COOKIE_SAMESITE=none needs REFRESH_COOKIE_SECURE (browsers drop it otherwise)")
         self.refresh_cookie_samesite = value
+        return self
+
+    @model_validator(mode="after")
+    def _rag_model_precision(self) -> "Settings":
+        value = self.rag_model_precision.strip().lower()
+        if value not in ("full", "int8"):
+            raise ValueError("RAG_MODEL_PRECISION must be full or int8")
+        self.rag_model_precision = value
+        return self
+
+    @model_validator(mode="after")
+    def _file_store(self) -> "Settings":
+        value = self.file_store.strip().lower()
+        if value not in ("disk", "database"):
+            raise ValueError("FILE_STORE must be disk or database")
+        if value == "database" and not self.database_url_sync:
+            raise ValueError("FILE_STORE=database needs DATABASE_URL_SYNC (files are restored over it)")
+        self.file_store = value
         return self
 
     @property

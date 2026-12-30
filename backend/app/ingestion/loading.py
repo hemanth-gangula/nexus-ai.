@@ -13,12 +13,14 @@ from pathlib import Path
 
 import pandas as pd
 
+from app.ingestion.file_storage import ensure_local
 from app.ingestion.parsers import parse_csv
 from app.ingestion.validation import imported_rows
 from app.models.dataset import Dataset
 
 
 def _read_file(dataset: Dataset) -> pd.DataFrame:
+    ensure_local(dataset.storage_path)
     if dataset.source_type.value != "excel":  # uploads, and database and API imports stored as CSV
         try:
             return pd.read_csv(dataset.storage_path)

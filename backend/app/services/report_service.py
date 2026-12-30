@@ -3,7 +3,7 @@ import uuid
 import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ingestion.file_storage import save_upload
+from app.ingestion.file_storage import store_upload
 from app.models.report import Report, ReportFormat
 from app.repositories.report_repository import ReportRepository
 from app.reporting.content_builder import build_report_content
@@ -63,8 +63,8 @@ class ReportService:
         self.reports.add(report)
         await self.session.flush()
 
-        report.storage_path = save_upload(
-            organization_id, report.id, f"report.{extension}", file_bytes
+        report.storage_path = await store_upload(
+            self.session, organization_id, report.id, f"report.{extension}", file_bytes
         )
         await self.session.commit()
         return report
