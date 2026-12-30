@@ -32,9 +32,9 @@ The image downloads both model precisions at build time (`python -m app.rag.down
 
 ## Step by step
 
-1. **Database (Neon)**: in the Neon project, create a branch named `production`. Copy its connection details. `DATABASE_URL` uses `postgresql+asyncpg://…?ssl=require`; `DATABASE_URL_SYNC` uses `postgresql+psycopg://…?sslmode=require&channel_binding=require`.
+1. **Database (Neon)**: create a new, empty project (for example `nexus-ai-production`) in **AWS Asia Pacific (Singapore)**, so the live site doesn't share the development data. Click **Connect** and copy the connection string as shown (`postgresql://…?sslmode=require&channel_binding=require`). `DATABASE_URL` takes it as is: the API derives the asyncpg URL and, when `DATABASE_URL_SYNC` is unset, the psycopg one.
 2. **Backend (Render)**: sign in to render.com with GitHub. Choose **New → Blueprint**, select the repository, and Render reads `render.yaml`. Enter the values marked `sync: false`:
-   - `DATABASE_URL` and `DATABASE_URL_SYNC` (step 1)
+   - `DATABASE_URL` (step 1)
    - `GROQ_API_KEY`
    - `CORS_ALLOWED_ORIGINS` and `FRONTEND_BASE_URL`: the Vercel address from step 3. Enter a placeholder first and update it after step 3.
    - `RESEND_API_KEY`: optional; without it emails are only logged.
@@ -60,7 +60,7 @@ The API refuses to start without these:
 - `JWT_SECRET_KEY` (at least 32 random characters)
 - `DATABASE_URL`
 - exact `CORS_ALLOWED_ORIGINS`
-- `DATABASE_URL_SYNC` when `FILE_STORE=database`
+- a sync database URL when `FILE_STORE=database` (`DATABASE_URL_SYNC`, or derived from a PostgreSQL `DATABASE_URL`)
 
 Other notes:
 - **pgvector**: the `vector` extension (0.8+) must be available; migration 0017 enables it. Neon has it.

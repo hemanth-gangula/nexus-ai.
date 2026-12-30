@@ -75,7 +75,7 @@ More detail: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_S
 
 ## Testing
 
-- **626 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
+- **630 backend tests** (pytest) cover every module: SQL safety, number checks, tenant isolation, roles, schedulers and ML quality (for example, the churn model must beat the baseline and find the real drivers).
 - **52 browser tests** (Playwright) run against the real app and database, including live AI answers.
 - **Type-check and lint** (TypeScript, ESLint) are clean.
 

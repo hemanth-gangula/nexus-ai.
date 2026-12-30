@@ -4,7 +4,7 @@ This file is the single source of truth for project status. It is updated after 
 
 **Also always check `git status` and `git log` before trusting this file.** Module 2 (ETL) was fully implemented and tested in a prior session but left uncommitted and undocumented until a verification pass caught it — this file can lag the real code on disk if a session ends mid-module. When resuming, diff what's actually on disk/in tests against what's listed here before assuming either is authoritative.
 
-Last updated: 2026-12-30 (all spec modules built; saved analyses and dashboards added. 626 backend tests, 52 browser tests, all passing. Earlier history is in `CHANGELOG.md`.)
+Last updated: 2026-12-30 (all spec modules built; saved analyses and dashboards added. 630 backend tests, 52 browser tests, all passing. Earlier history is in `CHANGELOG.md`.)
 
 **Current status (2026-12-30)**: every module in the spec is built, tested and verified in the browser against the live Neon database, with live Groq answers and a real n8n instance. 28 pages, 139 API routes, 27 migrations (all applied to Neon). The code is on GitHub and set up for free hosting (Vercel + Render free + Neon, see `DEPLOYMENT.md`). What's left needs the owner: the Render, Vercel and Neon accounts to go live, a Resend key for real emails, and Docker to run the containers locally. Optional extras are listed in section 3.
 

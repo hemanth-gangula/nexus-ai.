@@ -127,5 +127,5 @@ def test_file_store_setting_is_checked(monkeypatch):
     with pytest.raises(ValueError, match="FILE_STORE must be disk or database"):
         Settings(FILE_STORE="s3")
     with pytest.raises(ValueError, match="needs DATABASE_URL_SYNC"):
-        Settings(FILE_STORE="database", DATABASE_URL_SYNC="")
+        Settings(FILE_STORE="database", DATABASE_URL="", DATABASE_URL_SYNC="")
     assert Settings(FILE_STORE=" Database ", DATABASE_URL_SYNC="postgresql+psycopg://x").file_store == "database"

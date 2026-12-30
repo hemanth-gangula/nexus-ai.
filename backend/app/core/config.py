@@ -1,9 +1,33 @@
 import secrets
 import warnings
 from functools import lru_cache
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def postgres_urls(url: str) -> tuple[str, str | None]:
+    """(async URL, sync URL) for a PostgreSQL connection string in any of the
+    usual forms; other databases (SQLite in tests) come back unchanged."""
+    parts = urlsplit(url.strip())
+    scheme = parts.scheme.lower()
+    if scheme not in ("postgres", "postgresql", "postgresql+asyncpg", "postgresql+psycopg"):
+        return url, None
+    query = dict(parse_qsl(parts.query))
+    needs_ssl = query.get("sslmode", "").lower() in ("require", "verify-ca", "verify-full") or query.get("ssl") in (
+        "require",
+        "true",
+    )
+    # asyncpg: only ssl=require; libpq options such as channel_binding aren't accepted.
+    async_query = urlencode({"ssl": "require"}) if needs_ssl else ""
+    # psycopg (libpq) understands sslmode and channel_binding.
+    sync_params = {k: v for k, v in query.items() if k != "ssl"}
+    if needs_ssl:
+        sync_params.setdefault("sslmode", "require")
+    async_url = urlunsplit(("postgresql+asyncpg", parts.netloc, parts.path, async_query, ""))
+    sync_url = urlunsplit(("postgresql+psycopg", parts.netloc, parts.path, urlencode(sync_params), ""))
+    return async_url, sync_url
 
 
 class Settings(BaseSettings):
@@ -141,6 +165,20 @@ class Settings(BaseSettings):
     @property
     def refresh_cookie_is_secure(self) -> bool:
         return self.is_production if self.refresh_cookie_secure is None else self.refresh_cookie_secure
+
+    @model_validator(mode="after")
+    def _normalize_database_urls(self) -> "Settings":
+        # Accept the connection string exactly as Neon (or any Postgres host)
+        # shows it, "postgresql://...?sslmode=require&channel_binding=require",
+        # in DATABASE_URL alone: the async URL gets the asyncpg driver (which
+        # takes ssl=require and no channel_binding), and DATABASE_URL_SYNC,
+        # when unset, is the same database through psycopg.
+        if self.database_url:
+            async_url, sync_url = postgres_urls(self.database_url)
+            self.database_url = async_url
+            if not self.database_url_sync and sync_url:
+                self.database_url_sync = sync_url
+        return self
 
     @model_validator(mode="after")
     def _cookie_samesite(self) -> "Settings":
