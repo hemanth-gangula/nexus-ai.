@@ -109,14 +109,16 @@ async def dataset_chart(
 # --- Saved analyses ---------------------------------------------------------
 
 
-def _may_edit(current_user: User, membership, analysis: SavedAnalysis) -> bool:
+def may_edit_analysis(current_user: User, membership, analysis: SavedAnalysis) -> bool:
     """Whoever saved it (still an analyst or above), or an admin."""
     if role_at_least(membership.role, OrgRole.ADMIN):
         return True
     return role_at_least(membership.role, OrgRole.ANALYST) and analysis.created_by_user_id == current_user.id
 
 
-def _analysis_out(analysis: SavedAnalysis, dataset_name: str, user_name: str | None, can_edit: bool) -> SavedAnalysisOut:
+def analysis_out(
+    analysis: SavedAnalysis, dataset_name: str, user_name: str | None, can_edit: bool, dashboards: int = 0
+) -> SavedAnalysisOut:
     return SavedAnalysisOut(
         id=analysis.id,
         dataset_id=analysis.dataset_id,
@@ -130,6 +132,7 @@ def _analysis_out(analysis: SavedAnalysis, dataset_name: str, user_name: str | N
         created_at=analysis.created_at,
         updated_at=analysis.updated_at,
         can_edit=can_edit,
+        dashboards=dashboards,
     )
 
 
@@ -146,11 +149,31 @@ async def list_saved_analyses(
     dataset = await DatasetRepository(session).get_by_id_for_org(dataset_id, organization_id)
     if dataset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found")
-    own, others = await SavedAnalysisService(session).for_dataset(organization_id, dataset)
-    return SavedAnalysesOut(
-        saved=[_analysis_out(a, d, u, _may_edit(current_user, membership, a)) for a, d, u in own],
-        from_other_datasets=[_analysis_out(a, d, u, _may_edit(current_user, membership, a)) for a, d, u in others],
-    )
+    service = SavedAnalysisService(session)
+    own, others = await service.for_dataset(organization_id, dataset)
+    counts = await service.dashboard_counts([a.id for a, _, _ in own + others])
+
+    def out(entry):
+        a, d, u = entry
+        return analysis_out(a, d, u, may_edit_analysis(current_user, membership, a), counts.get(a.id, 0))
+
+    return SavedAnalysesOut(saved=[out(e) for e in own], from_other_datasets=[out(e) for e in others])
+
+
+@router.get("/saved", response_model=list[SavedAnalysisOut])
+async def list_all_saved_analyses(
+    organization_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Every saved analysis in the organization (for adding to a dashboard)."""
+    membership = require_org_role(current_user, organization_id, OrgRole.VIEWER)
+    service = SavedAnalysisService(session)
+    entries = await service.all_for_org(organization_id)
+    counts = await service.dashboard_counts([a.id for a, _, _ in entries])
+    return [
+        analysis_out(a, d, u, may_edit_analysis(current_user, membership, a), counts.get(a.id, 0)) for a, d, u in entries
+    ]
 
 
 @router.post("/datasets/{dataset_id}/saved", response_model=SavedAnalysisOut, status_code=status.HTTP_201_CREATED)
@@ -181,7 +204,7 @@ async def save_analysis(
         organization_id, AuditAction.ANALYSIS_SAVED, current_user, "saved_analysis", analysis.id,
         {"dataset_id": str(dataset_id), "kind": analysis.kind, "name": analysis.name}, meta,
     )
-    return _analysis_out(analysis, dataset.name, current_user.full_name, True)
+    return analysis_out(analysis, dataset.name, current_user.full_name, True)
 
 
 async def _get_editable(
@@ -191,7 +214,7 @@ async def _get_editable(
     analysis = await SavedAnalysisService(session).get(analysis_id, organization_id)
     if analysis is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Saved analysis not found")
-    if not _may_edit(current_user, membership, analysis):
+    if not may_edit_analysis(current_user, membership, analysis):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the person who saved this analysis, or an admin, can change it",
@@ -222,7 +245,7 @@ async def update_saved_analysis(
     )
     dataset = await DatasetRepository(session).get_by_id_for_org(analysis.dataset_id, organization_id)
     owner = await session.get(User, analysis.created_by_user_id)
-    return _analysis_out(analysis, dataset.name if dataset else "", owner.full_name if owner else None, True)
+    return analysis_out(analysis, dataset.name if dataset else "", owner.full_name if owner else None, True)
 
 
 @router.delete("/saved/{analysis_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -235,7 +258,7 @@ async def delete_saved_analysis(
 ):
     analysis = await _get_editable(session, analysis_id, organization_id, current_user)
     details = {"dataset_id": str(analysis.dataset_id), "kind": analysis.kind, "name": analysis.name}
-    await session.delete(analysis)
+    await SavedAnalysisService(session).delete(analysis)
     await AuditService(session).record_and_commit(
         organization_id, AuditAction.ANALYSIS_DELETED, current_user, "saved_analysis", analysis_id, details, meta
     )

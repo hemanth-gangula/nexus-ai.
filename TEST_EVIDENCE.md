@@ -473,3 +473,16 @@ Frontend build first succeeded on 2026-12-16 after fixing the duplicate `app/` d
   - Type-check and lint: clean.
   - `dataset-upload.spec.ts` (15) and `dataset-delete.spec.ts` (1): all passed.
   - Light and dark screenshots of the panel checked by eye.
+
+## 2026-12-30 — Dashboards
+
+- `tests/test_dashboards.py` (4):
+  - Build a dashboard from two datasets: the name is trimmed; tiles come back in order with their dataset and settings; the same analysis twice gets 422; reorder (and 422 for a list that isn't every tile once), resize (422 for an unknown width), and remove, which closes the gap. The list counts tiles; `GET /analytics/saved` lists the organization's analyses with how many dashboards each is on. Rename keeps the description; delete removes the tiles. Create, update and delete are audited.
+  - Names: a duplicate (letter case and spaces ignored) gets 409 on create and rename; a blank name gets 422. A saved analysis from another organization can't be added.
+  - Who may do what: viewers can't create; viewers and other analysts see a dashboard (with `can_edit: false`) but get 403 changing or deleting it; an admin can add tiles. Another organization gets 404 and an empty list.
+  - Deleting a saved analysis takes its tile off; deleting a dataset takes off its analyses' tiles; the dashboard itself stays.
+- Playwright `e2e/dashboards.spec.ts` (passed), against Neon: two datasets, three saved analyses. From the KPI's row, "New dashboard with it" makes "Weekly review"; the pie is added to it from its own row; both rows say "on 1 dashboard". The list card shows 2 tiles. The KPI tile shows sample-sales' total, 11,201.5. The picker marks the two on the dashboard and adds the targets chart from the other dataset, which draws. Move it to the top, make it full width, remove the pie; after a reload the order and widths are kept. Rename with a description, delete, and the saved analyses are still there, no longer on any dashboard.
+- Regression:
+  - Backend suite: **618 passed**.
+  - Type-check and lint: clean.
+  - Light and dark screenshots of a three-tile dashboard (line, KPI with its bar chart, pie) and the Add to dashboard panel checked by eye.

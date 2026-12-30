@@ -8,6 +8,7 @@ This guide walks through the app page by page. Button and page names are written
 - [Roles: who can do what](#roles-who-can-do-what)
 - [Overview](#overview)
 - [Datasets](#datasets)
+- [Dashboards](#dashboards)
 - [Documents](#documents)
 - [Reports and Alerts](#reports-and-alerts)
 - [AI Agents](#ai-agents)
@@ -49,8 +50,8 @@ Every member of an organization has one role. Each role can do everything the ro
 
 | Role | Can |
 |---|---|
-| **viewer** | View data and ask questions: browse datasets, profiles and analytics, chat with the AI, ask documents, download reports. |
-| **analyst** | Upload and change data, reports, alerts: upload datasets and documents (and delete the datasets they uploaded), clean and transform data, save ML models, generate reports, create alert rules, ask for an automation run (it waits for an admin). |
+| **viewer** | View data and ask questions: browse datasets, profiles, analytics and dashboards, chat with the AI, ask documents, download reports. |
+| **analyst** | Upload and change data, reports, alerts: upload datasets and documents (and delete the datasets they uploaded), clean and transform data, save ML models, generate reports, save analyses and make dashboards, create alert rules, ask for an automation run (it waits for an admin). |
 | **admin** | Manage people, approve automation, audit log: invite and remove members, delete any dataset, approve or dismiss automation requests, create API keys, connect Slack, see AI observability and the audit log. |
 | **owner** | Everything, including managing other owners. |
 
@@ -100,7 +101,7 @@ Open a dataset to see its tabs: **Profile**, **Clean / Transform**, **Analytics*
 ### Delete a dataset
 Press **Delete** on a dataset's row. Before anything is deleted, the app says what goes with it, for example "Also deleted: 2 reports, 1 alert rule". Press **Delete dataset** to confirm, or **Cancel**. This can't be undone.
 
-- **Deleted with it:** the file, its reports, report schedules, alert rules and their alerts, data chats, saved ML models, saved analyses and its Clean / Transform history.
+- **Deleted with it:** the file, its reports, report schedules, alert rules and their alerts, data chats, saved ML models, saved analyses (and their tiles on dashboards) and its Clean / Transform history.
 - **Kept:** the upload in **Recent imports**, logged AI questions (AI observability) and AI agent chats.
 - **Who can delete:** admins can delete any dataset; analysts can delete the ones they uploaded.
 - **Made from other datasets:** if Clean / Transform made other datasets from this one, delete those first; the app names them.
@@ -164,6 +165,7 @@ Each type starts with sensible columns (Line picks the date column). If somethin
 - **Rename** and **Delete**: for whoever saved it, and admins. Two analyses on one dataset can't share a name.
 - **From other datasets with the same columns**: analyses saved on another dataset whose columns this one also has, such as last month's upload. **Run here** runs one on this dataset.
 - Saving runs the analysis once first, so one that doesn't work (a missing or non-number column) isn't saved.
+- The grid button on a row adds it to a dashboard: pick one of yours, or type a name to start a new dashboard with it. A row on a dashboard says "on 1 dashboard"; deleting it also takes it off.
 
 ### ML (machine learning)
 - **Prediction**: predicts one column from the others. Choose the column in **Predict**, for example `churned`, and press **Train and test**.
@@ -208,6 +210,25 @@ Rules are checked automatically every 15 minutes (the default), and on demand wi
 - if Slack is connected and the rule has Slack on, a message is posted.
 
 A triggered alert isn't repeated while it is still open. **Acknowledge** it when someone is looking at it, and **Resolve** it when it's dealt with. Rules can be paused, resumed or deleted.
+
+---
+
+## Dashboards
+
+A dashboard puts saved KPIs and charts on one page, from as many datasets as you like, such as a weekly review with revenue from the sales file and costs from the finance file.
+
+1. Save the KPIs and charts you want on each dataset's **Analytics** tab (see *Saved analyses*).
+2. Open **Dashboards** in the sidebar, press **New dashboard**, and give it a name (and a description if you like).
+3. Press **Add tile** and add saved analyses. The list shows every saved analysis in the organization, grouped by dataset, with a search box.
+
+Or, from a saved analysis on the Analytics page, press the grid button and pick a dashboard.
+
+- **Every tile runs live**: it computes its KPI or chart from its dataset's current data each time the dashboard opens. **Refresh** runs them all again.
+- **Arrange** with the arrow buttons; the expand button makes a tile full width (two tiles fit side by side otherwise). The ✕ takes a tile off; the saved analysis stays.
+- The open button on a tile takes you to the Analytics page with that analysis open.
+- **Rename** (pencil) and **Delete** (bin) for whoever made it and admins. Everyone in the organization can look at every dashboard.
+- A dashboard holds up to 24 tiles, and each saved analysis once.
+- A tile goes when its saved analysis or its dataset is deleted.
 
 ---
 

@@ -69,6 +69,9 @@ A saved ML run: `organization_id` and `dataset_id` (both cascade), `created_by_u
 ### saved_analyses (migration 0025)
 A named KPI or chart from the Analytics page: `organization_id` and `dataset_id` (both cascade), `created_by_user_id`, `name` (unique per dataset, ignoring case; checked by the service), `note`, `kind` (kpi | chart), `settings` (JSON: the `/analytics/.../kpi` or `/chart` body, unset fields dropped), timestamps. Only the settings are kept: opening one runs it again on the current data. Deleted with its dataset.
 
+### dashboards / dashboard_tiles (migration 0026)
+A dashboard: `organization_id` (cascade), `created_by_user_id`, `name` (unique per organization, ignoring case; checked by the service), `description`, timestamps. A tile: `dashboard_id` and `saved_analysis_id` (both cascade), `position` (order, from 0, kept without gaps), `width` (half | full). A tile holds no results: it runs its saved analysis on the dataset's current data. Deleting a saved analysis or its dataset deletes its tiles (the services do it too, for databases without foreign-key enforcement).
+
 ### api_keys (migration 0012)
 `organization_id` (cascade), `created_by_user_id`, `name`, `prefix` (first 12 characters, for display), `key_hash` (SHA-256 of the secret, unique), `role` (viewer | analyst | admin), `expires_at`, `last_used_at` (updated at most once a minute), `revoked_at`, timestamps.
 

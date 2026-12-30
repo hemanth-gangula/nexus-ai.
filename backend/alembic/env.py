@@ -15,6 +15,7 @@ from app.models import (  # noqa: F401
     api_key,
     chat,
     audit_log,
+    dashboard,
     dataset,
     document,
     invitation,

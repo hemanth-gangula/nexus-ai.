@@ -8,13 +8,14 @@ import uuid
 
 import pandas as pd
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 
 from app.analytics.charts import InvalidChartRequestError, UnsupportedChartTypeError, build_chart
 from app.analytics.kpi import InvalidMetricColumnError, compute_kpi
+from app.models.dashboard import DashboardTile
 from app.models.dataset import Dataset
 from app.models.saved_analysis import SavedAnalysis
 from app.models.user import User
@@ -161,6 +162,33 @@ class SavedAnalysisService:
         await self.session.flush()
         await self.session.refresh(analysis)
         return analysis
+
+    async def delete(self, analysis: SavedAnalysis) -> None:
+        """Deletes it and its tiles on dashboards."""
+        await self.session.execute(delete(DashboardTile).where(DashboardTile.saved_analysis_id == analysis.id))
+        await self.session.delete(analysis)
+
+    async def dashboard_counts(self, analysis_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+        """How many dashboards show each analysis."""
+        if not analysis_ids:
+            return {}
+        rows = await self.session.execute(
+            select(DashboardTile.saved_analysis_id, func.count(func.distinct(DashboardTile.dashboard_id)))
+            .where(DashboardTile.saved_analysis_id.in_(analysis_ids))
+            .group_by(DashboardTile.saved_analysis_id)
+        )
+        return {analysis_id: int(n) for analysis_id, n in rows.all()}
+
+    async def all_for_org(self, organization_id: uuid.UUID) -> list[tuple[SavedAnalysis, str, str | None]]:
+        """Every saved analysis in the organization, by dataset name, then name."""
+        rows = await self.session.execute(
+            select(SavedAnalysis, Dataset.name, User.full_name)
+            .join(Dataset, Dataset.id == SavedAnalysis.dataset_id)
+            .outerjoin(User, User.id == SavedAnalysis.created_by_user_id)
+            .where(SavedAnalysis.organization_id == organization_id)
+            .order_by(Dataset.name, SavedAnalysis.name)
+        )
+        return [tuple(r) for r in rows.all()]
 
     async def for_dataset(
         self, organization_id: uuid.UUID, dataset: Dataset

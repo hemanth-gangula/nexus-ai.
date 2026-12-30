@@ -1,15 +1,17 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Bookmark, Check, Gauge, Link2, Pencil, Trash2 } from "lucide-react";
+import { BarChart3, Bookmark, Check, Gauge, LayoutGrid, Link2, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { CHART_TYPE_LABEL, describeChart } from "@/components/chart-builder";
 import { apiClient, extractErrorMessage } from "@/lib/api-client";
+import { dashboardsKey, useDashboards } from "@/lib/dashboards";
 import { timeAgo } from "@/lib/overview";
 import type { ChartSettings, KpiSettings, SavedAnalysesOut, SavedAnalysisOut } from "@/types/analytics";
+import type { DashboardOut } from "@/types/dashboards";
 
 const savedKey = (organizationId: string | null, datasetId: string) => ["saved-analyses", organizationId, datasetId];
 
@@ -33,7 +35,7 @@ export function describeKpi(settings: KpiSettings): string {
   return `Total ${settings.metric_column}${by}${period}`;
 }
 
-function describe(a: SavedAnalysisOut): string {
+export function describeAnalysis(a: SavedAnalysisOut): string {
   return a.kind === "kpi"
     ? `KPI · ${describeKpi(a.settings)}`
     : `${CHART_TYPE_LABEL[a.settings.chart_type] ?? a.settings.chart_type} chart · ${describeChart(a.settings)}`;
@@ -151,6 +153,7 @@ function Row({
   organizationId,
   isOpen,
   fromOther,
+  canPin,
   onOpen,
 }: {
   analysis: SavedAnalysisOut;
@@ -158,10 +161,13 @@ function Row({
   organizationId: string;
   isOpen: boolean;
   fromOther: boolean;
+  /** May add it to a dashboard (analysts). */
+  canPin: boolean;
   onOpen: (analysis: SavedAnalysisOut) => void;
 }) {
   const queryClient = useQueryClient();
   const [renaming, setRenaming] = useState(false);
+  const [pinning, setPinning] = useState(false);
   const [name, setName] = useState(analysis.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["saved-analyses", organizationId] });
@@ -228,7 +234,7 @@ function Row({
             </span>
           )}
           <span className="mt-0.5 block text-xs text-muted-foreground" data-testid="saved-analysis-summary">
-            {describe(analysis)}
+            {describeAnalysis(analysis)}
           </span>
           <span className="block text-xs text-muted-foreground">
             {fromOther && (
@@ -242,6 +248,11 @@ function Row({
             )}
             Saved {analysis.created_by_name ? `by ${analysis.created_by_name} ` : ""}
             {timeAgo(analysis.created_at)}
+            {analysis.dashboards > 0 && (
+              <span data-testid="saved-analysis-dashboards">
+                {" "}· on {analysis.dashboards} {analysis.dashboards === 1 ? "dashboard" : "dashboards"}
+              </span>
+            )}
             {analysis.note && ` · ${analysis.note}`}
           </span>
         </div>
@@ -249,7 +260,11 @@ function Row({
 
       {confirmDelete ? (
         <div className="flex items-center gap-2 text-xs" data-testid="saved-analysis-confirm-delete">
-          <span>Delete “{analysis.name}”?</span>
+          <span>
+            Delete “{analysis.name}”?
+            {analysis.dashboards > 0 &&
+              ` It's also taken off ${analysis.dashboards} ${analysis.dashboards === 1 ? "dashboard" : "dashboards"}.`}
+          </span>
           <button type="button" className="btn-danger btn-sm" disabled={remove.isPending} onClick={() => remove.mutate()}>
             Delete
           </button>
@@ -276,6 +291,18 @@ function Row({
           >
             <Link2 className="h-3.5 w-3.5" />
           </button>
+          {canPin && !fromOther && (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              aria-label={`Add ${analysis.name} to a dashboard`}
+              aria-expanded={pinning}
+              title="Add to dashboard"
+              onClick={() => setPinning((p) => !p)}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+          )}
           {analysis.can_edit && !fromOther && (
             <>
               <button
@@ -303,7 +330,100 @@ function Row({
           )}
         </div>
       )}
+      {pinning && (
+        <AddToDashboard analysis={analysis} organizationId={organizationId} onClose={() => setPinning(false)} />
+      )}
     </li>
+  );
+}
+
+/** Pick a dashboard (one you may change) to add this analysis to, or start a new one with it. */
+function AddToDashboard({
+  analysis,
+  organizationId,
+  onClose,
+}: {
+  analysis: SavedAnalysisOut;
+  organizationId: string;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const dashboards = useDashboards(organizationId);
+  const [name, setName] = useState("");
+  const params = { organization_id: organizationId };
+  const editable = (dashboards.data ?? []).filter((d) => d.can_edit);
+
+  const done = (dashboard: DashboardOut) => {
+    toast.success(`Added to “${dashboard.name}”`);
+    queryClient.invalidateQueries({ queryKey: dashboardsKey(organizationId) });
+    queryClient.invalidateQueries({ queryKey: ["saved-analyses", organizationId] });
+    queryClient.removeQueries({ queryKey: ["dashboard", organizationId, dashboard.id] });
+    onClose();
+  };
+  const add = useMutation({
+    mutationFn: async (dashboardId: string) =>
+      (await apiClient.post<DashboardOut>(`/dashboards/${dashboardId}/tiles`, { saved_analysis_id: analysis.id }, { params })).data,
+    onSuccess: done,
+    onError: (e) => toast.error(extractErrorMessage(e)),
+  });
+  const create = useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post<DashboardOut>("/dashboards", { name: name.trim() }, { params });
+      return (await apiClient.post<DashboardOut>(`/dashboards/${data.id}/tiles`, { saved_analysis_id: analysis.id }, { params })).data;
+    },
+    onSuccess: done,
+    onError: (e) => toast.error(extractErrorMessage(e)),
+  });
+
+  return (
+    <div className="flex w-full flex-col gap-2 border-t border-border pt-3" data-testid="add-to-dashboard">
+      {dashboards.isLoading && <div className="h-8 animate-pulse rounded bg-muted/40" />}
+      {editable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">Add to:</span>
+          {editable.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              className="btn-secondary btn-sm"
+              data-testid="add-to-dashboard-option"
+              disabled={add.isPending || create.isPending}
+              onClick={() => add.mutate(d.id)}
+            >
+              {d.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) create.mutate();
+        }}
+      >
+        <input
+          className="input h-8 w-56 text-sm"
+          placeholder="New dashboard name"
+          aria-label="New dashboard name"
+          data-testid="add-to-new-dashboard-name"
+          value={name}
+          maxLength={120}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button
+          type="submit"
+          className="btn-secondary btn-sm"
+          data-testid="add-to-new-dashboard"
+          disabled={!name.trim() || create.isPending || add.isPending}
+        >
+          <Plus className="h-3.5 w-3.5" /> {create.isPending ? "Creating…" : "New dashboard with it"}
+        </button>
+        <button type="button" className="btn-secondary btn-sm" onClick={onClose}>
+          Cancel
+        </button>
+      </form>
+    </div>
   );
 }
 
@@ -345,7 +465,7 @@ export function SavedAnalyses({
       {own.length > 0 && (
         <ul className="flex flex-col gap-2" data-testid="saved-analyses-list">
           {own.map((a) => (
-            <Row key={a.id} analysis={a} datasetId={datasetId} organizationId={organizationId} isOpen={openId === a.id} fromOther={false} onOpen={onOpen} />
+            <Row key={a.id} analysis={a} datasetId={datasetId} organizationId={organizationId} isOpen={openId === a.id} fromOther={false} canPin={canSave} onOpen={onOpen} />
           ))}
         </ul>
       )}
@@ -357,7 +477,7 @@ export function SavedAnalyses({
           </h3>
           <ul className="flex flex-col gap-2">
             {others.map((a) => (
-              <Row key={a.id} analysis={a} datasetId={datasetId} organizationId={organizationId} isOpen={openId === a.id} fromOther onOpen={onOpen} />
+              <Row key={a.id} analysis={a} datasetId={datasetId} organizationId={organizationId} isOpen={openId === a.id} fromOther canPin={false} onOpen={onOpen} />
             ))}
           </ul>
         </div>

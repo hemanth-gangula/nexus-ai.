@@ -94,6 +94,8 @@ class SavedAnalysisOut(BaseModel):
     updated_at: datetime
     # The person asking may rename or delete it: whoever saved it, or an admin.
     can_edit: bool
+    # How many dashboards show it (deleting it removes it from them).
+    dashboards: int = 0
 
 
 class SavedAnalysesOut(BaseModel):

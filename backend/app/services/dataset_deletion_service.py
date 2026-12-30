@@ -24,6 +24,7 @@ from app.models.agent_chat import AgentTurn
 from app.models.ai_observability import AIInteraction
 from app.models.alert import AlertEvent, AlertRule
 from app.models.chat import ChatConversation, ChatMessage
+from app.models.dashboard import DashboardTile
 from app.models.dataset import Dataset, DatasetColumn, ImportRecord, TransformationHistory
 from app.models.ml_model import MLModel
 from app.models.report import Report
@@ -120,6 +121,8 @@ class DatasetDeletionService:
         await s.execute(delete(ChatMessage).where(ChatMessage.conversation_id.in_(chat_ids)))
         await s.execute(delete(ChatConversation).where(ChatConversation.dataset_id == ds_id))
         await s.execute(delete(MLModel).where(MLModel.dataset_id == ds_id))
+        analysis_ids = select(SavedAnalysis.id).where(SavedAnalysis.dataset_id == ds_id)
+        await s.execute(delete(DashboardTile).where(DashboardTile.saved_analysis_id.in_(analysis_ids)))
         await s.execute(delete(SavedAnalysis).where(SavedAnalysis.dataset_id == ds_id))
         await s.execute(
             delete(TransformationHistory).where(

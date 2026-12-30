@@ -56,6 +56,8 @@ export type SavedAnalysisOut = {
   updated_at: string;
   /** Whoever saved it, or an admin, may rename or delete it. */
   can_edit: boolean;
+  /** How many dashboards show it; deleting it removes it from them. */
+  dashboards: number;
 } & ({ kind: "kpi"; settings: KpiSettings } | { kind: "chart"; settings: ChartSettings });
 
 export interface SavedAnalysesOut {

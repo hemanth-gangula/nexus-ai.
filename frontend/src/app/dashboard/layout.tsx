@@ -13,6 +13,7 @@ import {
   Home,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
   ScrollText,
@@ -48,6 +49,7 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
       { href: "/dashboard/datasets", label: "Datasets", icon: Database, count: "datasets" },
+      { href: "/dashboard/dashboards", label: "Dashboards", icon: LayoutGrid },
       { href: "/dashboard/documents", label: "Documents", icon: FileText, count: "documents" },
       { href: "/dashboard/reports", label: "Reports", icon: FileChartColumn },
       { href: "/dashboard/alerts", label: "Alerts", icon: BellRing },

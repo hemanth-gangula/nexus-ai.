@@ -339,3 +339,12 @@
 - Analyses saved on another dataset with the same columns (for example last month's upload) are offered on this one, with **Run here**.
 - Rename and delete for whoever saved it, or an admin. Names are unique per dataset. Saving, renaming and deleting are in the audit log. Deleting a dataset deletes its saved analyses, and its confirmation counts them.
 - API: `GET`/`POST /analytics/datasets/{id}/saved`, `PATCH`/`DELETE /analytics/saved/{id}`. Migration 0025 (`saved_analyses`).
+
+
+## 2026-12-30 — Dashboards
+
+- A new **Dashboards** page puts saved KPIs and charts from any datasets on one page. Each tile runs on its dataset's current data whenever the dashboard opens, and **Refresh** runs them again.
+- Tiles can be added from the dashboard (every saved analysis in the organization, grouped by dataset) or from a saved analysis on the Analytics page, which can also start a new dashboard. They can be moved, made full or half width, and taken off.
+- Everyone in the organization can look; whoever made a dashboard, and admins, can change it. Creating, renaming and deleting are in the audit log.
+- Deleting a saved analysis or its dataset takes its tiles off. Saved analyses show how many dashboards they're on, and the delete confirmation says so.
+- API: `/dashboards` (list, create, get, rename, delete; add, resize, remove and reorder tiles) and `GET /analytics/saved`. Migration 0026 (`dashboards`, `dashboard_tiles`).

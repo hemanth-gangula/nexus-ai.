@@ -9,6 +9,7 @@ from app.api.v1.analytics import router as analytics_router
 from app.api.v1.automation import router as automation_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.chat import router as chat_router
+from app.api.v1.dashboards import router as dashboards_router
 from app.api.v1.etl import router as etl_router
 from app.api.v1.health import router as health_router
 from app.api.v1.ingestion import router as ingestion_router
@@ -35,6 +36,7 @@ api_router.include_router(remote_import_router)
 api_router.include_router(etl_router)
 api_router.include_router(profiling_router)
 api_router.include_router(analytics_router)
+api_router.include_router(dashboards_router)
 api_router.include_router(ml_router)
 api_router.include_router(ai_router)
 api_router.include_router(rag_router)

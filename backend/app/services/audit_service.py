@@ -63,6 +63,9 @@ class AuditAction:
     ANALYSIS_SAVED = "analysis.saved"
     ANALYSIS_RENAMED = "analysis.renamed"
     ANALYSIS_DELETED = "analysis.deleted"
+    DASHBOARD_CREATED = "dashboard.created"
+    DASHBOARD_UPDATED = "dashboard.updated"
+    DASHBOARD_DELETED = "dashboard.deleted"
     RAG_EVALUATION_RUN = "rag.evaluation_run"
 
 
